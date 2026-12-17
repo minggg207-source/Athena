@@ -1,0 +1,6 @@
+{
+  "name": "ECLIPSE — 3D Anime Fantasy Action RPG",
+  "description": "Isometric 3D Anime Fantasy 3v3 Action RPG featuring Auto Battle and Hero Control modes, 10 unique heroes, and the Outskirts arena.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #0b1020;
+    color: #f8fafc;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+.font-display {
+  font-family: 'Outfit', system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes eclipseFloatUp {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -140%) scale(0.95);
+  }
+}
+
+.dmg-popup {
+  animation: eclipseFloatUp 0.75s ease-out forwards;
+}
+
+@keyframes eclipseHeroIdle {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.008);
+  }
+}
+
+.eclipse-hero-idle {
+  animation: eclipseHeroIdle 4.4s ease-in-out infinite;
+}
+
+@keyframes eclipseMoteFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) translateX(0px) scale(0.8);
+  }
+  30% {
+    opacity: 0.75;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-48px) translateX(14px) scale(1.1);
+  }
+}
+
+.eclipse-mote {
+  animation: eclipseMoteFloat 6.5s ease-in-out infinite;
+}

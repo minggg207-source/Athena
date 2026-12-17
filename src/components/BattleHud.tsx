@@ -1,0 +1,929 @@
+import React from 'react';
+import {
+  Award,
+  CheckCircle2,
+  Crosshair,
+  FastForward,
+  Footprints,
+  Grid3x3,
+  Home,
+  Moon,
+  Pause,
+  Play,
+  RotateCcw,
+  Shield,
+  Sun,
+  Swords,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { getArenaBadgeById } from '../game/badgeDatabase';
+import { CHARACTER_DATABASE, SKILL_DATABASE } from '../game/characterDatabase';
+import { formatGridLabel } from '../game/mapDatabase';
+import type { MovePreview, TurnOrderEntry } from '../game/tacticalEngine';
+import type {
+  CombatHero,
+  GameScreenState,
+  MapTimeOfDay,
+  MatchFormat,
+  TacticalActionMode,
+  TacticalMatchMode,
+  TacticalPhase,
+  TeamId,
+} from '../game/types';
+
+export interface FloatingDamagePopup {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  tone: 'dmg' | 'heal' | 'shield' | 'evade' | 'highground';
+}
+
+export interface CinematicBannerInfo {
+  heroName: string;
+  skillName: string;
+  slot: 'BASIC' | 'SKILL_1';
+  teamId: TeamId;
+}
+
+export interface BattleHudProps {
+  screenState: GameScreenState;
+  phase: TacticalPhase;
+  mode: TacticalMatchMode;
+  matchFormat: MatchFormat;
+  mapName: string;
+  timeOfDay: MapTimeOfDay;
+  trainingDummyPassive: boolean;
+  heroes: CombatHero[];
+  activeHero: CombatHero | null;
+  selectedDeployHeroId: string | null;
+  lockedTargetId: string | null;
+  turnOrder: TurnOrderEntry[];
+  roundNumber: number;
+  actionMode: TacticalActionMode;
+  movePreview: MovePreview | null;
+  cinematicBanner: CinematicBannerInfo | null;
+  isBusyAnimating: boolean;
+  tacticalHint: string | null;
+  timeScale: number;
+  muted: boolean;
+  winnerTeam: TeamId | null;
+  popups: FloatingDamagePopup[];
+  projectedRefs: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+  onSelectDeployHero: (heroId: string) => void;
+  onBeginCombat: () => void;
+  onSelectActionMode: (mode: TacticalActionMode) => void;
+  onActivateActiveBadge: () => void;
+  onFocusActiveHero: () => void;
+  onEndTurn: () => void;
+  onCycleTimeScale: () => void;
+  onToggleTimeOfDay: () => void;
+  onToggleMute: () => void;
+  onTogglePause: () => void;
+  onResetTraining: () => void;
+  onToggleTrainingDummy: () => void;
+  onReturnLobby: () => void;
+  onRematch: () => void;
+}
+
+export const BattleHud: React.FC<BattleHudProps> = ({
+  screenState,
+  phase,
+  mode,
+  matchFormat,
+  mapName,
+  timeOfDay,
+  trainingDummyPassive,
+  heroes,
+  activeHero,
+  selectedDeployHeroId,
+  lockedTargetId,
+  turnOrder,
+  roundNumber,
+  actionMode,
+  movePreview,
+  cinematicBanner,
+  isBusyAnimating,
+  tacticalHint,
+  timeScale,
+  muted,
+  winnerTeam,
+  popups,
+  projectedRefs,
+  onSelectDeployHero,
+  onBeginCombat,
+  onSelectActionMode,
+  onActivateActiveBadge,
+  onFocusActiveHero,
+  onEndTurn,
+  onCycleTimeScale,
+  onToggleTimeOfDay,
+  onToggleMute,
+  onTogglePause,
+  onResetTraining,
+  onToggleTrainingDummy,
+  onReturnLobby,
+  onRematch,
+}) => {
+  const teamA = heroes.filter((h) => h.teamId === 'TEAM_A');
+  const teamB = heroes.filter((h) => h.teamId === 'TEAM_B');
+  const aliveA = teamA.filter((h) => h.state !== 'Defeated').length;
+  const aliveB = teamB.filter((h) => h.state !== 'Defeated').length;
+
+  const activeDef = activeHero ? CHARACTER_DATABASE[activeHero.templateId] : null;
+  const s1Def = activeDef ? SKILL_DATABASE[activeDef.skillIds.skill1] : null;
+  const s1Cd = activeHero?.skill1CooldownTurns ?? 0;
+  const activeBadge = getArenaBadgeById(activeHero?.badgeId);
+  const isActiveBadgeButtonShown =
+    activeBadge?.id === 'badge_sao_doi_ngoi' || activeBadge?.id === 'badge_hoa_hong_mau';
+  const isImmobilizedActive = Boolean(activeHero?.statuses.some((s) => s.type === 'IMMOBILIZED'));
+  const canUseActiveBadge = Boolean(
+    activeHero &&
+      isActiveBadgeButtonShown &&
+      !activeHero.badgeUsed &&
+      !activeHero.hasActedThisTurn &&
+      (activeHero.badgeId === 'badge_sao_doi_ngoi'
+        ? !activeHero.hasMovedThisTurn
+        : !isImmobilizedActive)
+  );
+  const isPlayerTurn =
+    phase === 'COMBAT' &&
+    mode === 'PLAYER_VS_AI' &&
+    screenState === 'playing' &&
+    Boolean(activeHero?.isPlayerControlled) &&
+    !cinematicBanner &&
+    !isBusyAnimating;
+
+  const deployHero =
+    heroes.find((h) => h.id === selectedDeployHeroId) ?? teamA[0] ?? null;
+  const deployDef = deployHero ? CHARACTER_DATABASE[deployHero.templateId] : null;
+  const deploySkill1 = deployDef ? SKILL_DATABASE[deployDef.skillIds.skill1] : null;
+  const deployBadge = getArenaBadgeById(deployHero?.badgeId);
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden select-none text-slate-100">
+      {/* Projected World Hero HP / Shield / Active Turn Indicators */}
+      <div className="pointer-events-none absolute inset-0">
+        {heroes.map((h) => {
+          const shieldAmount = h.statuses
+            .filter((s) => s.type === 'SHIELD')
+            .reduce((sum, s) => sum + s.magnitude, 0);
+          const hpPct = Math.max(0, Math.min(100, (h.currentHp / Math.max(1, h.maxHp)) * 100));
+          const shieldPct = Math.min(45, (shieldAmount / Math.max(1, h.maxHp)) * 100);
+          const isStunned = h.state === 'Stunned';
+          const isCharmed = h.statuses.some((s) => s.type === 'CHARM_WEAKEN');
+          const isSlowed = h.statuses.some((s) => s.type === 'SLOW');
+          const isInvuln = h.statuses.some((s) => s.type === 'INVULNERABLE');
+          const isImmob = h.statuses.some((s) => s.type === 'IMMOBILIZED');
+          const hasLifesteal = h.statuses.some((s) => s.type === 'LIFESTEAL_2X');
+          const isActive = activeHero?.id === h.id;
+          const isLocked = lockedTargetId === h.id;
+
+          return (
+            <div
+              key={h.id}
+              ref={(el) => {
+                projectedRefs.current[h.id] = el;
+              }}
+              style={{ left: 0, top: 0 }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+            >
+              <div className="flex flex-col items-center gap-0.5">
+                {isActive && (
+                  <div className="font-display text-[9px] font-extrabold tracking-wider text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                    ▼ LƯỢT
+                  </div>
+                )}
+                {(isInvuln || hasLifesteal || (h.badgeId === 'badge_nhat_ky_ma_phap' && h.spellStacks > 0)) && (
+                  <div className="flex items-center gap-1 text-[9px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                    {isInvuln && <span className="text-amber-300">BẤT TỬ</span>}
+                    {isImmob && <span className="text-orange-300">BẤT ĐỘNG</span>}
+                    {hasLifesteal && <span className="text-rose-300">HẤP HUYẾT 2×</span>}
+                    {h.badgeId === 'badge_nhat_ky_ma_phap' && h.spellStacks > 0 && (
+                      <span className="text-purple-300">THẦN CHÚ {h.spellStacks}/3</span>
+                    )}
+                  </div>
+                )}
+                <div className="flex items-center gap-1 text-[10px] font-bold tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                  <span
+                    className={
+                      isActive
+                        ? 'text-amber-300'
+                        : h.teamId === 'TEAM_A'
+                          ? 'text-sky-300'
+                          : 'text-rose-300'
+                    }
+                  >
+                    {h.name}
+                  </span>
+                  {isLocked && <span className="text-rose-400">◎</span>}
+                  {isStunned && <span className="text-amber-400">CHOÁNG</span>}
+                  {!isStunned && isCharmed && <span className="text-pink-300">MÊ HOẶC</span>}
+                  {!isStunned && !isCharmed && isSlowed && <span className="text-cyan-300">CHẬM</span>}
+                </div>
+                <div
+                  className={`h-2 w-20 overflow-hidden rounded-sm border bg-slate-900/95 ${
+                    isActive
+                      ? 'border-amber-300'
+                      : isLocked
+                        ? 'border-rose-400'
+                        : 'border-slate-950'
+                  }`}
+                >
+                  <div className="relative h-full w-full">
+                    <div
+                      className={`h-full transition-[width] duration-75 ${
+                        h.teamId === 'TEAM_A' ? 'bg-sky-400' : 'bg-rose-500'
+                      }`}
+                      style={{ width: `${hpPct}%` }}
+                    />
+                    {shieldPct > 0 && (
+                      <div
+                        className="absolute right-0 top-0 h-full bg-cyan-200/90"
+                        style={{ width: `${shieldPct}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
+                <div className="font-mono-num text-[9px] text-slate-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                  {Math.ceil(h.currentHp)}/{h.maxHp}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Floating Combat Popups */}
+      <div className="pointer-events-none absolute inset-0">
+        {popups.map((p) => {
+          const color =
+            p.tone === 'heal'
+              ? 'text-emerald-300'
+              : p.tone === 'shield'
+                ? 'text-cyan-300'
+                : p.tone === 'evade'
+                  ? 'text-slate-300'
+                  : p.tone === 'highground'
+                    ? 'text-amber-300'
+                    : 'text-rose-300';
+          return (
+            <div
+              key={p.id}
+              style={{ left: `${p.x}px`, top: `${p.y}px` }}
+              className={`absolute -translate-x-1/2 font-mono-num text-xs font-extrabold drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] animate-[eclipseFloatUp_0.85s_ease-out_forwards] ${color}`}
+            >
+              {p.text}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Top Tactical HUD Bar */}
+      <header className="flex w-full flex-col gap-1.5 px-2.5 pt-2 sm:flex-row sm:items-start sm:justify-between sm:gap-2 sm:px-5 sm:pt-2.5">
+        <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:order-2">
+          {/* Center: Round, Score, Map Time & Speed */}
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 rounded-lg border border-slate-700/85 bg-slate-950/92 px-2 sm:px-3.5 py-1 sm:py-1.5 whitespace-nowrap">
+            <div className="flex items-center gap-1.5 text-center sm:block">
+              <div className="font-mono-num text-[11px] sm:text-sm font-extrabold leading-none text-white">
+                {phase === 'DEPLOY' ? (
+                  <>
+                    <span className="sm:hidden">Đặt quân</span>
+                    <span className="hidden sm:inline">Triển khai 4×10</span>
+                  </>
+                ) : (
+                  `Vòng ${roundNumber}`
+                )}
+              </div>
+              <div className="hidden md:block text-[10px] font-medium text-slate-400">
+                {mapName}
+              </div>
+            </div>
+
+            <div className="h-3.5 sm:h-5 w-px bg-slate-700" />
+
+            <div className="font-display text-[11px] sm:text-sm font-extrabold font-mono-num">
+              <span className="text-sky-400">{aliveA}</span>
+              <span className="mx-0.5 sm:mx-1 text-slate-500">vs</span>
+              <span className="text-rose-400">{aliveB}</span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="toggle-day-night"
+              onClick={onToggleTimeOfDay}
+              title="Chuyển trạng thái Ngày / Đêm trên bản đồ"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 sm:px-2 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold transition-colors ${
+                timeOfDay === 'DAY'
+                  ? 'border-amber-400/70 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                  : 'border-indigo-400/70 bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500/30'
+              }`}
+            >
+              {timeOfDay === 'DAY' ? (
+                <>
+                  <Sun className="h-3 w-3 text-amber-300" />
+                  <span>Ngày</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3 w-3 text-indigo-300" />
+                  <span>Đêm</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onCycleTimeScale}
+              title="Chuyển tốc độ hoạt ảnh & lượt AI"
+              className="inline-flex cursor-pointer items-center gap-0.5 sm:gap-1 rounded border border-slate-600 bg-slate-800 px-1.5 sm:px-2 py-0.5 sm:py-1 font-mono-num text-[10px] sm:text-[11px] font-bold text-slate-100 hover:border-amber-400"
+            >
+              <FastForward className="h-3 w-3 text-amber-300" />
+              {timeScale}x
+            </button>
+          </div>
+
+          {/* Right: Focus, Audio & Pause (on mobile sits right of center bar cleanly) */}
+          <div className="pointer-events-auto flex sm:hidden items-center gap-0.5 rounded-lg border border-slate-700/85 bg-slate-950/92 p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={onFocusActiveHero}
+              title="Focus Camera vào tướng hiện tại [F]"
+              aria-label="Focus Camera"
+              className="cursor-pointer rounded p-1 text-slate-200 hover:bg-slate-800"
+            >
+              <Crosshair className="h-3.5 w-3.5 text-amber-300" />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+              className="cursor-pointer rounded p-1 text-slate-200 hover:bg-slate-800"
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-400" /> : <Volume2 className="h-3.5 w-3.5 text-sky-300" />}
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              aria-label="Tạm dừng"
+              className="cursor-pointer rounded p-1 text-slate-200 hover:bg-slate-800"
+            >
+              {screenState === 'paused' ? <Play className="h-3.5 w-3.5 text-amber-300" /> : <Pause className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Left: Turn Order Timeline */}
+        <div
+          aria-label="Thứ tự lượt đánh"
+          className="pointer-events-auto flex w-full sm:w-auto sm:order-1 sm:max-w-md items-center gap-1 overflow-x-auto rounded-lg border border-slate-700/85 bg-slate-950/92 px-2 py-1.5"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 pr-1 shrink-0">
+            Lượt
+          </span>
+          {turnOrder.slice(0, 6).map((entry, idx) => (
+            <div
+              key={`${entry.heroId}_${idx}`}
+              className={`flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+                entry.isCurrent
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                  : entry.teamId === 'TEAM_A'
+                    ? 'border-sky-500/40 bg-slate-900 text-sky-300'
+                    : 'border-rose-500/40 bg-slate-900 text-rose-300'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  entry.teamId === 'TEAM_A' ? 'bg-sky-400' : 'bg-rose-400'
+                }`}
+              />
+              <span className="max-w-[56px] truncate">{entry.name}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Right: Focus, Audio & Pause */}
+        <div className="pointer-events-auto hidden sm:flex sm:order-3 items-center gap-1 rounded-lg border border-slate-700/85 bg-slate-950/92 p-1">
+          <button
+            type="button"
+            onClick={onFocusActiveHero}
+            title="Focus Camera vào tướng hiện tại [F]"
+            aria-label="Focus Camera"
+            className="cursor-pointer rounded p-1.5 text-slate-200 hover:bg-slate-800"
+          >
+            <Crosshair className="h-4 w-4 text-amber-300" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            className="cursor-pointer rounded p-1.5 text-slate-200 hover:bg-slate-800"
+          >
+            {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-sky-300" />}
+          </button>
+          <button
+            type="button"
+            onClick={onTogglePause}
+            aria-label="Tạm dừng"
+            className="cursor-pointer rounded p-1.5 text-slate-200 hover:bg-slate-800"
+          >
+            {screenState === 'paused' ? <Play className="h-4 w-4 text-amber-300" /> : <Pause className="h-4 w-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Left Squad Panel: Team A (Desktop lg+) */}
+      {screenState === 'playing' && !cinematicBanner && (
+        <aside
+          aria-label="Đội A Xanh"
+          className="pointer-events-auto hidden lg:flex fixed left-2.5 top-16 w-44 flex-col gap-1.5 rounded-xl border border-sky-500/35 bg-slate-950/90 p-2 shadow-xl"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 pb-1 text-[11px] font-bold text-sky-300">
+            <span>ĐỘI A (XANH)</span>
+            <span className="font-mono-num">{aliveA}/{teamA.length}</span>
+          </div>
+          {teamA.map((h) => {
+            const def = CHARACTER_DATABASE[h.templateId];
+            const badge = getArenaBadgeById(h.badgeId);
+            const hpPct = Math.max(0, Math.min(100, (h.currentHp / Math.max(1, h.maxHp)) * 100));
+            const isDefeated = h.state === 'Defeated';
+            const isHighlighted =
+              phase === 'DEPLOY' ? selectedDeployHeroId === h.id : activeHero?.id === h.id;
+            const s1 = h.skill1CooldownTurns ?? 0;
+            return (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => {
+                  if (phase === 'DEPLOY') onSelectDeployHero(h.id);
+                }}
+                className={`rounded-lg border p-2 text-left transition-colors ${
+                  isDefeated
+                    ? 'border-slate-800 bg-slate-900/40 opacity-50'
+                    : isHighlighted
+                      ? 'border-sky-400 bg-sky-950/60'
+                      : 'border-slate-800 bg-slate-900/85 hover:border-slate-600'
+                } ${phase === 'DEPLOY' ? 'cursor-pointer' : 'cursor-default'}`}
+              >
+                <div className="flex items-center justify-between gap-1 text-xs">
+                  <span className="truncate font-bold text-white">{h.name}</span>
+                  <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                    MOV {h.moveTiles}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex items-center justify-between text-[10px] text-slate-400">
+                  <span className="truncate">
+                    {def?.roleLabelVi} · Ô {formatGridLabel(h.gridRow, h.gridCol)}
+                  </span>
+                </div>
+                {badge && (
+                  <div
+                    className={`mt-0.5 truncate text-[10px] font-semibold ${
+                      h.badgePermanentlyDisabled || h.badgeConsumed || h.badgeUsed ? 'opacity-60' : ''
+                    }`}
+                    style={{ color: badge.accentHex }}
+                  >
+                    ◆ {badge.name}
+                    {h.badgeId === 'badge_nhat_ky_ma_phap' ? ` (${h.spellStacks}/3)` : ''}
+                    {h.badgeUsed ? ' · Đã dùng' : h.badgeConsumed ? ' · Đã kích' : h.badgePermanentlyDisabled ? ' · Mất' : ''}
+                  </div>
+                )}
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-full bg-sky-400 transition-[width]" style={{ width: `${hpPct}%` }} />
+                </div>
+                <div className="mt-1 flex items-center justify-between font-mono-num text-[10px]">
+                  <span className="text-slate-300">
+                    {Math.ceil(h.currentHp)}/{h.maxHp}
+                  </span>
+                  <span className={s1 === 0 ? 'text-emerald-300' : 'text-amber-300'}>
+                    {s1 === 0 ? 'Sẵn sàng' : `CD ${s1}L`}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </aside>
+      )}
+
+      {/* Right Squad Panel: Team B (Desktop lg+) */}
+      {screenState === 'playing' && !cinematicBanner && (
+        <aside
+          aria-label="Đội B Đỏ"
+          className="pointer-events-auto hidden lg:flex fixed right-2.5 top-16 w-44 flex-col gap-1.5 rounded-xl border border-rose-500/35 bg-slate-950/90 p-2 shadow-xl"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 pb-1 text-[11px] font-bold text-rose-300">
+            <span>{matchFormat === 'TRAINING' ? 'MỤC TIÊU TẬP' : 'ĐỘI B (ĐỎ)'}</span>
+            <span className="font-mono-num">{aliveB}/{teamB.length}</span>
+          </div>
+          {teamB.map((h) => {
+            const def = CHARACTER_DATABASE[h.templateId];
+            const badge = getArenaBadgeById(h.badgeId);
+            const hpPct = Math.max(0, Math.min(100, (h.currentHp / Math.max(1, h.maxHp)) * 100));
+            const isDefeated = h.state === 'Defeated';
+            const isHighlighted = activeHero?.id === h.id || lockedTargetId === h.id;
+            const s1 = h.skill1CooldownTurns ?? 0;
+            return (
+              <div
+                key={h.id}
+                className={`rounded-lg border p-2 transition-colors ${
+                  isDefeated
+                    ? 'border-slate-800 bg-slate-900/40 opacity-50'
+                    : isHighlighted
+                      ? 'border-rose-400 bg-rose-950/55'
+                      : 'border-slate-800 bg-slate-900/85'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 text-xs">
+                  <span className="truncate font-bold text-white">{h.name}</span>
+                  <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                    MOV {h.moveTiles}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex items-center justify-between text-[10px] text-slate-400">
+                  <span className="truncate">
+                    {def?.roleLabelVi} · Ô {formatGridLabel(h.gridRow, h.gridCol)}
+                  </span>
+                </div>
+                {badge && (
+                  <div
+                    className={`mt-0.5 truncate text-[10px] font-semibold ${
+                      h.badgePermanentlyDisabled || h.badgeConsumed || h.badgeUsed ? 'opacity-60' : ''
+                    }`}
+                    style={{ color: badge.accentHex }}
+                  >
+                    ◆ {badge.name}
+                    {h.badgeId === 'badge_nhat_ky_ma_phap' ? ` (${h.spellStacks}/3)` : ''}
+                  </div>
+                )}
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-full bg-rose-500 transition-[width]" style={{ width: `${hpPct}%` }} />
+                </div>
+                <div className="mt-1 flex items-center justify-between font-mono-num text-[10px]">
+                  <span className="text-slate-300">
+                    {Math.ceil(h.currentHp)}/{h.maxHp}
+                  </span>
+                  <span className={s1 === 0 ? 'text-emerald-300' : 'text-amber-300'}>
+                    {s1 === 0 ? 'Sẵn sàng' : `CD ${s1}L`}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </aside>
+      )}
+
+      {/* Training Arena Utility Strip */}
+      {matchFormat === 'TRAINING' && screenState === 'playing' && !cinematicBanner && (
+        <div
+          data-testid="training-controls"
+          className="pointer-events-auto mx-auto mt-2 flex w-fit max-w-[95vw] flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950/92 px-3 py-1.5 text-xs shadow-lg"
+        >
+          <span className="font-bold text-emerald-300">Phòng Luyện Tập</span>
+          <span className="hidden sm:inline text-slate-400">· Không ảnh hưởng chỉ số</span>
+          <button
+            type="button"
+            data-training-reset="true"
+            onClick={onResetTraining}
+            className="cursor-pointer rounded-lg bg-emerald-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-300"
+          >
+            Hồi đầy HP & Chiêu
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTrainingDummy}
+            className="cursor-pointer rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-sky-400"
+          >
+            {trainingDummyPassive ? 'Mục tiêu: Đứng yên' : 'Mục tiêu: Tự đánh'}
+          </button>
+          <button
+            type="button"
+            onClick={onReturnLobby}
+            className="cursor-pointer rounded-lg border border-slate-600 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400"
+          >
+            Về Sảnh
+          </button>
+        </div>
+      )}
+
+      {/* Deployment Phase Hint */}
+      {phase === 'DEPLOY' && screenState === 'playing' && (
+        <div className="mx-auto mt-2 w-fit max-w-[92vw] rounded-lg border border-sky-400/50 bg-slate-950/92 px-3.5 py-1 text-center text-[11px] sm:text-xs font-medium text-sky-200 shadow">
+          Nhấn vào tướng Đội A để chọn · Click ô xanh (cột 1–3) để đổi vị trí triển khai
+        </div>
+      )}
+
+      {/* Cinematic Skill Camera Banner */}
+      {cinematicBanner && screenState === 'playing' && (
+        <div className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 w-[90vw] max-w-md rounded-xl border border-amber-400/80 bg-slate-950/92 px-5 py-2.5 text-center shadow-2xl">
+          <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+            {cinematicBanner.slot === 'SKILL_1' ? 'Kỹ năng' : 'Đòn đánh'}
+          </div>
+          <div className="mt-0.5 font-display text-base sm:text-lg font-extrabold text-white">
+            <span className={cinematicBanner.teamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-400'}>
+              {cinematicBanner.heroName}
+            </span>
+            <span className="mx-2 text-slate-500">—</span>
+            <span className="text-amber-200">{cinematicBanner.skillName}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Tactical Status Hint */}
+      {tacticalHint && screenState === 'playing' && !cinematicBanner && (
+        <div className="mx-auto mt-2 w-fit rounded-md border border-sky-500/70 bg-slate-950/92 px-3.5 py-1 text-xs font-semibold text-sky-200 shadow">
+          {tacticalHint}
+        </div>
+      )}
+
+      {/* Deployment Bottom Bar */}
+      {phase === 'DEPLOY' && screenState === 'playing' && deployHero && (
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 w-[96vw] max-w-4xl rounded-xl border border-slate-700/90 bg-slate-950/94 p-3 sm:px-5 sm:py-3 shadow-2xl">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-display text-sm font-extrabold text-sky-300">
+                  {deployHero.name}
+                </span>
+                <span className="text-slate-400">{deployDef?.roleLabelVi}</span>
+                <span className="font-mono-num text-amber-300">
+                  Ô {formatGridLabel(deployHero.gridRow, deployHero.gridCol)} · MOV {deployHero.moveTiles} ô
+                </span>
+                {deployBadge && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-bold"
+                    style={{ color: deployBadge.accentHex }}
+                  >
+                    <Award className="h-3 w-3" />
+                    {deployBadge.name} ({deployBadge.shortTag})
+                  </span>
+                )}
+              </div>
+              {deploySkill1 && (
+                <p className="mt-1 line-clamp-2 text-[11px] text-slate-300">
+                  <strong className="text-amber-200">{deploySkill1.name}:</strong>{' '}
+                  {deploySkill1.description}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-begin-combat="true"
+              onClick={onBeginCombat}
+              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-400 px-5 py-2.5 font-display text-sm font-extrabold text-slate-950 shadow-lg hover:bg-amber-300 active:scale-[0.98]"
+            >
+              <Play className="h-4 w-4" />
+              Bắt đầu giao tranh
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* AI Turn Indicator */}
+      {phase === 'COMBAT' &&
+        screenState === 'playing' &&
+        !cinematicBanner &&
+        activeHero &&
+        (!activeHero.isPlayerControlled || mode === 'AI_VS_AI') && (
+          <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg border border-slate-700/90 bg-slate-950/92 px-4 py-1.5 text-xs font-semibold text-slate-200 shadow-lg">
+            {mode === 'AI_VS_AI' ? 'AI Tự Đấu · ' : 'Lượt Đối Thủ · '}
+            <span className={activeHero.teamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-400'}>
+              {activeHero.name}
+            </span>{' '}
+            đang hành động...
+          </div>
+        )}
+
+      {/* Player Tactical Turn Command Bar (Bottom Center — No Virtual Joystick!) */}
+      {isPlayerTurn && activeHero && (
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 w-[96vw] max-w-4xl rounded-xl border border-slate-700/90 bg-slate-950/94 p-2.5 sm:px-4 sm:py-2.5 shadow-2xl">
+          {/* Top line: Active Hero Status + Board Coordinate + Move Preview */}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-800 pb-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display font-extrabold text-amber-300">{activeHero.name}</span>
+              <span className="font-mono-num text-slate-300">
+                HP {Math.ceil(activeHero.currentHp)}/{activeHero.maxHp}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono-num text-[11px] text-sky-300">
+                <Grid3x3 className="h-3 w-3" />
+                Ô {formatGridLabel(activeHero.gridRow, activeHero.gridCol)} · MOV {activeHero.moveTiles} ô
+              </span>
+              {activeBadge && (
+                <span
+                  data-testid="active-hero-badge-tag"
+                  className={`inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold ${
+                    activeHero.badgePermanentlyDisabled ? 'opacity-50 line-through' : ''
+                  }`}
+                  style={{ color: activeBadge.accentHex }}
+                  title={activeBadge.effectDetail}
+                >
+                  <Award className="h-3 w-3" />
+                  {activeBadge.name}
+                  {activeHero.badgeId === 'badge_nhat_ky_ma_phap' ? ` (${activeHero.spellStacks}/3)` : ''}
+                </span>
+              )}
+            </div>
+
+            <div className="text-[11px] text-slate-300">
+              {isImmobilizedActive ? (
+                <span className="text-amber-300">Đang Bất động (Bất tử) · Nhấn Xong lượt [Space]</span>
+              ) : actionMode === 'MOVE' && !activeHero.hasMovedThisTurn ? (
+                movePreview ? (
+                  <span className="text-sky-300 font-mono-num">
+                    Click để tới ô {formatGridLabel(movePreview.row, movePreview.col)} ({movePreview.distanceTiles} ô)
+                  </span>
+                ) : (
+                  <span>Click ô xanh trên bàn cờ để di chuyển</span>
+                )
+              ) : !activeHero.hasActedThisTurn ? (
+                <span className="text-amber-200">Click mục tiêu hoặc ô vàng để tung kỹ năng</span>
+              ) : (
+                <span className="text-emerald-300">Đã hành động · Nhấn Xong lượt [Space]</span>
+              )}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+              <button
+                type="button"
+                disabled={Boolean(activeHero.hasMovedThisTurn) || isImmobilizedActive}
+                onClick={() => onSelectActionMode('MOVE')}
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                  activeHero.hasMovedThisTurn || isImmobilizedActive
+                    ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
+                    : actionMode === 'MOVE'
+                      ? 'border-sky-300 bg-sky-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-900 text-sky-300 hover:border-sky-400'
+                }`}
+              >
+                <Footprints className="h-3.5 w-3.5 shrink-0" />
+                <span>Di chuyển [1]</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(activeHero.hasActedThisTurn) || isImmobilizedActive}
+                onClick={() => onSelectActionMode('BASIC')}
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                  activeHero.hasActedThisTurn || isImmobilizedActive
+                    ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
+                    : actionMode === 'BASIC'
+                      ? 'border-rose-300 bg-rose-500 text-white'
+                      : 'border-slate-700 bg-slate-900 text-rose-300 hover:border-rose-400'
+                }`}
+              >
+                <Swords className="h-3.5 w-3.5 shrink-0" />
+                <span>Đánh [2]</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(activeHero.hasActedThisTurn) || s1Cd > 0 || isImmobilizedActive}
+                title={s1Def?.name}
+                onClick={() => onSelectActionMode('SKILL_1')}
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                  activeHero.hasActedThisTurn || s1Cd > 0 || isImmobilizedActive
+                    ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
+                    : actionMode === 'SKILL_1'
+                      ? 'border-amber-300 bg-amber-400 text-slate-950'
+                      : 'border-slate-700 bg-slate-900 text-amber-300 hover:border-amber-400'
+                }`}
+              >
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+                <span>{s1Cd > 0 ? `Kỹ năng (${s1Cd})` : 'Kỹ năng [3]'}</span>
+              </button>
+
+              {isActiveBadgeButtonShown && activeBadge && (
+                <button
+                  type="button"
+                  data-testid="active-badge-btn"
+                  disabled={!canUseActiveBadge}
+                  title={activeBadge.effectDetail}
+                  onClick={onActivateActiveBadge}
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                    !canUseActiveBadge
+                      ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
+                      : activeBadge.id === 'badge_sao_doi_ngoi'
+                        ? 'border-amber-300 bg-amber-500/20 text-amber-200 hover:bg-amber-400 hover:text-slate-950'
+                        : 'border-rose-400 bg-rose-500/20 text-rose-200 hover:bg-rose-500 hover:text-white'
+                  }`}
+                >
+                  <Award className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {activeHero.badgeUsed ? `${activeBadge.name} (Đã dùng)` : `${activeBadge.name} [4]`}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onEndTurn}
+              className="inline-flex min-h-[40px] w-full sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-emerald-400 bg-emerald-500 px-3 sm:px-4 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>Xong lượt [Space]</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pause & Gameover Modal */}
+      {(screenState === 'paused' || screenState === 'gameover') && (
+        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-950/82 p-4">
+          <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+            <div className="text-center">
+              <h2
+                className={`font-display text-2xl sm:text-3xl font-extrabold ${
+                  screenState === 'paused'
+                    ? 'text-white'
+                    : winnerTeam === 'TEAM_A'
+                      ? 'text-sky-300'
+                      : 'text-rose-400'
+                }`}
+              >
+                {screenState === 'paused'
+                  ? 'TRẬN ĐẤU TẠM DỪNG'
+                  : winnerTeam === 'TEAM_A'
+                    ? 'CHIẾN THẮNG — ĐỘI A'
+                    : 'THẤT BẠI — ĐỘI B THẮNG'}
+              </h2>
+              <p className="mt-1 font-mono-num text-xs text-slate-300">
+                Vòng {roundNumber} ·{' '}
+                {matchFormat === 'TRAINING'
+                  ? 'Phòng Luyện Tập (Không tính điểm)'
+                  : matchFormat === '1V1'
+                    ? 'Quyết đấu 1v1'
+                    : 'Đấu trường 3v3'}
+              </p>
+            </div>
+
+            {/* 6-Hero Stats Table */}
+            <div className="mt-4 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-800 text-[11px] text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2">Tướng</th>
+                    <th className="px-2 py-2 text-right">Hạ gục</th>
+                    <th className="px-2 py-2 text-right">Sát thương</th>
+                    <th className="px-3 py-2 text-right">Hồi phục</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70 font-mono-num">
+                  {heroes.map((h) => (
+                    <tr key={h.id} className={h.state === 'Defeated' ? 'opacity-55' : ''}>
+                      <td className="px-3 py-1.5 font-sans font-semibold">
+                        <span className={h.teamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-400'}>
+                          {h.name}
+                        </span>
+                        {h.isPlayerControlled && (
+                          <span className="ml-1.5 text-[10px] text-amber-300">(Bạn)</span>
+                        )}
+                      </td>
+                      <td className="px-2 py-1.5 text-right text-white">{h.kills}</td>
+                      <td className="px-2 py-1.5 text-right text-rose-300">{Math.round(h.damageDealt)}</td>
+                      <td className="px-3 py-1.5 text-right text-emerald-300">{Math.round(h.healingDone)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {screenState === 'paused' && (
+                <button
+                  type="button"
+                  onClick={onTogglePause}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400"
+                >
+                  <Play className="h-4 w-4" />
+                  Tiếp tục
+                </button>
+              )}
+              <button
+                type="button"
+                data-start="true"
+                onClick={onRematch}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Đấu lại
+              </button>
+              <button
+                type="button"
+                onClick={onReturnLobby}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                <Home className="h-4 w-4" />
+                Sảnh chọn tướng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
