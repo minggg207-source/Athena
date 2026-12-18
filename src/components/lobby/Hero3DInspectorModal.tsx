@@ -243,6 +243,7 @@ export const Hero3DInspectorModal: React.FC<Hero3DInspectorModalProps> = ({
 
       if (upgraded) {
         activeChibi = buildStylizedChibiHero(nextHeroId);
+        activeChibi.materials.setRimLight(0xbae6fd, 0.46);
         scene.add(activeChibi.bodyRoot);
 
         mixer = new THREE.AnimationMixer(activeChibi.bodyRoot);

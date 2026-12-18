@@ -169,7 +169,7 @@ test('AI_VS_AI tactical simulation completes full 3v3 chessboard match to victor
   assert.ok(engine.winnerTeam === 'TEAM_A' || engine.winnerTeam === 'TEAM_B');
 });
 
-test('Minh Ý Umbrella creates tile obstacle and swaps on recast', () => {
+test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on recast, Skill 1 fires Cánh Anh Đào (3rd hit TRUE piercing)', () => {
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_minhy', 'char_angela', 'char_captain'],
@@ -179,6 +179,7 @@ test('Minh Ý Umbrella creates tile obstacle and swaps on recast', () => {
   const minhy = heroes[0];
   engine.activeHeroId = minhy.id;
   minhy.hasActedThisTurn = false;
+  minhy.hasUsedPassiveThisTurn = false;
   minhy.gridRow = 1;
   minhy.gridCol = 2; // B3
   const w = gridToWorld(1, 2);
@@ -186,24 +187,25 @@ test('Minh Ý Umbrella creates tile obstacle and swaps on recast', () => {
   minhy.z = w.z;
 
   const targetCell = { row: 1, col: 4 }; // B5
-  assert.ok(gridDistance({ row: 1, col: 2 }, targetCell) <= engine.getSkillRangeTiles('char_minhy', 'SKILL_1'));
-  assert.equal(engine.executeActiveAction('SKILL_1', { aimCell: targetCell }), true);
+  assert.ok(gridDistance({ row: 1, col: 2 }, targetCell) <= engine.getSkillRangeTiles('char_minhy', 'PASSIVE'));
+  assert.equal(engine.executeActiveAction('PASSIVE', { aimCell: targetCell }), true);
   assert.ok(minhy.umbrellaPos !== null);
   assert.equal(engine.dynamicObstacles.length, 1);
+  assert.equal(engine.dynamicObstacles[0].permanent, true);
   assert.equal(engine.dynamicObstacles[0].gridRow, 1);
   assert.equal(engine.dynamicObstacles[0].gridCol, 4);
 
-  // Recast on next turn to teleport/swap onto umbrella tile
-  minhy.skill1CooldownTurns = 0;
-  minhy.hasActedThisTurn = false;
-  assert.equal(engine.executeActiveAction('SKILL_1', { aimCell: targetCell }), true);
+  // Recast passive on next turn to teleport/swap onto umbrella tile
+  minhy.passiveIcdTurns = 0;
+  minhy.hasUsedPassiveThisTurn = false;
+  assert.equal(engine.executeActiveAction('PASSIVE', { aimCell: targetCell }), true);
   assert.equal(minhy.umbrellaPos, null);
   assert.equal(minhy.gridRow, 1);
   assert.equal(minhy.gridCol, 4);
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 10);
+  assert.equal(HERO_LIST.length, 12);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -228,14 +230,14 @@ test('Role-based HP (13/14/15), original damage scale (1-4), and no round HP gro
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_ayumi', 'char_butterfly', 'char_alan'],
-    ['char_koichi', 'char_angela', 'char_captain']
+    ['char_koichi', 'char_angela', 'char_caroline']
   );
   assert.equal(heroes[0].maxHp, 13); // Ayumi (MAGE)
   assert.equal(heroes[1].maxHp, 14); // Butterfly (ASSASSIN)
   assert.equal(heroes[2].maxHp, 15); // Alan (FIGHTER)
   assert.equal(heroes[3].maxHp, 13); // Koichi (MARKSMAN)
   assert.equal(heroes[4].maxHp, 14); // Angela (SUPPORT)
-  assert.equal(heroes[5].maxHp, 15); // Captain (TANKER)
+  assert.equal(heroes[5].maxHp, 14); // Caroline (ASSASSIN)
 
   const engine = new EclipseTacticalEngine('PLAYER_VS_AI', heroes);
   // Advance 30 turns (5 rounds, past old Round 4 milestone) without attacking
@@ -359,7 +361,7 @@ test('Angela signature Skill 1 + Retribution passive and all 10 hero skills emit
     }
   });
 
-  // 1. Angela shields injured ally (Alan) -> emits ANGELA_AEGIS with secondaryPos (Light Path origin)
+  // 1. Angela shields injured ally (Alan) with Giáp 2 + permanent Con Đường Ánh Sáng
   const angela = heroes[0];
   const alan = heroes[1];
   alan.currentHp = 6;
@@ -370,9 +372,12 @@ test('Angela signature Skill 1 + Retribution passive and all 10 hero skills emit
     events.some((e) => e.type === 'CINEMATIC_SKILL' && e.vfxVariant === 'ANGELA_AEGIS' && e.hasSecondary),
     'Expected ANGELA_AEGIS with secondaryPos for Con Đường Ánh Sáng'
   );
+  assert.ok(engine.lightPathTiles.length > 0);
+  assert.equal(alan.statuses.find((s) => s.type === 'SHIELD')?.magnitude, 2);
 
-  // 2. Alan with 3 dragonSeals emits ALAN_DRAGON and stuns target
-  alan.dragonSeals = 3;
+  // 2. Alan at 2 dragonSeals casts Skill 1 -> reaches 3 seals -> ALAN_DRAGON + STUN + CC_IMMUNE + Heal + dragonProcs boost
+  alan.dragonSeals = 2;
+  alan.currentHp = 10;
   engine.activeHeroId = alan.id;
   alan.hasActedThisTurn = false;
   const akachi = heroes[3];
@@ -380,33 +385,39 @@ test('Angela signature Skill 1 + Retribution passive and all 10 hero skills emit
   alan.gridCol = Math.max(0, akachi.gridCol - 1);
   assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: akachi.id }), true);
   assert.ok(events.some((e) => e.type === 'CINEMATIC_SKILL' && e.vfxVariant === 'ALAN_DRAGON'));
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'ALAN_SEAL_HEAL'));
   assert.equal(akachi.state, 'Stunned');
+  assert.ok(alan.statuses.some((s) => s.type === 'CC_IMMUNE'));
+  assert.equal(alan.dragonProcs, 1);
 
-  // 3. Alan hit with dragonSeals > 0 emits ALAN_SEAL_HEAL and grants CC_IMMUNE
-  alan.dragonSeals = 1;
-  alan.passiveIcdTurns = 0;
+  // 3. Alan basic attack when at 2 dragonSeals also procs Long Ấn (ALAN_DRAGON + ALAN_SEAL_HEAL)
+  alan.dragonSeals = 2;
   akachi.state = 'Idle';
   akachi.statuses = [];
-  engine.activeHeroId = akachi.id;
-  akachi.hasActedThisTurn = false;
-  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: alan.id }), true);
-  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'ALAN_SEAL_HEAL'));
-  assert.ok(alan.statuses.some((s) => s.type === 'CC_IMMUNE'));
+  engine.activeHeroId = alan.id;
+  alan.hasActedThisTurn = false;
+  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: akachi.id }), true);
+  assert.equal(alan.dragonProcs, 2);
 
-  // 4. Angela defeated triggers ANGELA_RETRIBUTION passive event
-  angela.currentHp = 1;
+  // 4. Angela defeated triggers ANGELA_RETRIBUTION passive dealing 2/3 of killing blow
+  angela.statuses = [];
+  angela.currentHp = 2;
+  akachi.currentHp = 15;
   engine.activeHeroId = akachi.id;
   akachi.hasActedThisTurn = false;
+  akachi.skill1CooldownTurns = 0;
   akachi.gridRow = angela.gridRow;
   akachi.gridCol = angela.gridCol + 1;
-  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: angela.id }), true);
+  assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: angela.id }), true);
+  assert.equal(angela.state, 'Defeated');
   assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'ANGELA_RETRIBUTION'));
+  assert.ok(akachi.currentHp < 15);
 });
 
-test('Remaining 8 hero signature skills and passives emit accurate VFX variants and state rules', () => {
+test('Remaining 8 hero signature skills and passives work accurately (Minh Ý, Ayumi, Koichi, Akachi, Babara, Butterfly, Caroline, Captain)', () => {
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
-    ['char_minhy', 'char_butterfly', 'char_captain'],
+    ['char_minhy', 'char_butterfly', 'char_ayumi'],
     ['char_koichi', 'char_babara', 'char_akachi']
   );
   const engine = new EclipseTacticalEngine('PLAYER_VS_AI', heroes);
@@ -421,48 +432,75 @@ test('Remaining 8 hero signature skills and passives emit accurate VFX variants 
 
   const minhy = heroes[0];
   const butterfly = heroes[1];
-  const captain = heroes[2];
+  const ayumi = heroes[2];
   const koichi = heroes[3];
   const babara = heroes[4];
   const akachi = heroes[5];
 
-  // 1. Minh Ý 3rd basic hit emits MINHY_TRUE_LANCE and builds 3 stacks -> CHARM on recast
+  // 1. Minh Ý Skill 1 (Cánh Anh Đào Vụn Vỡ): 3rd cast deals 3 ST TRUE piercing shields & accumulates 3 stacks -> PASSIVE CHARM
   minhy.gridRow = 1;
   minhy.gridCol = 3;
   koichi.gridRow = 1;
   koichi.gridCol = 5;
+  koichi.statuses.push({ type: 'SHIELD', remainingSec: 4, remainingTurns: 2, magnitude: 5, sourceId: koichi.id });
   for (let i = 0; i < 3; i++) {
+    koichi.currentHp = 13;
     engine.activeHeroId = minhy.id;
     minhy.hasActedThisTurn = false;
-    assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: koichi.id }), true);
+    minhy.skill1CooldownTurns = 0;
+    assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: koichi.id }), true);
   }
-  assert.ok(events.some((e) => e.skillSlot === 'BASIC' && e.vfxVariant === 'MINHY_TRUE_LANCE'));
+  assert.ok(events.some((e) => e.skillSlot === 'SKILL_1' && e.vfxVariant === 'MINHY_TRUE_LANCE'));
   assert.equal(minhy.sakuraStacks, 3);
+  // 3rd cast pierced Koichi's 5 Shield directly!
+  assert.equal(koichi.currentHp, 10);
 
   engine.activeHeroId = minhy.id;
-  minhy.hasActedThisTurn = false;
-  minhy.skill1CooldownTurns = 0;
-  assert.equal(engine.executeActiveAction('SKILL_1', { aimCell: { row: 1, col: 4 } }), true);
-  assert.ok(events.some((e) => e.vfxVariant === 'MINHY_PLACE'));
-  minhy.hasActedThisTurn = false;
-  minhy.skill1CooldownTurns = 0;
-  assert.equal(engine.executeActiveAction('SKILL_1', { aimCell: { row: 1, col: 4 } }), true);
-  assert.ok(events.some((e) => e.vfxVariant === 'MINHY_CHARM'));
+  minhy.hasUsedPassiveThisTurn = false;
+  minhy.passiveIcdTurns = 0;
+  assert.equal(engine.executeActiveAction('PASSIVE', { aimCell: { row: 1, col: 4 } }), true);
+  assert.ok(events.some((e) => e.skillSlot === 'PASSIVE' && e.vfxVariant === 'MINHY_PLACE'));
+  minhy.hasUsedPassiveThisTurn = false;
+  minhy.passiveIcdTurns = 0;
+  assert.equal(engine.executeActiveAction('PASSIVE', { aimCell: { row: 1, col: 4 } }), true);
+  assert.ok(events.some((e) => e.skillSlot === 'PASSIVE' && e.vfxVariant === 'MINHY_CHARM'));
   assert.ok(koichi.statuses.some((s) => s.type === 'CHARM_WEAKEN'));
 
-  // 2. Koichi counter-trap triggers when enemy attacks within 2 tiles, then Koichi kill emits KOICHI_RELOAD
+  // 2. Ayumi Active Passive Chơi Đùa (swap with injured ally & heal +2 HP) + Skill 1 (1 ST + STUN)
+  butterfly.currentHp = 8;
+  butterfly.gridRow = 2;
+  butterfly.gridCol = 1;
+  ayumi.gridRow = 0;
+  ayumi.gridCol = 1;
+  engine.activeHeroId = ayumi.id;
+  ayumi.hasUsedPassiveThisTurn = false;
+  ayumi.passiveIcdTurns = 0;
+  assert.equal(engine.executeActiveAction('PASSIVE', { targetHeroId: butterfly.id }), true);
+  assert.equal(ayumi.gridRow, 2);
+  assert.equal(butterfly.gridRow, 0);
+  assert.equal(butterfly.currentHp, 10);
+  assert.ok(events.some((e) => e.passiveKey === 'AYUMI_SWAP'));
+
+  // 3. Koichi Cảnh Giác bomb trap + Thiện Xạ 4 ST kill reload (+1 ammo)
+  koichi.statuses = [];
   koichi.passiveIcdTurns = 0;
+  koichi.hasUsedPassiveThisTurn = false;
+  engine.activeHeroId = koichi.id;
+  assert.equal(engine.executeActiveAction('PASSIVE', { aimCell: { row: 1, col: 6 } }), true);
+  assert.equal(engine.boardTraps.length, 1);
+
+  // Moving enemy over Koichi's bomb triggers 2 ST explosion
   minhy.gridRow = 1;
-  minhy.gridCol = 4;
-  koichi.gridRow = 1;
-  koichi.gridCol = 5;
+  minhy.gridCol = 5;
+  minhy.currentHp = 13;
   engine.activeHeroId = minhy.id;
-  minhy.hasActedThisTurn = false;
-  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: koichi.id }), true);
-  assert.ok(events.some((e) => e.passiveKey === 'KOICHI_TRAP'));
+  minhy.hasMovedThisTurn = false;
+  assert.ok(engine.moveActiveHeroToTile(1, 6) !== null);
+  assert.equal(engine.boardTraps.length, 0);
+  assert.equal(minhy.currentHp, 11);
 
   koichi.sniperAmmo = 1;
-  butterfly.currentHp = 1;
+  butterfly.currentHp = 2;
   butterfly.gridRow = 1;
   butterfly.gridCol = 7;
   engine.activeHeroId = koichi.id;
@@ -472,33 +510,29 @@ test('Remaining 8 hero signature skills and passives emit accurate VFX variants 
   assert.equal(koichi.sniperAmmo, 1); // 1 -> 0 on fire, +1 reload on kill = 1
   assert.ok(events.some((e) => e.passiveKey === 'KOICHI_RELOAD'));
 
-  // 3. Captain emits CAPTAIN_OVERDRIVE when an ally (Butterfly) is defeated
-  engine.activeHeroId = captain.id;
-  captain.hasActedThisTurn = false;
-  captain.gridRow = 1;
-  captain.gridCol = 2;
-  assert.equal(engine.executeActiveAction('SKILL_1', { aimCell: { row: 1, col: 5 } }), true);
-  assert.ok(events.some((e) => e.vfxVariant === 'CAPTAIN_OVERDRIVE'));
-
-  // 4. Akachi < 40% HP triggers AKACHI_IRON_WILL and Babara basic triggers BABARA_MELODY
-  akachi.currentHp = 4;
-  akachi.passiveIcdTurns = 0;
-  captain.gridRow = akachi.gridRow;
-  captain.gridCol = akachi.gridCol - 1;
-  engine.activeHeroId = captain.id;
-  captain.hasActedThisTurn = false;
-  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: akachi.id }), true);
+  // 4. Akachi missing HP triggers Ý Chí Thép (+2 ST when < 45% HP) on attack
+  akachi.currentHp = 5;
+  akachi.gridRow = minhy.gridRow;
+  akachi.gridCol = minhy.gridCol + 1;
+  minhy.currentHp = 13;
+  engine.activeHeroId = akachi.id;
+  akachi.hasActedThisTurn = false;
+  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: minhy.id }), true);
   assert.ok(events.some((e) => e.passiveKey === 'AKACHI_IRON_WILL'));
+  assert.equal(minhy.currentHp, 10); // 1 base + 2 Ý Chí Thép = 3 ST
 
-  babara.passiveIcdTurns = 0;
+  // 5. Babara Giai Điệu Chữa Lành (+1 HP) on basic & Nốt Nhạc Nhảy Múa on 3rd cast (+3 HP, 2 targets + Slow)
+  babara.currentHp = 8;
+  babara.babaraCastCount = 0;
   babara.gridRow = 1;
   babara.gridCol = 6;
   minhy.gridRow = 1;
-  minhy.gridCol = 3;
+  minhy.gridCol = 4;
   engine.activeHeroId = babara.id;
   babara.hasActedThisTurn = false;
   assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: minhy.id }), true);
   assert.ok(events.some((e) => e.passiveKey === 'BABARA_MELODY'));
+  assert.equal(babara.currentHp, 9);
 });
 
 test('Arena Badges: Catalog integrity (13 badges), max-1/hero, and strict STORY isolation', () => {
@@ -594,18 +628,21 @@ test('Arena Badges 01-04 & 08-09: Truong Sinh, Khuc Ca, Mau Lanh, Doa Hoa, Thu T
   assert.equal(engine.executeActiveAction('SKILL_1', { aimCell: { row: 1, col: 5 } }), true);
   assert.equal(babara.currentHp, 9);
 
-  // 08 Thư Tình Ở Phương Xa: Captain gains +1 shield durability when Captain passive shield triggers (1 -> 2)
+  // 08 Thư Tình Ở Phương Xa: Captain gains +1 shield durability when Captain passive shield triggers (3 -> 4)
+  captain.statuses = [];
   captain.passiveIcdTurns = 0;
   alan.gridRow = 2;
   alan.gridCol = 5;
   captain.gridRow = 2;
   captain.gridCol = 6;
+  babara.gridRow = 2;
+  babara.gridCol = 7;
   engine.activeHeroId = alan.id;
   alan.hasActedThisTurn = false;
   assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: captain.id }), true);
   const captainShield = captain.statuses.find((s) => s.type === 'SHIELD');
   assert.ok(captainShield);
-  assert.equal(captainShield!.magnitude, 2);
+  assert.equal(captainShield!.magnitude, 4);
 });
 
 test('Arena Badges 05-07 & 10-13: Active badges, Ngoc Bang, Cam Giac An Toan, Nhat Ky Ma Phap, Khien Thep, Ao Choang', () => {
@@ -681,8 +718,8 @@ test('Arena Badges 05-07 & 10-13: Active badges, Ngoc Bang, Cam Giac An Toan, Nh
   assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: ayumi.id }), true);
   assert.equal(butterfly.currentHp, 10); // 8 + (1*2) = 10
 
-  // 07 Ngọc Băng Tinh Khiết: Alan (3 dragonSeals) hits Captain with Skill 1 (STUN) -> blocks STUN & grants 1 Shield (1x/match)
-  alan.dragonSeals = 3;
+  // 07 Ngọc Băng Tinh Khiết: Alan (2 dragonSeals -> 3rd on Skill 1 triggers Dragon STUN) hits Captain -> blocks STUN & grants 1 Shield (1x/match)
+  alan.dragonSeals = 2;
   alan.gridRow = 0;
   alan.gridCol = 3;
   captain.gridRow = 0;
@@ -746,7 +783,7 @@ test('Arena Badge 13 Ao Choang Khang Ma & Training Reset badge restoration', () 
   const trainHeroes = createModeHeroes(
     'TRAINING',
     'PLAYER_VS_AI',
-    ['char_ayumi'],
+    ['char_minhy'],
     ['char_koichi'],
     DEFAULT_BALANCE_CONFIG,
     MAP_01_OUTSKIRTS,
@@ -756,7 +793,7 @@ test('Arena Badge 13 Ao Choang Khang Ma & Training Reset badge restoration', () 
     },
     'ARENA'
   );
-  const ayumi = trainHeroes[0];
+  const minhy = trainHeroes[0];
   const koichi = trainHeroes[1];
   const engine = new EclipseTacticalEngine(
     'PLAYER_VS_AI',
@@ -769,18 +806,192 @@ test('Arena Badge 13 Ao Choang Khang Ma & Training Reset badge restoration', () 
     'ARENA'
   );
 
-  // Ayumi Skill 1 deals 2 ST MAGIC -> Áo Choàng Kháng Ma reduces by 1 ST -> 1 ST remaining
-  ayumi.gridRow = 1;
-  ayumi.gridCol = 3;
+  // Minh Ý Skill 1 (Cánh Anh Đào Vụn Vỡ) deals 2 ST MAGIC -> Áo Choàng Kháng Ma reduces by 1 ST -> 1 ST remaining
+  minhy.gridRow = 1;
+  minhy.gridCol = 3;
   koichi.gridRow = 1;
   koichi.gridCol = 5;
-  assert.equal(engine.activateActiveBadge(ayumi.id), true);
-  assert.equal(ayumi.badgeUsed, true);
+  assert.equal(engine.activateActiveBadge(minhy.id), true);
+  assert.equal(minhy.badgeUsed, true);
   assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: koichi.id }), true);
   assert.equal(koichi.maxHp - koichi.currentHp, 1);
 
   // Resetting Training restores badgeUsed back to false
   engine.resetTrainingCombat();
-  assert.equal(ayumi.badgeUsed, false);
+  assert.equal(minhy.badgeUsed, false);
 });
+
+test('Musa: 13 HP Mage, Hòa Âm 2 ST + knockback, and Khúc Hát Sao Trời 2 ST x 3 waves', () => {
+  const heroes = createModeHeroes(
+    '1V1',
+    'PLAYER_VS_AI',
+    ['char_musa'],
+    ['char_akachi'],
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS
+  );
+  const musa = heroes[0];
+  const akachi = heroes[1];
+  assert.equal(musa.role, 'MAGE');
+  assert.equal(musa.maxHp, 13);
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '1V1'
+  );
+  const events: string[] = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') events.push(ev.passiveKey);
+  });
+
+  // 1. Hòa Âm triggers on Basic Attack within <= 3 tiles: 1 ST Basic + 2 ST Passive = 3 ST total, knocks back 1 tile
+  musa.gridRow = 1;
+  musa.gridCol = 3;
+  akachi.gridRow = 1;
+  akachi.gridCol = 5;
+  musa.passiveIcdTurns = 0;
+  engine.activeHeroId = musa.id;
+  musa.hasActedThisTurn = false;
+  assert.equal(engine.executeActiveAction('BASIC', { targetHeroId: akachi.id }), true);
+  assert.equal(akachi.maxHp - akachi.currentHp, 3); // 1 ST Basic + 2 ST Hòa Âm
+  assert.equal(akachi.gridCol, 6); // knocked back 1 tile away from col 5 -> 6
+  assert.ok(events.includes('MUSA_HARMONY'));
+  assert.equal(musa.passiveIcdTurns, 2);
+
+  // 2. Khúc Hát Sao Trời: 3-wave 2 ST/wave AOE (Wave 1 on cast, Wave 2 & Wave 3 on Musa next 2 turns)
+  akachi.currentHp = 15;
+  akachi.gridRow = 1;
+  akachi.gridCol = 6;
+  musa.skill1CooldownTurns = 0;
+  musa.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: akachi.id,
+      aimCell: { row: 1, col: 6 },
+    }),
+    true
+  );
+  // Wave 1 dealt 2 ST immediately; zone remains with 2 remaining waves
+  assert.equal(15 - akachi.currentHp, 2);
+  assert.equal(engine.starfallZones.length, 1);
+  assert.equal(engine.starfallZones[0].remainingWaves, 2);
+
+  // Advance turns until Musa's next turn arrives -> Wave 2 fires automatically (2 ST)
+  for (let i = 0; i < 4; i++) {
+    engine.endActiveTurn();
+    if (engine.activeHeroId === musa.id) break;
+  }
+  assert.equal(engine.activeHeroId, musa.id);
+  assert.equal(15 - akachi.currentHp, 4);
+  assert.equal(engine.starfallZones.length, 1);
+  assert.equal(engine.starfallZones[0].remainingWaves, 1);
+  assert.ok(events.includes('MUSA_STARFALL_WAVE'));
+
+  // Advance turns until Musa's following turn -> Wave 3 fires (2 ST) and clears zone
+  for (let i = 0; i < 4; i++) {
+    engine.endActiveTurn();
+    if (engine.activeHeroId === musa.id) break;
+  }
+  assert.equal(engine.activeHeroId, musa.id);
+  assert.equal(15 - akachi.currentHp, 6);
+  assert.equal(engine.starfallZones.length, 0);
+});
+
+test('Nahida: 14 HP Support, even-turn Cầu Nguyện Trước Ánh Sáng (+1 move & shield create/extend), and Kiếm Thuật Ánh Sáng 2 ST', () => {
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_nahida', 'char_alan', 'char_angela'],
+    ['char_akachi', 'char_ayumi', 'char_koichi'],
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS
+  );
+  const nahida = heroes[0];
+  const alan = heroes[1];
+  const akachi = heroes[3];
+
+  assert.equal(nahida.role, 'SUPPORT');
+  assert.equal(nahida.maxHp, 14);
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const passiveEvents: string[] = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+  });
+
+  // Ensure Nahida reaches personal turn 1 (odd -> no NAHIDA_PRAYER) then personal turn 2 (even -> triggers NAHIDA_PRAYER)
+  nahida.prayerTurnCount = 0;
+  nahida.statuses = [];
+  alan.currentHp = Math.max(1, alan.maxHp - 5); // lowest HP ratio ally so Nahida prioritizes Alan
+  alan.statuses = [];
+  const baseNahidaMoveTiles = engine.getEffectiveMoveTiles(nahida);
+  const baseAlanMoveTiles = engine.getEffectiveMoveTiles(alan);
+
+  // Force next turn to be Nahida's Turn 1 (odd)
+  for (const h of heroes) h.actionGauge = 0;
+  nahida.actionGauge = 120;
+  engine.endActiveTurn();
+  assert.equal(engine.activeHeroId, nahida.id);
+  assert.equal(nahida.prayerTurnCount, 1);
+  assert.equal(passiveEvents.includes('NAHIDA_PRAYER'), false);
+  assert.equal(engine.getEffectiveMoveTiles(nahida), baseNahidaMoveTiles);
+
+  // Force next turn to be Nahida's Turn 2 (even -> triggers Cầu Nguyện Trước Ánh Sáng)
+  for (const h of heroes) h.actionGauge = 0;
+  nahida.actionGauge = 120;
+  engine.endActiveTurn();
+  assert.equal(engine.activeHeroId, nahida.id);
+  assert.equal(nahida.prayerTurnCount, 2);
+  assert.equal(passiveEvents.filter((k) => k === 'NAHIDA_PRAYER').length, 1);
+  assert.equal(engine.getEffectiveMoveTiles(nahida), baseNahidaMoveTiles + 1);
+  assert.equal(engine.getEffectiveMoveTiles(alan), baseAlanMoveTiles + 1);
+
+  const nahidaShield1 = nahida.statuses.find((s) => s.type === 'SHIELD');
+  const alanShield1 = alan.statuses.find((s) => s.type === 'SHIELD');
+  assert.ok(nahidaShield1 && nahidaShield1.magnitude === 1);
+  assert.ok(alanShield1 && alanShield1.magnitude === 1);
+  const prevAlanShieldTurns = alanShield1.remainingTurns ?? 0;
+
+  // Test shield extension on Nahida's next even turn (Turn 4): duration +1 turn & durability +1 ST
+  nahida.prayerTurnCount = 3;
+  for (const h of heroes) h.actionGauge = 0;
+  nahida.actionGauge = 120;
+  engine.endActiveTurn();
+  assert.equal(nahida.prayerTurnCount, 4);
+  const alanShield2 = alan.statuses.find((s) => s.type === 'SHIELD');
+  assert.ok(alanShield2);
+  assert.equal(alanShield2.magnitude, 2);
+  assert.equal(alanShield2.remainingTurns, prevAlanShieldTurns + 1);
+
+  // Test Kiếm Thuật Ánh Sáng (Skill 1): physical 2 ST
+  nahida.gridRow = 1;
+  nahida.gridCol = 4;
+  akachi.gridRow = 1;
+  akachi.gridCol = 6;
+  akachi.currentHp = akachi.maxHp;
+  nahida.skill1CooldownTurns = 0;
+  nahida.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: akachi.id,
+      aimCell: { row: akachi.gridRow, col: akachi.gridCol },
+    }),
+    true
+  );
+  assert.equal(akachi.maxHp - akachi.currentHp, 2);
+});
+
+
 

@@ -106,7 +106,7 @@ export function buildAkachiChibiBody(
   // Tousled dark spiky hair
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 1.0);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.0, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   const akachiSpikes: Array<[number, number, number, number, number, number, number]> = [
@@ -191,9 +191,9 @@ export function buildAngelaChibiBody(
   const torsoGrp = createContouredTorso(mats.whiteFabric, mats.skin, mats.trimGold, true);
   torso.add(torsoGrp);
 
-  // Gold bodice V-trim + chest gem
-  const bodiceGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), mats.emissiveAccent);
-  bodiceGem.position.set(0, 0.34, 0.188);
+  // Gold bodice waist sash trim + chest gem
+  const bodiceGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), mats.emissiveAccent);
+  bodiceGem.position.set(0, 0.34, 0.192);
   torso.add(bodiceGem);
 
   // Articulated Feathered Angelic Wings (`wingL` / `wingR`)
@@ -206,7 +206,7 @@ export function buildAngelaChibiBody(
   // Long blonde wavy hair + Winged Gold Tiara + Luminous Halo
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 1.04);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.05, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   // Winged Golden Tiara
@@ -313,7 +313,10 @@ export function buildAyumiChibiBody(
   torso.add(torsoGrp);
   const caplet = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.34, 16, 1, true), mats.outfitPrimary);
   caplet.position.y = 0.3;
-  torso.add(caplet);
+  const capletTrim = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.013, 6, 22), mats.trimGold);
+  capletTrim.rotation.x = Math.PI / 2;
+  capletTrim.position.y = 0.14;
+  torso.add(caplet, capletTrim);
   const diamondClasp = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 0), mats.emissiveAccent);
   diamondClasp.position.set(0, 0.37, 0.21);
   torso.add(diamondClasp);
@@ -354,6 +357,8 @@ export function buildAyumiChibiBody(
   hatGrp.position.set(0, 0.59, -0.08);
   hatGrp.rotation.set(-0.22, 0, -0.07);
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.026, 24), mats.outfitPrimary);
+  const brimTrim = new THREE.Mesh(new THREE.TorusGeometry(0.565, 0.014, 6, 28), mats.trimGold);
+  brimTrim.rotation.x = Math.PI / 2;
   const hatRibbon = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.026, 8, 24), mats.outfitSecondary);
   hatRibbon.rotation.x = Math.PI / 2;
   hatRibbon.position.y = 0.04;
@@ -365,7 +370,7 @@ export function buildAyumiChibiBody(
   const moonEmblem = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.013, 8, 14, Math.PI * 1.35), mats.trimGold);
   moonEmblem.position.set(0, 0.13, 0.3);
   moonEmblem.rotation.z = 0.6;
-  hatGrp.add(brim, hatRibbon, coneLower, coneTip, moonEmblem);
+  hatGrp.add(brim, brimTrim, hatRibbon, coneLower, coneTip, moonEmblem);
   headGroup.add(hatGrp);
 
   for (const [side, armGrp, fGrp] of [
@@ -416,7 +421,7 @@ export function buildBabaraChibiBody(
   // Twin braided golden pigtails with white ribbons & gold wing hairclips
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 1.0);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.02, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   const ahoge = createCurvedHairSpike(0.05, 0.17, 0.04, 0.05, 0.02, mats.hairHighlight);
@@ -521,7 +526,7 @@ export function buildButterflyChibiBody(
   // Blonde high ponytail with dark navy bow ribbon
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 0.96);
+  addOpenFaceHairShell(headGroup, mats.hair, 0.98, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   const hairTail = new THREE.Group();
@@ -647,8 +652,15 @@ export function buildCaptainChibiBody(
   // Tousled dark navy hair + 3D Rectangular Tech Glasses
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 1.0);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.0, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  // Subtle 3D tech visor bridge & temples so glasses read sharply from side & 3/4 angles
+  const visorTempleL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.24), mats.emissiveAccent);
+  visorTempleL.position.set(-0.34, 0.34, 0.14);
+  const visorTempleR = visorTempleL.clone();
+  visorTempleR.position.x = 0.34;
+  headGroup.add(visorTempleL, visorTempleR);
 
   for (const [sx, sy, sz, sw, sh, rz, rx] of [
     [0, 0.72, 0.02, 0.14, 0.24, 0, -0.18],
@@ -752,7 +764,7 @@ export function buildCarolineChibiBody(
   // Warm peach-blonde wavy hair + pink bow ribbon & rose hairpin
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 1.04);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.04, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   const hairBow = createRibbonBow(mats.accentColor, 0.88);
@@ -871,28 +883,31 @@ export function buildKoichiChibiBody(
     }
   }
 
-  // Short dark hair + Navy Peaked Officer Cap with Silver Crest
+  // Short dark hair + Navy Peaked Officer Cap with Silver Crest & Gold Piping
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 0.96);
+  addOpenFaceHairShell(headGroup, mats.hair, 0.98, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   const capGrp = new THREE.Group();
   capGrp.position.set(0, 0.56, 0.02);
   capGrp.rotation.x = 0.08;
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.34, 0.16, 20), mats.outfitPrimary);
-  const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 20), mats.leather);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.415, 0.345, 0.16, 20), mats.outfitPrimary);
+  const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.352, 0.352, 0.06, 20), mats.leather);
   capBand.position.y = -0.06;
+  const capGoldCord = new THREE.Mesh(new THREE.TorusGeometry(0.356, 0.012, 6, 24), mats.trimGold);
+  capGoldCord.rotation.x = Math.PI / 2;
+  capGoldCord.position.y = -0.032;
   const visor = new THREE.Mesh(
     new THREE.CylinderGeometry(0.38, 0.4, 0.02, 16, 1, false, -Math.PI * 0.35, Math.PI * 0.7),
     mats.leather
   );
   visor.position.set(0, -0.08, 0.14);
   visor.rotation.x = 0.22;
-  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 0), mats.steel);
-  crest.scale.set(1.1, 1.0, 0.4);
-  crest.position.set(0, 0.01, 0.38);
-  capGrp.add(crown, capBand, visor, crest);
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), mats.trimGold);
+  crest.scale.set(1.15, 1.0, 0.42);
+  crest.position.set(0, 0.015, 0.385);
+  capGrp.add(crown, capBand, capGoldCord, visor, crest);
   headGroup.add(capGrp);
 
   // Arms + Long Scoped Precision Sniper Rifle
@@ -980,15 +995,15 @@ export function buildMinhyChibiBody(
   // Indigo-Black Hair + Sculpted Topknot Bun + Sakura Hairpin + Long Strands
   const { headGroup, faceMesh } = createChibiSculptedHead(mats);
   headPivot.add(headGroup);
-  addOpenFaceHairShell(headGroup, mats.hair, 1.04);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.05, mats.hairHighlight);
   addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
-  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), mats.hair);
-  bun.position.set(0, 0.71, -0.06);
-  const bunBand = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 8, 18), mats.whiteFabric);
+  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), mats.hair);
+  bun.position.set(0, 0.715, -0.06);
+  const bunBand = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.019, 8, 18), mats.trimGold);
   bunBand.rotation.x = Math.PI / 2;
   bunBand.position.set(0, 0.64, -0.06);
-  const sakuraPin = new THREE.Mesh(new THREE.DodecahedronGeometry(0.054, 0), mats.emissiveAccent);
+  const sakuraPin = new THREE.Mesh(new THREE.DodecahedronGeometry(0.056, 0), mats.emissiveAccent);
   sakuraPin.position.set(0.16, 0.65, 0.02);
   headGroup.add(bun, bunBand, sakuraPin);
 
@@ -1024,30 +1039,32 @@ export function buildMinhyChibiBody(
 
     if (side === 1) {
       const parasol = new THREE.Group();
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.96, 8), mats.leather);
-      shaft.position.y = 0.36;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 1.18, 8), mats.leather);
+      shaft.position.y = 0.45;
+      const handleCap = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), mats.trimGold);
+      handleCap.position.y = -0.14;
       // Contoured solid double-walled dome canopy visible from every camera angle
       const domePts = [
-        new THREE.Vector2(0.002, 0.18),
-        new THREE.Vector2(0.18, 0.14),
-        new THREE.Vector2(0.36, 0.06),
-        new THREE.Vector2(0.45, 0.0),
-        new THREE.Vector2(0.43, -0.015),
-        new THREE.Vector2(0.18, 0.11),
-        new THREE.Vector2(0.002, 0.155),
+        new THREE.Vector2(0.002, 0.175),
+        new THREE.Vector2(0.17, 0.135),
+        new THREE.Vector2(0.34, 0.055),
+        new THREE.Vector2(0.42, 0.0),
+        new THREE.Vector2(0.4, -0.015),
+        new THREE.Vector2(0.17, 0.105),
+        new THREE.Vector2(0.002, 0.15),
       ];
       const canopy = new THREE.Mesh(new THREE.LatheGeometry(domePts, 20), mats.whiteFabric);
-      canopy.position.y = 0.72;
-      const pinkRim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.018, 8, 24), mats.accentColor);
+      canopy.position.y = 0.96;
+      const pinkRim = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.018, 8, 24), mats.accentColor);
       pinkRim.rotation.x = Math.PI / 2;
-      pinkRim.position.y = 0.715;
-      const petalTop = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.05, 8), mats.accentColor);
-      petalTop.position.y = 0.89;
+      pinkRim.position.y = 0.955;
+      const petalTop = new THREE.Mesh(new THREE.ConeGeometry(0.135, 0.05, 8), mats.accentColor);
+      petalTop.position.y = 1.13;
       const finial = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), mats.trimGold);
-      finial.position.y = 0.93;
-      parasol.add(shaft, canopy, pinkRim, petalTop, finial);
-      parasol.position.set(0.03, -0.02, 0.02);
-      parasol.rotation.set(0.86, 0.08, -0.28);
+      finial.position.y = 1.17;
+      parasol.add(shaft, handleCap, canopy, pinkRim, petalTop, finial);
+      parasol.position.set(0.04, -0.01, 0.02);
+      parasol.rotation.set(1.12, 0.08, -0.74);
       hand.add(parasol);
     }
   }
@@ -1057,3 +1074,361 @@ export function buildMinhyChibiBody(
 
   return { headMesh: faceMesh };
 }
+
+// ============================================================================
+// 10. MUSA — Norman School Idol & Songstress (Navy Blazer, Headphones & Music Badge)
+// ============================================================================
+export function buildMusaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  // Pleated navy Norman High School skirt with golden hem trim
+  const hip = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.19, 0.14, 16), mats.outfitPrimary);
+  hip.position.y = 0.05;
+  pelvis.add(hip);
+
+  const skirt = createFlaredSkirt(mats.outfitPrimary, mats.trimGold, 0.18, 0.3, 0.23);
+  skirt.position.y = 0.03;
+  pelvis.add(skirt);
+
+  // Navy blazer over white double-breasted vest + sailor collar + golden treble clef chest badge
+  const torsoGrp = createContouredTorso(mats.outfitPrimary, mats.skin, mats.whiteFabric, true);
+  torso.add(torsoGrp);
+
+  const whiteVest = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.25, 0.045), mats.whiteFabric);
+  whiteVest.position.set(0, 0.21, 0.175);
+  torso.add(whiteVest);
+
+  for (const bx of [-0.036, 0.036]) {
+    for (const by of [0.16, 0.25]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), mats.trimGold);
+      btn.position.set(bx, by, 0.2);
+      torso.add(btn);
+    }
+  }
+
+  // Sailor collar flaps & neck tie
+  const collarBack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.045, 0.16), mats.whiteFabric);
+  collarBack.position.set(0, 0.425, -0.07);
+  collarBack.rotation.x = 0.18;
+  const chestTie = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.1, 0.028), mats.outfitSecondary);
+  chestTie.position.set(0, 0.36, 0.186);
+  torso.add(collarBack, chestTie);
+
+  // Signature Golden Treble Clef Music Badge on chest (right chest / viewer's left)
+  const chestBadge = new THREE.Group();
+  chestBadge.position.set(-0.095, 0.31, 0.192);
+  const badgeRim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 16), mats.trimGold);
+  const badgeCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.024, 0), mats.emissiveAccent);
+  const badgeRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.05, 0.012), mats.whiteFabric);
+  badgeRibbon.position.y = -0.042;
+  chestBadge.add(badgeRim, badgeCore, badgeRibbon);
+  torso.add(chestBadge);
+
+  // Metallic Over-Ear Headphones resting around neck (band + twin silver circular earcups)
+  const neckBand = new THREE.Mesh(
+    new THREE.TorusGeometry(0.145, 0.018, 8, 18, Math.PI * 1.2),
+    mats.steel
+  );
+  neckBand.rotation.set(Math.PI / 2 + 0.16, 0, Math.PI * 0.9);
+  neckBand.position.set(0, 0.455, -0.01);
+  torso.add(neckBand);
+
+  for (const side of [-1, 1] as const) {
+    const earCup = new THREE.Group();
+    earCup.position.set(side * 0.145, 0.435, 0.085);
+    earCup.rotation.set(0.25, side * -0.45, side * 0.25);
+    const outerShell = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.034, 14), mats.steel);
+    outerShell.rotation.z = Math.PI / 2;
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.024, 14), mats.leather);
+    cushion.rotation.z = Math.PI / 2;
+    cushion.position.x = side * -0.018;
+    const ledRing = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 6, 14), mats.emissiveAccent);
+    ledRing.rotation.y = Math.PI / 2;
+    ledRing.position.x = side * 0.018;
+    earCup.add(outerShell, cushion, ledRing);
+    torso.add(earCup);
+  }
+
+  // Cheerful Face + Wavy Chestnut Hair + Twin Silver Star Hairpins
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.05, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  for (const [px, py, pz, ry] of [
+    [-0.19, 0.52, 0.28, -0.42],
+    [0.21, 0.49, 0.26, 0.45],
+  ] as const) {
+    const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), mats.steel);
+    pin.scale.set(1.2, 1.2, 0.4);
+    pin.position.set(px, py, pz);
+    pin.rotation.y = ry;
+    headGroup.add(pin);
+  }
+
+  // Shoulder-length wavy back hair locks
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  hairTail.position.set(0, 0.28, -0.3);
+  for (const [hx, hw, hl, rz] of [
+    [-0.18, 0.13, 0.36, -0.22],
+    [0, 0.17, 0.38, 0],
+    [0.18, 0.13, 0.36, 0.22],
+  ]) {
+    const wave = createCurvedHairSpike(hw, hl, 0.085, rz * 0.25, -0.08, mats.hair);
+    wave.position.set(hx, -0.15, -0.02);
+    wave.rotation.set(Math.PI - 0.18, 0, rz);
+    hairTail.add(wave);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // Blazer Sleeves + Sculpted Hands + Floating Golden Music Badge Emblem in Right Hand
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mats.outfitPrimary));
+    armGrp.add(createSculptedLimbSegment(0.056, 0.048, 0.22, mats.outfitPrimary));
+    fGrp.add(createSculptedLimbSegment(0.052, 0.044, 0.2, mats.outfitPrimary));
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.009, 6, 14), mats.trimGold);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.y = -0.19;
+    fGrp.add(cuff);
+    const hand = createSculptedHand(mats.skin, mats.trimGold, side, side === 1);
+    hand.position.y = -0.2;
+    fGrp.add(hand);
+
+    if (side === 1) {
+      const musicCharm = new THREE.Group();
+      const outerCrest = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 8, 22), mats.trimGold);
+      const innerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), mats.emissiveAccent);
+      const noteHead = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), mats.trimGold);
+      noteHead.position.set(-0.025, -0.02, 0.025);
+      const noteStem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.11, 6), mats.trimGold);
+      noteStem.position.set(0.008, 0.03, 0.025);
+      musicCharm.add(outerCrest, innerStar, noteHead, noteStem);
+      musicCharm.position.set(0.05, -0.02, 0.1);
+      hand.add(musicCharm);
+    }
+  }
+
+  // Fair thighs + Dark knee socks + Dark school loafers
+  attachStandardLeg(legL, shinL, mats.skin, mats.leather, mats.outfitSecondary, mats.trimGold, 0.12, true, mats.outfitSecondary);
+  attachStandardLeg(legR, shinR, mats.skin, mats.leather, mats.outfitSecondary, mats.trimGold, 0.12, true, mats.outfitSecondary);
+
+  return { headMesh: faceMesh };
+}
+
+// ============================================================================
+// 11. NAHIDA — Priest of the Temple of Light (White/Gold Mantle, Sun-Rune Broadsword)
+// ============================================================================
+export function buildNahidaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  // Dark charcoal-navy trousers hip + brown/gold belt + golden tassel & flowing white-gold coat-tails
+  const hip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.15, 16), mats.outfitSecondary);
+  hip.position.y = 0.04;
+  pelvis.add(hip);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.196, 0.202, 0.055, 18), mats.leather);
+  belt.position.y = 0.05;
+  pelvis.add(belt);
+
+  const beltTrim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 18), mats.trimGold);
+  beltTrim.rotation.x = Math.PI / 2;
+  beltTrim.position.y = 0.052;
+  pelvis.add(beltTrim);
+
+  const tasselCord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.16, 6), mats.trimGold);
+  tasselCord.position.set(-0.15, -0.02, 0.15);
+  tasselCord.rotation.z = 0.22;
+  const tasselHead = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.11, 8), mats.trimGold);
+  tasselHead.position.set(-0.17, -0.11, 0.15);
+  pelvis.add(tasselCord, tasselHead);
+
+  for (const side of [-1, 1] as const) {
+    const coatGrp = new THREE.Group();
+    coatGrp.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    coatGrp.position.set(side * 0.16, 0.04, -0.06);
+
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.09, 0);
+    shape.lineTo(0.1, 0);
+    shape.quadraticCurveTo(0.15, -0.22, 0.12, -0.44);
+    shape.lineTo(0.02, -0.39);
+    shape.lineTo(-0.06, -0.45);
+    shape.quadraticCurveTo(-0.11, -0.22, -0.09, 0);
+    const panelGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.02,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 1,
+    });
+    const panel = new THREE.Mesh(panelGeo, mats.outfitPrimary);
+    panel.rotation.y = side * 0.5;
+    const goldEdge = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.022, 0.028), mats.trimGold);
+    goldEdge.position.set(0.01, -0.38, 0);
+    goldEdge.rotation.y = side * 0.5;
+    coatGrp.add(panel, goldEdge);
+    pelvis.add(coatGrp);
+    if (side === -1) joints.cloakL = coatGrp;
+    else joints.cloakR = coatGrp;
+  }
+
+  // White priest tunic torso + high mandarin collar + blue throat clasp + shoulder capelet + cross-cords
+  const torsoGrp = createContouredTorso(mats.outfitPrimary, mats.skin, mats.trimGold, false);
+  torso.add(torsoGrp);
+
+  const highCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.09, 14), mats.whiteFabric);
+  highCollar.position.set(0, 0.445, 0.01);
+  const collarGoldRim = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.012, 6, 16), mats.trimGold);
+  collarGoldRim.rotation.x = Math.PI / 2;
+  collarGoldRim.position.set(0, 0.485, 0.01);
+  const throatGem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.028, 0),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  throatGem.scale.set(0.9, 1.25, 0.55);
+  throatGem.position.set(0, 0.435, 0.125);
+  torso.add(highCollar, collarGoldRim, throatGem);
+
+  // Hooded white-and-gold priest shoulder capelet with sun medallion
+  const capelet = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.135, 0.305, 0.19, 18, 1, true),
+    mats.whiteFabric
+  );
+  capelet.scale.set(1.06, 1.0, 0.86);
+  capelet.position.set(0, 0.365, -0.01);
+  const capeletTrim = new THREE.Mesh(new THREE.TorusGeometry(0.292, 0.014, 6, 20), mats.trimGold);
+  capeletTrim.rotation.x = Math.PI / 2;
+  capeletTrim.scale.set(1.06, 0.86, 1);
+  capeletTrim.position.set(0, 0.275, -0.01);
+  torso.add(capelet, capeletTrim);
+
+  // Cross-chest golden priest chains + central diamond crest
+  for (const dir of [-1, 1] as const) {
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.26, 6), mats.trimGold);
+    chain.position.set(dir * 0.055, 0.3, 0.185);
+    chain.rotation.z = dir * 0.55;
+    torso.add(chain);
+  }
+  const sunCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), mats.trimGold);
+  sunCrest.scale.set(1.0, 1.25, 0.45);
+  sunCrest.position.set(0, 0.255, 0.195);
+  const shoulderSun = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), mats.emissiveAccent);
+  shoulderSun.scale.set(0.95, 0.95, 0.4);
+  shoulderSun.position.set(-0.22, 0.37, 0.06);
+  shoulderSun.rotation.y = -0.8;
+  torso.add(sunCrest, shoulderSun);
+
+  // Warm gentle face + fluffy golden-blonde anime hair + ahoge + white winged hairpin
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.03, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  const hairSpikes: Array<[number, number, number, number, number, number, number]> = [
+    [0, 0.72, 0.04, 0.14, 0.24, 0, -0.18],
+    [-0.2, 0.66, -0.02, 0.14, 0.24, 0.48, -0.22],
+    [0.2, 0.66, -0.02, 0.14, 0.24, -0.48, -0.22],
+    [-0.31, 0.5, -0.12, 0.13, 0.25, 0.82, -0.32],
+    [0.31, 0.5, -0.12, 0.13, 0.25, -0.82, -0.32],
+    [0, 0.46, -0.34, 0.18, 0.28, 0, -0.95],
+    [-0.2, 0.3, -0.32, 0.14, 0.26, 0.4, -1.12],
+    [0.2, 0.3, -0.32, 0.14, 0.26, -0.4, -1.12],
+  ];
+  for (const [sx, sy, sz, sw, sh, rz, rx] of hairSpikes) {
+    const sp = createCurvedHairSpike(sw, sh, 0.12, -rz * 0.04, -0.05, mats.hair);
+    sp.position.set(sx, sy, sz);
+    sp.rotation.set(rx, 0, rz);
+    headGroup.add(sp);
+  }
+
+  // Signature Ahoge curl on crown + White Feathered Hairpin on left temple
+  const ahoge = createCurvedHairSpike(0.055, 0.18, 0.055, 0.05, -0.03, mats.hairHighlight);
+  ahoge.position.set(0.02, 0.76, 0.03);
+  ahoge.rotation.set(-0.25, 0, -0.28);
+  headGroup.add(ahoge);
+
+  const hairpin = createFeatheredWing(mats.whiteFabric, mats.trimGold, 1);
+  hairpin.scale.setScalar(0.24);
+  hairpin.position.set(0.25, 0.56, 0.2);
+  hairpin.rotation.set(-0.25, 0.45, 0.35);
+  headGroup.add(hairpin);
+
+  // White sleeves + gold cuffs + white gloved hands + ornate Light Runed Single Sword in right hand
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mats.outfitPrimary));
+    armGrp.add(createSculptedLimbSegment(0.058, 0.05, 0.22, mats.outfitPrimary));
+    fGrp.add(createSculptedLimbSegment(0.054, 0.046, 0.2, mats.outfitPrimary));
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 6, 14), mats.trimGold);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.y = -0.185;
+    fGrp.add(cuff);
+
+    const hand = createSculptedHand(mats.whiteFabric, mats.trimGold, side, side === 1);
+    hand.position.y = -0.2;
+    fGrp.add(hand);
+
+    if (side === 1) {
+      const sword = new THREE.Group();
+      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), mats.trimGold);
+      pommel.position.y = -0.12;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.19, 8), mats.leather);
+      grip.position.y = -0.02;
+
+      const guardBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.052), mats.trimGold);
+      guardBar.position.y = 0.085;
+      const guardJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), mats.emissiveAccent);
+      guardJewel.scale.set(1, 1.25, 0.65);
+      guardJewel.position.set(0, 0.09, 0);
+
+      const bladeShape = new THREE.Shape();
+      bladeShape.moveTo(-0.042, 0.1);
+      bladeShape.lineTo(-0.052, 0.68);
+      bladeShape.lineTo(0, 0.96);
+      bladeShape.lineTo(0.052, 0.68);
+      bladeShape.lineTo(0.042, 0.1);
+      bladeShape.closePath();
+      const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.005,
+        bevelSegments: 2,
+      });
+      bladeGeo.translate(0, 0, -0.01);
+      bladeGeo.rotateY(Math.PI / 2);
+      const blade = new THREE.Mesh(bladeGeo, mats.steel);
+
+      const lightCore = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.72, 0.024), mats.emissiveAccent);
+      lightCore.position.y = 0.5;
+      const goldFuller = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.54, 0.036), mats.trimGold);
+      goldFuller.position.y = 0.36;
+
+      sword.add(pommel, grip, guardBar, guardJewel, blade, goldFuller, lightCore);
+      sword.position.set(0.02, -0.03, 0.03);
+      sword.rotation.set(Math.PI * 0.44, 0.12, -0.14);
+      hand.add(sword);
+    }
+  }
+
+  // Charcoal trousers thighs + tall white-and-gold cuffed boots
+  attachStandardLeg(legL, shinL, mats.outfitSecondary, mats.whiteFabric, mats.outfitSecondary, mats.trimGold, 0.2, true);
+  attachStandardLeg(legR, shinR, mats.outfitSecondary, mats.whiteFabric, mats.outfitSecondary, mats.trimGold, 0.2, true);
+
+  return { headMesh: faceMesh };
+}
+
+

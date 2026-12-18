@@ -29,7 +29,7 @@ export type CharacterState =
   | 'Knocked Back'
   | 'Defeated';
 
-export type TacticalActionMode = 'MOVE' | 'BASIC' | 'SKILL_1';
+export type TacticalActionMode = 'MOVE' | 'BASIC' | 'SKILL_1' | 'PASSIVE';
 export type TacticalPhase = 'DEPLOY' | 'COMBAT';
 
 export interface GridCoord {
@@ -58,12 +58,15 @@ export type WeaponVisualType =
   | 'CANNON'
   | 'SHOTGUN'
   | 'SNIPER'
-  | 'PARASOL';
+  | 'PARASOL'
+  | 'MUSIC_BADGE'
+  | 'MEDICAL_KIT';
 
 export interface SkillDefinition {
   id: string;
   name: string;
   slot: 'BASIC_ATTACK' | 'PASSIVE' | 'SKILL_1';
+  isActivePassive?: boolean;
   damageType: DamageType;
   baseDamageUnits: number;
   baseHealUnits?: number;
@@ -84,6 +87,12 @@ export interface CharacterDefinition {
   role: HeroRole;
   roleLabelVi: string;
   weapon: WeaponVisualType;
+  weaponLabelVi?: string;
+  bioVi?: string;
+  hiddenPassive?: {
+    name: string;
+    description: string;
+  };
   portraitUrl?: string;
   portraitBgLight?: boolean;
   portraitThumbPos?: string;
@@ -139,7 +148,9 @@ export type StatusEffectType =
   | 'CHARM_WEAKEN'
   | 'INVULNERABLE'
   | 'IMMOBILIZED'
-  | 'LIFESTEAL_2X';
+  | 'LIFESTEAL_2X'
+  | 'MOVE_SPEED_BUFF'
+  | 'PARALYZE';
 
 export interface StatusEffect {
   type: StatusEffectType;
@@ -159,8 +170,45 @@ export interface DynamicObstacle {
   radius: number;
   remainingSec: number;
   remainingTurns?: number;
+  permanent?: boolean;
   blocksTeam: TeamId;
   ownerId: string;
+}
+
+export interface BoardTrap {
+  id: string;
+  ownerId: string;
+  teamId: TeamId;
+  row: number;
+  col: number;
+  x: number;
+  z: number;
+  damage: number;
+}
+
+export interface LightPathTile {
+  id: string;
+  ownerId: string;
+  teamId: TeamId;
+  row: number;
+  col: number;
+  x: number;
+  z: number;
+  healedHeroIds: string[];
+}
+
+export interface StarfallZone {
+  id: string;
+  ownerId: string;
+  teamId: TeamId;
+  centerRow: number;
+  centerCol: number;
+  radiusTiles: number;
+  remainingWaves: number;
+  totalWaves: number;
+  damagePerWave: number;
+  x: number;
+  z: number;
 }
 
 export interface Projectile {
@@ -223,16 +271,24 @@ export interface CombatHero {
   // Tactical turn-based state
   hasMovedThisTurn?: boolean;
   hasActedThisTurn?: boolean;
+  hasUsedPassiveThisTurn?: boolean;
   skill1CooldownTurns?: number;
   passiveIcdTurns?: number;
   actionGauge?: number;
 
   basicHitCount: number;
   dragonSeals: number;
+  dragonProcs?: number;
   sakuraStacks: number;
+  s1CastCount?: number;
+  babaraCastCount?: number;
+  butterflyPursuitStacks?: number;
+  damagedEnemyIds?: string[];
+  lastDamageTaken?: number;
   sniperAmmo: number;
   umbrellaPos: Vec2 | null;
   butterflyFirstStrikeDone: boolean;
+  prayerTurnCount?: number;
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;
@@ -303,7 +359,7 @@ export type CombatEvent =
       type: 'CINEMATIC_SKILL';
       heroId: string;
       templateId: string;
-      skillSlot: 'BASIC' | 'SKILL_1';
+      skillSlot: 'BASIC' | 'SKILL_1' | 'PASSIVE';
       skillName: string;
       casterPos: Vec3;
       targetPos: Vec3;

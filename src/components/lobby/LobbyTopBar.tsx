@@ -63,7 +63,7 @@ export const LobbyTopBar: React.FC<LobbyTopBarProps> = ({
               </span>
             </div>
             <div className="text-[11px] text-slate-300 truncate">
-              {prog.title} · <span className="text-sky-300 font-mono-num">{HERO_LIST.length}/10 Tướng</span>
+              {prog.title} · <span className="text-sky-300 font-mono-num">{HERO_LIST.length}/{HERO_LIST.length} Tướng</span>
             </div>
           </div>
         </button>

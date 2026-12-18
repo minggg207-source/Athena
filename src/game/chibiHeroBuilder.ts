@@ -31,6 +31,8 @@ import {
   buildCarolineChibiBody,
   buildKoichiChibiBody,
   buildMinhyChibiBody,
+  buildMusaChibiBody,
+  buildNahidaChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -46,7 +48,7 @@ export interface StylizedChibiRigResult {
 
 /**
  * Returns whether a hero template has been upgraded to the full Stylized 3D Chibi Fantasy rig.
- * Stage 2: All 10 ECLIPSE heroes are upgraded.
+ * Stage 2: All 12 ECLIPSE heroes are upgraded.
  */
 export function hasStylizedChibiUpgrade(templateId: string): boolean {
   return Boolean(CHARACTER_DATABASE[templateId]);
@@ -302,8 +304,13 @@ function buildAlanChibiBody(
   headGroup.add(hairTailPivot);
   joints.hairTail = hairTailPivot;
 
-  addOpenFaceHairShell(headGroup, mats.hair, 1.03);
-  addStandardAnimeBangs(headGroup, mats.hair);
+  const desertScarf = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.036, 10, 20), mats.outfitSecondary);
+  desertScarf.rotation.x = Math.PI / 2 + 0.24;
+  desertScarf.position.set(0, 0.445, 0.02);
+  torso.add(desertScarf);
+
+  addOpenFaceHairShell(headGroup, mats.hair, 1.05, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
 
   const spikeSpecs: Array<[number, number, number, number, number, number, number, number]> = [
     [0, 0.72, 0.02, 0.16, 0.28, 0.22, 0, -0.2],
@@ -387,11 +394,11 @@ function getHeroMaterialConfig(templateId: string): {
   switch (templateId) {
     case 'char_akachi':
       return {
-        outfitPrimaryHex: 0x1e293b,
+        outfitPrimaryHex: 0x263449,
         outfitSecondaryHex: 0xf59e0b,
         whiteFabricHex: 0xf1f5f9,
         accentColorHex: 0xf59e0b,
-        leatherHex: 0x0f172a,
+        leatherHex: 0x1a2333,
         trimGoldHex: 0xf59e0b,
         expression: 'fierce',
       };
@@ -407,7 +414,7 @@ function getHeroMaterialConfig(templateId: string): {
       };
     case 'char_ayumi':
       return {
-        outfitPrimaryHex: 0x312e81,
+        outfitPrimaryHex: 0x3730a3,
         outfitSecondaryHex: 0x7e22ce,
         whiteFabricHex: 0xf3e8ff,
         accentColorHex: 0xa855f7,
@@ -427,21 +434,21 @@ function getHeroMaterialConfig(templateId: string): {
       };
     case 'char_butterfly':
       return {
-        outfitPrimaryHex: 0x1e293b,
-        outfitSecondaryHex: 0x0f172a,
+        outfitPrimaryHex: 0x25334a,
+        outfitSecondaryHex: 0x162033,
         whiteFabricHex: 0xf8fafc,
         accentColorHex: 0x38bdf8,
-        leatherHex: 0x1e1b4b,
+        leatherHex: 0x272356,
         trimGoldHex: 0xeab308,
         expression: 'cool',
       };
     case 'char_captain':
       return {
-        outfitPrimaryHex: 0x0f172a,
+        outfitPrimaryHex: 0x1a2740,
         outfitSecondaryHex: 0x06b6d4,
         whiteFabricHex: 0xf8fafc,
         accentColorHex: 0x06b6d4,
-        leatherHex: 0x1e293b,
+        leatherHex: 0x26354d,
         trimGoldHex: 0xfbbf24,
         expression: 'confident',
         hasGlasses: true,
@@ -449,40 +456,60 @@ function getHeroMaterialConfig(templateId: string): {
     case 'char_caroline':
       return {
         outfitPrimaryHex: 0xf8fafc,
-        outfitSecondaryHex: 0x18181b,
+        outfitSecondaryHex: 0x24242b,
         whiteFabricHex: 0xfef2f2,
         accentColorHex: 0xf472b6,
-        leatherHex: 0x5c2d16,
+        leatherHex: 0x61321a,
         trimGoldHex: 0xfbbf24,
         expression: 'cheerful',
       };
     case 'char_koichi':
       return {
-        outfitPrimaryHex: 0x1e293b,
-        outfitSecondaryHex: 0x0f172a,
+        outfitPrimaryHex: 0x253652,
+        outfitSecondaryHex: 0x18253a,
         whiteFabricHex: 0xf8fafc,
         accentColorHex: 0x3b82f6,
-        leatherHex: 0x090d16,
+        leatherHex: 0x192231,
         trimGoldHex: 0xfbbf24,
         expression: 'cool',
       };
     case 'char_minhy':
       return {
         outfitPrimaryHex: 0xfdf2f8,
-        outfitSecondaryHex: 0x1e1b4b,
+        outfitSecondaryHex: 0x272359,
         whiteFabricHex: 0xfff5f7,
         accentColorHex: 0xf472b6,
-        leatherHex: 0x5c341d,
+        leatherHex: 0x633820,
         trimGoldHex: 0xf59e0b,
         expression: 'serene',
       };
+    case 'char_musa':
+      return {
+        outfitPrimaryHex: 0x1e293b,
+        outfitSecondaryHex: 0x0f172a,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0xfacc15,
+        leatherHex: 0x2a1f1d,
+        trimGoldHex: 0xfbbf24,
+        expression: 'cheerful',
+      };
+    case 'char_nahida':
+      return {
+        outfitPrimaryHex: 0xf8fafc,
+        outfitSecondaryHex: 0x1e293b,
+        whiteFabricHex: 0xffffff,
+        accentColorHex: 0xfbbf24,
+        leatherHex: 0x5c3a21,
+        trimGoldHex: 0xf59e0b,
+        expression: 'gentle',
+      };
     default: // char_alan
       return {
-        outfitPrimaryHex: 0x2f2018,
-        outfitSecondaryHex: 0x6d4c9c,
+        outfitPrimaryHex: 0x3b281d,
+        outfitSecondaryHex: 0x7c58b3,
         whiteFabricHex: 0xf8fafc,
-        accentColorHex: 0x6d4c9c,
-        leatherHex: 0x452719,
+        accentColorHex: 0x7c58b3,
+        leatherHex: 0x52301f,
         trimGoldHex: 0xf59e0b,
         expression: 'confident',
       };
@@ -621,6 +648,12 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
     case 'char_minhy':
       built = buildMinhyChibiBody(joints, mats);
       break;
+    case 'char_musa':
+      built = buildMusaChibiBody(joints, mats);
+      break;
+    case 'char_nahida':
+      built = buildNahidaChibiBody(joints, mats);
+      break;
     default:
       built = buildAlanChibiBody(joints, mats);
       break;
@@ -640,11 +673,18 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
     headMesh: built.headMesh,
     materials: mats,
     dispose: () => {
+      const extraMats = new Set<THREE.Material>();
       bodyRoot.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
-          (obj as THREE.Mesh).geometry?.dispose();
+          const m = obj as THREE.Mesh;
+          m.geometry?.dispose();
+          const matArr = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mat of matArr) {
+            if (mat) extraMats.add(mat);
+          }
         }
       });
+      for (const mat of extraMats) mat.dispose();
       mats.dispose();
     },
   };

@@ -75,6 +75,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
         ? duelHeroA
         : duelHeroB;
   const inspectedHero = CHARACTER_DATABASE[inspectedHeroId] ?? HERO_LIST[0];
+  const inspectedPassive = SKILL_DATABASE[inspectedHero.skillIds.passive];
   const inspectedSkill = SKILL_DATABASE[inspectedHero.skillIds.skill1];
 
   const inspectedBadgeId: ArenaBadgeId | null =
@@ -426,11 +427,20 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
               <div>
                 <div className="flex items-center justify-between text-xs font-bold text-amber-300">
-                  <span>{inspectedHero.name} · Kỹ năng gốc</span>
+                  <span>
+                    {inspectedHero.name}
+                    {inspectedHero.weaponLabelVi ? ` · ${inspectedHero.weaponLabelVi}` : ''}
+                  </span>
                   <span className="font-mono-num text-slate-300">{inspectedHero.baseStats.hpUnits} HP</span>
                 </div>
-                <div className="mt-0.5 text-xs font-semibold text-white">{inspectedSkill.name}</div>
-                <p className="mt-0.5 text-[11px] text-slate-300 leading-snug line-clamp-2">
+                <p className="mt-1 text-[11px] text-slate-300 leading-snug line-clamp-2">
+                  <strong className="text-purple-300">
+                    {inspectedPassive.isActivePassive ? 'Nội tại (Chủ động)' : 'Nội tại'} · {inspectedPassive.name}:
+                  </strong>{' '}
+                  {inspectedPassive.description}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-300 leading-snug line-clamp-2">
+                  <strong className="text-amber-200">Kỹ năng · {inspectedSkill.name}:</strong>{' '}
                   {inspectedSkill.description}
                 </p>
               </div>

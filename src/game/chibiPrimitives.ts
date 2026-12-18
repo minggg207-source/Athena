@@ -121,31 +121,53 @@ export function createChibiSculptedHead(
 export function addOpenFaceHairShell(
   headGroup: THREE.Group,
   hairMat: THREE.Material,
-  napeLengthScale = 1.0
+  napeLengthScale = 1.0,
+  highlightMat?: THREE.Material
 ): void {
   const hairBackShell = new THREE.Mesh(
     new THREE.SphereGeometry(
-      0.388,
-      26,
-      18,
-      Math.PI * 0.7,
-      Math.PI * 1.6,
+      0.396,
+      28,
+      20,
+      Math.PI * 0.68,
+      Math.PI * 1.64,
       0.04,
-      Math.PI * 0.86
+      Math.PI * 0.88
     ),
     hairMat
   );
-  hairBackShell.position.set(0, 0.3, -0.025);
-  hairBackShell.scale.set(1.04, 0.98 * napeLengthScale, 1.05);
+  hairBackShell.position.set(0, 0.305, -0.028);
+  hairBackShell.scale.set(1.06, 0.99 * napeLengthScale, 1.07);
   headGroup.add(hairBackShell);
 
   const hairTopDome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.39, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.43),
+    new THREE.SphereGeometry(0.398, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.44),
     hairMat
   );
-  hairTopDome.position.set(0, 0.315, -0.005);
-  hairTopDome.scale.set(1.04, 0.98, 1.05);
+  hairTopDome.position.set(0, 0.322, -0.008);
+  hairTopDome.scale.set(1.06, 0.99, 1.07);
   headGroup.add(hairTopDome);
+
+  // Subtle side-temple hair volume puffs for fuller 3/4 isometric silhouette
+  for (const side of [-1, 1] as const) {
+    const sideLock = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), hairMat);
+    sideLock.scale.set(0.68, 1.18, 0.92);
+    sideLock.position.set(side * 0.34, 0.31, -0.04);
+    sideLock.rotation.z = side * -0.18;
+    headGroup.add(sideLock);
+  }
+
+  // Stylized anime crown gloss band sitting subtly flush across upper hair dome
+  if (highlightMat) {
+    const crownHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.335, 0.014, 8, 28, Math.PI * 0.72),
+      highlightMat
+    );
+    crownHalo.rotation.set(Math.PI * 0.46, 0, Math.PI * 0.14);
+    crownHalo.position.set(0, 0.56, 0.015);
+    crownHalo.scale.set(1.02, 0.94, 0.65);
+    headGroup.add(crownHalo);
+  }
 }
 
 export function createCurvedHairSpike(
@@ -184,11 +206,10 @@ function createSilkyHairStrand(
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    // y in [-1, 1]: top (+1) rounds into the crown, bottom (-1) tapers to a sleek anime lock tip
-    const downT = (1 - y) * 0.5; // 0 at root, 1 at tip
+    const downT = (1 - y) * 0.5;
     const taper = Math.sin(Math.pow(1 - downT, 0.65) * (Math.PI * 0.5));
     const nx = x * w * Math.max(0.14, taper) + bendX * downT * downT;
-    const ny = (y - 1) * (len * 0.5); // anchor at y=0 root, hang downward to -len
+    const ny = (y - 1) * (len * 0.5);
     const nz = z * thick * Math.max(0.25, taper) + bendZ * downT;
     pos.setXYZ(i, nx, ny, nz);
   }
@@ -203,24 +224,23 @@ export function addStandardAnimeBangs(
 ): void {
   // Smooth front crown fringe band bridging hairTopDome seamlessly down to the brow
   const fringeArch = new THREE.Mesh(
-    new THREE.SphereGeometry(0.382, 22, 10, Math.PI * 0.16, Math.PI * 0.68, Math.PI * 0.22, Math.PI * 0.22),
+    new THREE.SphereGeometry(0.39, 24, 12, Math.PI * 0.14, Math.PI * 0.72, Math.PI * 0.2, Math.PI * 0.23),
     hairMat
   );
-  fringeArch.position.set(0, 0.31, 0.01);
-  fringeArch.scale.set(1.02, 0.96, 1.03);
+  fringeArch.position.set(0, 0.315, 0.01);
+  fringeArch.scale.set(1.04, 0.97, 1.05);
   headGroup.add(fringeArch);
 
-  // Layered silky overlapping bangs draping neatly above the eyes (never poking over the nose)
+  // Layered silky overlapping bangs draping neatly above the eyes + cheek-framing locks
   const bangSpecs: Array<[number, number, number, number, number, number, number, number]> = [
-    // [x, y, z, width, len, thick, bendX, rotY]
-    [-0.25, 0.55, 0.24, 0.09, 0.22, 0.048, -0.05, -0.42],
-    [-0.14, 0.58, 0.29, 0.085, 0.185, 0.044, -0.03, -0.22],
-    [-0.03, 0.59, 0.31, 0.078, 0.165, 0.042, 0.025, -0.04],
-    [0.08, 0.59, 0.3, 0.082, 0.175, 0.044, 0.03, 0.14],
-    [0.2, 0.56, 0.26, 0.088, 0.2, 0.046, 0.05, 0.36],
-    // Cheek-framing curved temple sideburns
-    [-0.33, 0.44, 0.13, 0.068, 0.31, 0.046, 0.045, -0.58],
-    [0.33, 0.44, 0.13, 0.068, 0.31, 0.046, -0.045, 0.58],
+    [-0.27, 0.54, 0.23, 0.092, 0.23, 0.05, -0.055, -0.44],
+    [-0.15, 0.585, 0.29, 0.088, 0.19, 0.046, -0.03, -0.22],
+    [-0.03, 0.595, 0.315, 0.082, 0.17, 0.044, 0.025, -0.04],
+    [0.09, 0.59, 0.305, 0.085, 0.18, 0.045, 0.03, 0.15],
+    [0.21, 0.555, 0.26, 0.09, 0.21, 0.048, 0.052, 0.38],
+    // Cheek-framing curved temple sideburns (layered left & right)
+    [-0.34, 0.44, 0.12, 0.072, 0.33, 0.05, 0.05, -0.6],
+    [0.34, 0.44, 0.12, 0.072, 0.33, 0.05, -0.05, 0.6],
   ];
   for (let i = 0; i < bangSpecs.length; i++) {
     const [bx, by, bz, bw, bl, bt, bendX, ry] = bangSpecs[i];
@@ -293,27 +313,33 @@ export function createSculptedChibiBoot(
 ): THREE.Group {
   const boot = new THREE.Group();
 
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.068, 0.045, 14), trimMat);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.048, 14), trimMat);
   cuff.position.y = -0.02;
   boot.add(cuff);
 
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.062, cuffHeight, 14), bootMat);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.067, 0.063, cuffHeight, 14), bootMat);
   shaft.position.y = -cuffHeight * 0.5 - 0.01;
   boot.add(shaft);
 
-  const footLen = 0.175;
-  const vamp = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 10), bootMat);
-  vamp.scale.set(0.92, 0.72, 1.38);
-  vamp.position.set(0, -cuffHeight - 0.022, 0.045);
+  const footLen = 0.178;
+  const vamp = new THREE.Mesh(new THREE.SphereGeometry(0.074, 14, 10), bootMat);
+  vamp.scale.set(0.92, 0.72, 1.4);
+  vamp.position.set(0, -cuffHeight - 0.022, 0.046);
   boot.add(vamp);
+
+  // Subtle sculpted toe-cap accent for crisp silhouette read
+  const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 8), trimMat);
+  toeCap.scale.set(0.94, 0.62, 0.9);
+  toeCap.position.set(0, -cuffHeight - 0.032, 0.118);
+  boot.add(toeCap);
 
   const soleShape = new THREE.Shape();
   soleShape.moveTo(-0.066, -0.06);
-  soleShape.quadraticCurveTo(-0.072, footLen * 0.55, 0, footLen * 0.82);
-  soleShape.quadraticCurveTo(0.072, footLen * 0.55, 0.066, -0.06);
+  soleShape.quadraticCurveTo(-0.074, footLen * 0.55, 0, footLen * 0.84);
+  soleShape.quadraticCurveTo(0.074, footLen * 0.55, 0.066, -0.06);
   soleShape.quadraticCurveTo(0, -0.088, -0.066, -0.06);
   const soleGeo = new THREE.ExtrudeGeometry(soleShape, {
-    depth: 0.026,
+    depth: 0.028,
     bevelEnabled: true,
     bevelThickness: 0.008,
     bevelSize: 0.008,
@@ -324,10 +350,14 @@ export function createSculptedChibiBoot(
   sole.position.set(0, -cuffHeight - 0.04, 0.015);
   boot.add(sole);
 
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.011, 6, 14), trimMat);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.067, 0.012, 6, 14), trimMat);
   strap.rotation.x = Math.PI / 2;
   strap.position.y = -cuffHeight + 0.015;
   boot.add(strap);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.016), trimMat);
+  buckle.position.set(0, -cuffHeight + 0.015, 0.072);
+  boot.add(buckle);
 
   return boot;
 }
@@ -344,19 +374,27 @@ export function createContouredTorso(
     new THREE.Vector2(0.001, 0),
     new THREE.Vector2(0.165 * wScale, 0.02),
     new THREE.Vector2(0.175 * wScale, 0.14),
-    new THREE.Vector2(0.232 * wScale, 0.34),
-    new THREE.Vector2(0.215 * wScale, 0.44),
-    new THREE.Vector2(0.088, 0.48),
+    new THREE.Vector2(0.236 * wScale, 0.34),
+    new THREE.Vector2(0.218 * wScale, 0.44),
+    new THREE.Vector2(0.09, 0.48),
     new THREE.Vector2(0.001, 0.49),
   ];
   const chestMesh = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 18), mat);
   chestMesh.scale.set(1.02, 1.0, 0.84);
   grp.add(chestMesh);
 
-  const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.024, 8, 18), collarMat);
+  const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.026, 8, 18), collarMat);
   collarRing.rotation.x = Math.PI / 2 + 0.18;
   collarRing.position.set(0, 0.43, 0.036);
   grp.add(collarRing);
+
+  // Tailored subtle chest piping/lapel V-seam
+  for (const side of [-1, 1] as const) {
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.15, 0.022), collarMat);
+    lapel.position.set(side * 0.052 * wScale, 0.34, 0.165);
+    lapel.rotation.set(-0.22, side * 0.18, side * 0.36);
+    grp.add(lapel);
+  }
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.084, 0.11, 12), skinMat);
   neck.position.y = 0.48;
@@ -378,15 +416,23 @@ export function createFlaredSkirt(
     new THREE.Vector2(THREE.MathUtils.lerp(botR, topR, 0.45), height * 0.48),
     new THREE.Vector2(topR, height),
   ];
-  const geo = new THREE.LatheGeometry(pts, 20);
+  const geo = new THREE.LatheGeometry(pts, 22);
   const mesh = new THREE.Mesh(geo, skirtMat);
   mesh.position.y = -height + 0.08;
   skirt.add(mesh);
 
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(botR, 0.016, 8, 24), hemTrimMat);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(botR, 0.017, 8, 26), hemTrimMat);
   hem.rotation.x = Math.PI / 2;
   hem.position.y = -height + 0.085;
   skirt.add(hem);
+
+  const upperPiping = new THREE.Mesh(
+    new THREE.TorusGeometry(THREE.MathUtils.lerp(botR, topR, 0.2), 0.009, 6, 24),
+    hemTrimMat
+  );
+  upperPiping.rotation.x = Math.PI / 2;
+  upperPiping.position.y = -height + 0.125;
+  skirt.add(upperPiping);
   return skirt;
 }
 

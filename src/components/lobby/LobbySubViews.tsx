@@ -511,7 +511,7 @@ export const ProfileView: React.FC<{
         <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3">
           <div className="text-[11px] text-slate-400">Tướng sở hữu</div>
           <div className="mt-1 font-mono-num text-xl font-extrabold text-amber-300">
-            {HERO_LIST.length}/10
+            {HERO_LIST.length}/{HERO_LIST.length}
           </div>
         </div>
       </div>
@@ -792,7 +792,7 @@ export const LobbyUtilityModal: React.FC<{
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
               <div className="font-bold text-sky-300">Cân bằng chiến đấu 4×10 & Ngày/Đêm thời gian thực</div>
               <p className="mt-1 text-slate-300 leading-relaxed">
-                10 tướng sở hữu bộ 3 phần (Đánh thường, Nội tại, 1 Kỹ năng gốc) cùng máu gốc theo vai trò 13 / 14 / 15 và 4 bản đồ chiến thuật Ngày / Đêm.
+                {HERO_LIST.length} tướng sở hữu bộ 3 phần (Đánh thường, Nội tại, 1 Kỹ năng gốc) cùng máu gốc theo vai trò 13 / 14 / 15 và 4 bản đồ chiến thuật Ngày / Đêm.
               </p>
             </div>
           </div>

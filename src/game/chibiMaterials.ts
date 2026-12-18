@@ -14,6 +14,8 @@ export interface ChibiMaterialSet {
   emissiveAccent: THREE.MeshStandardMaterial;
   eyeGloss: THREE.MeshStandardMaterial;
   face: THREE.MeshStandardMaterial;
+  setHitFlash: (amount: number) => void;
+  setRimLight: (colorHex: number, strength: number) => void;
   dispose: () => void;
 }
 
@@ -28,9 +30,104 @@ export interface ChibiFaceStyle {
   blushStrength?: number;
 }
 
+interface MicroMapBank {
+  weaveRoughness: THREE.DataTexture;
+  leatherRoughness: THREE.DataTexture;
+  hairBump: THREE.DataTexture;
+  metalRoughness: THREE.DataTexture;
+}
+
+let cachedMicroMaps: MicroMapBank | null = null;
+
+function getMicroMaps(): MicroMapBank | null {
+  if (typeof document === 'undefined') return null;
+  if (cachedMicroMaps) return cachedMicroMaps;
+
+  const makeDataTex = (
+    size: number,
+    fillFn: (x: number, y: number) => number,
+    repeatX: number,
+    repeatY: number
+  ): THREE.DataTexture => {
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const v = THREE.MathUtils.clamp(Math.round(fillFn(x, y)), 0, 255);
+        const idx = (y * size + x) * 4;
+        data[idx] = v;
+        data[idx + 1] = v;
+        data[idx + 2] = v;
+        data[idx + 3] = 255;
+      }
+    }
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  // Subtle woven linen grain (keeps cloth rich and non-plastic)
+  const weaveRoughness = makeDataTex(
+    64,
+    (x, y) => {
+      const warp = Math.sin((x / 64) * Math.PI * 16);
+      const weft = Math.sin((y / 64) * Math.PI * 16);
+      return 234 + (warp * weft) * 18;
+    },
+    4,
+    4
+  );
+
+  // Supple fine leather pebble texture
+  const leatherRoughness = makeDataTex(
+    64,
+    (x, y) => {
+      const a = Math.sin(x * 0.65 + Math.cos(y * 0.45) * 1.6);
+      const b = Math.cos(y * 0.7 + Math.sin(x * 0.5) * 1.4);
+      return 218 + (a + b) * 16;
+    },
+    3,
+    3
+  );
+
+  // Silky vertical hair strand micro-grooves
+  const hairBump = makeDataTex(
+    64,
+    (x, y) => {
+      const strand = Math.sin((x / 64) * Math.PI * 22);
+      const sub = Math.sin((x / 64) * Math.PI * 44 + (y / 64) * 2.0);
+      return 145 + strand * 48 + sub * 18;
+    },
+    3,
+    2
+  );
+
+  // Fine brushed metal grain
+  const metalRoughness = makeDataTex(
+    64,
+    (x, y) => {
+      const brush = Math.sin(y * 1.45 + Math.sin(x * 0.25) * 0.8);
+      return 222 + brush * 24;
+    },
+    2,
+    2
+  );
+
+  cachedMicroMaps = {
+    weaveRoughness,
+    leatherRoughness,
+    hairBump,
+    metalRoughness,
+  };
+  return cachedMicroMaps;
+}
+
 /**
- * Generates a crisp 512x512 anime chibi face CanvasTexture.
- * Safely returns null in headless Node environments where `document` does not exist.
+ * Generates a crisp 512x512 stylized anime chibi face CanvasTexture
+ * optimized for both close-up Lobby inspection and isometric battlefield readability.
  */
 export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
@@ -42,88 +139,93 @@ export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTextu
   const ctx = c.getContext('2d');
   if (!ctx) return null;
 
-  // 1. Base skin + warm top-forehead hair shadow & soft cheek warmth
+  // 1. Base skin + warm forehead hair-cast shadow & gentle chin glow
   ctx.fillStyle = style.skinCss;
   ctx.fillRect(0, 0, size, size);
 
-  const foreheadShadow = ctx.createLinearGradient(0, 0, 0, 175);
-  foreheadShadow.addColorStop(0, 'rgba(60, 28, 16, 0.16)');
-  foreheadShadow.addColorStop(1, 'rgba(60, 28, 16, 0)');
+  const foreheadShadow = ctx.createLinearGradient(0, 0, 0, 185);
+  foreheadShadow.addColorStop(0, 'rgba(65, 28, 18, 0.22)');
+  foreheadShadow.addColorStop(0.65, 'rgba(65, 28, 18, 0.08)');
+  foreheadShadow.addColorStop(1, 'rgba(65, 28, 18, 0)');
   ctx.fillStyle = foreheadShadow;
-  ctx.fillRect(0, 0, size, 175);
+  ctx.fillRect(0, 0, size, 185);
 
   if (style.cat) {
     // Stylized adorable black cat face (Ayumi)
-    const muzzleGrad = ctx.createRadialGradient(256, 336, 12, 256, 336, 118);
-    muzzleGrad.addColorStop(0, 'rgba(71, 85, 105, 0.48)');
+    const muzzleGrad = ctx.createRadialGradient(256, 336, 12, 256, 336, 124);
+    muzzleGrad.addColorStop(0, 'rgba(90, 104, 128, 0.56)');
     muzzleGrad.addColorStop(1, 'rgba(31, 41, 55, 0)');
     ctx.fillStyle = muzzleGrad;
     ctx.beginPath();
-    ctx.ellipse(256, 338, 118, 86, 0, 0, Math.PI * 2);
+    ctx.ellipse(256, 338, 124, 90, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rosy subtle cheeks
-    ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(122, 312, 42, 22, 0, 0, Math.PI * 2);
-    ctx.ellipse(390, 312, 42, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(120, 314, 44, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(392, 314, 44, 24, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Large golden cat eyes
     const drawCatEye = (cx: number, sign: -1 | 1) => {
-      // Eye socket outline
-      ctx.fillStyle = '#0f172a';
+      // Bold outline for isometric contrast
+      ctx.fillStyle = '#090d16';
       ctx.beginPath();
-      ctx.ellipse(cx, 248, 56, 52, sign * 0.12, 0, Math.PI * 2);
+      ctx.ellipse(cx, 244, 60, 56, sign * 0.12, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golden luminous iris
-      const irisG = ctx.createRadialGradient(cx, 242, 8, cx, 252, 50);
-      irisG.addColorStop(0, '#fef08a');
-      irisG.addColorStop(0.55, '#facc15');
+      const irisG = ctx.createRadialGradient(cx, 238, 6, cx, 250, 54);
+      irisG.addColorStop(0, '#fef9c3');
+      irisG.addColorStop(0.5, '#facc15');
       irisG.addColorStop(1, '#b45309');
       ctx.fillStyle = irisG;
       ctx.beginPath();
-      ctx.ellipse(cx, 250, 48, 44, sign * 0.12, 0, Math.PI * 2);
+      ctx.ellipse(cx, 246, 52, 48, sign * 0.12, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cat slit pupil
-      ctx.fillStyle = '#0f172a';
+      // Inner amber glow ring
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(cx, 250, 14, 34, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, 248, 38, 35, sign * 0.12, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      // Cat slit pupil
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.ellipse(cx, 246, 15, 36, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Crisp specular catchlights
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx - 16, 232, 11, 0, Math.PI * 2);
-      ctx.arc(cx + 15, 268, 5, 0, Math.PI * 2);
+      ctx.arc(cx - 17, 226, 12.5, 0, Math.PI * 2);
+      ctx.arc(cx + 16, 266, 6, 0, Math.PI * 2);
       ctx.fill();
     };
     drawCatEye(162, -1);
     drawCatEye(350, 1);
 
-    // Cute pink triangular nose
+    // Cute pink nose with tiny highlight
     ctx.fillStyle = '#fb7185';
     ctx.beginPath();
-    ctx.moveTo(242, 304);
-    ctx.quadraticCurveTo(256, 298, 270, 304);
-    ctx.quadraticCurveTo(256, 324, 242, 304);
+    ctx.moveTo(240, 304);
+    ctx.quadraticCurveTo(256, 296, 272, 304);
+    ctx.quadraticCurveTo(256, 326, 240, 304);
     ctx.fill();
 
     // Classic 'w' cat smile
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 6.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(238, 332, 18, 0.1 * Math.PI, 0.92 * Math.PI);
+    ctx.arc(238, 334, 18, 0.1 * Math.PI, 0.92 * Math.PI);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(274, 332, 18, 0.08 * Math.PI, 0.9 * Math.PI);
+    ctx.arc(274, 334, 18, 0.08 * Math.PI, 0.9 * Math.PI);
     ctx.stroke();
 
     // Whiskers
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.8)';
     ctx.lineWidth = 3.5;
     for (const dir of [-1, 1]) {
       for (let w = -1; w <= 1; w++) {
@@ -134,19 +236,19 @@ export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTextu
       }
     }
   } else {
-    // 2. Soft Chibi Blush + Under-eye Glow
-    const blushAlpha = style.blushStrength ?? (style.lash ? 0.34 : 0.18);
+    // 2. Soft Cel-Shaded Chibi Cheek Blush + Warm Highlight
+    const blushAlpha = style.blushStrength ?? (style.lash ? 0.36 : 0.2);
     const drawBlush = (cx: number) => {
-      const bg = ctx.createRadialGradient(cx, 316, 6, cx, 316, 48);
+      const bg = ctx.createRadialGradient(cx, 316, 6, cx, 316, 52);
       bg.addColorStop(0, `rgba(244, 114, 182, ${blushAlpha})`);
       bg.addColorStop(1, 'rgba(244, 114, 182, 0)');
       ctx.fillStyle = bg;
       ctx.beginPath();
-      ctx.ellipse(cx, 316, 48, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, 316, 52, 25, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (style.lash) {
-        ctx.strokeStyle = 'rgba(244, 114, 182, 0.42)';
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.45)';
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         for (const ox of [-14, 0, 14]) {
@@ -157,17 +259,17 @@ export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTextu
         }
       }
     };
-    drawBlush(128);
-    drawBlush(384);
+    drawBlush(126);
+    drawBlush(386);
 
-    // 3. Detailed Expressive Anime Chibi Eyes
+    // 3. Detailed Expressive Anime Chibi Eyes (slightly enlarged & crisper for isometric view)
     const drawAnimeEye = (cx: number, side: -1 | 1) => {
-      const cy = 226;
-      const rx = 52;
-      const ry = style.lash ? 58 : 48;
+      const cy = 224;
+      const rx = 55;
+      const ry = style.lash ? 61 : 51;
 
-      // Soft upper eyelid shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      // Soft upper eyelid ambient shadow
+      ctx.fillStyle = 'rgba(24, 16, 20, 0.22)';
       ctx.beginPath();
       ctx.ellipse(cx, cy - 2, rx + 5, ry + 5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -178,82 +280,90 @@ export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTextu
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle upper sclera shadow
-      const scleraShadow = ctx.createLinearGradient(0, cy - ry, 0, cy + 12);
-      scleraShadow.addColorStop(0, 'rgba(148, 163, 184, 0.38)');
+      // Upper sclera cel-shadow
+      const scleraShadow = ctx.createLinearGradient(0, cy - ry, 0, cy + 16);
+      scleraShadow.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
       scleraShadow.addColorStop(1, 'rgba(148, 163, 184, 0)');
       ctx.fillStyle = scleraShadow;
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Layered iris gradient
-      const irisRx = style.lash ? 38 : 35;
-      const irisRy = style.lash ? 46 : 40;
+      // Layered iris gradient (deep dark top -> vibrant eye color -> warm luminous bounce)
+      const irisRx = style.lash ? 40 : 37;
+      const irisRy = style.lash ? 48 : 42;
       const irisGrad = ctx.createLinearGradient(0, cy - irisRy, 0, cy + irisRy);
-      irisGrad.addColorStop(0, '#0f172a');
-      irisGrad.addColorStop(0.42, style.eyeCss);
-      irisGrad.addColorStop(1, '#fde047');
+      irisGrad.addColorStop(0, '#090d16');
+      irisGrad.addColorStop(0.24, '#1e293b');
+      irisGrad.addColorStop(0.5, style.eyeCss);
+      irisGrad.addColorStop(0.84, style.eyeCss);
+      irisGrad.addColorStop(1, '#fef08a');
       ctx.fillStyle = irisGrad;
       ctx.beginPath();
       ctx.ellipse(cx, cy + 2, irisRx, irisRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Deep pupil
-      ctx.fillStyle = '#0f172a';
+      // Fine iris rim shadow for jewel-like depth
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(cx, cy + 2, irisRx * 0.44, irisRy * 0.46, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + 2, irisRx, irisRy, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Deep pupil
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 1, irisRx * 0.43, irisRy * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Lower luminous crescent inside iris
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.arc(cx, cy + 4, irisRx * 0.65, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.arc(cx, cy + 4, irisRx * 0.65, 0.18 * Math.PI, 0.82 * Math.PI);
       ctx.stroke();
 
       // Multi-catchlight anime gloss
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(cx - 14, cy - 16, 12, 10, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(cx - 15, cy - 17, 13.5, 11, -0.25, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(cx + 13, cy + 16, 5.5, 0, Math.PI * 2);
+      ctx.arc(cx + 14, cy + 17, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(cx + 15, cy - 14, 3.2, 0, Math.PI * 2);
+      ctx.arc(cx + 16, cy - 15, 3.6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Thick sculpted upper lash line & wing
+      // Thick sculpted upper lash line & outer wing
       ctx.strokeStyle = '#18181b';
-      ctx.lineWidth = style.lash ? 13 : 11;
+      ctx.lineWidth = style.lash ? 14 : 12;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.ellipse(cx, cy - 1, rx + 2, ry, 0, Math.PI * 1.06, Math.PI * 1.94);
+      ctx.ellipse(cx, cy - 1, rx + 2, ry, 0, Math.PI * 1.05, Math.PI * 1.95);
       ctx.stroke();
 
-      // Eyelash outer flick
       if (style.lash) {
-        ctx.lineWidth = 6.5;
+        ctx.lineWidth = 7;
         ctx.beginPath();
         ctx.moveTo(cx + side * (rx - 4), cy - 16);
-        ctx.quadraticCurveTo(cx + side * (rx + 12), cy - 26, cx + side * (rx + 16), cy - 34);
+        ctx.quadraticCurveTo(cx + side * (rx + 13), cy - 26, cx + side * (rx + 18), cy - 35);
         ctx.stroke();
       }
 
-      // Thin lower lid contour
-      ctx.strokeStyle = 'rgba(68, 34, 24, 0.45)';
+      // Thin warm lower lid contour
+      ctx.strokeStyle = 'rgba(68, 34, 24, 0.48)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(cx, cy + 2, rx * 0.72, ry * 0.94, 0, 0.22 * Math.PI, 0.78 * Math.PI);
       ctx.stroke();
     };
-    drawAnimeEye(172, -1);
-    drawAnimeEye(340, 1);
+    drawAnimeEye(170, -1);
+    drawAnimeEye(342, 1);
 
     // 4. Expressive Eyebrows
     ctx.strokeStyle = style.hairCss;
-    ctx.lineWidth = style.lash ? 7 : 9;
+    ctx.lineWidth = style.lash ? 7.5 : 9.5;
     ctx.lineCap = 'round';
     const browSlope =
       style.expression === 'fierce' || style.expression === 'confident'
@@ -262,65 +372,80 @@ export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTextu
           ? -6
           : 4;
     for (const side of [-1, 1] as const) {
-      const bx = side === -1 ? 172 : 340;
+      const bx = side === -1 ? 170 : 342;
       ctx.beginPath();
-      ctx.moveTo(bx - side * 44, 152 - browSlope * 0.5);
-      ctx.quadraticCurveTo(bx, 138 - browSlope * 0.2, bx + side * 40, 152 + browSlope);
+      ctx.moveTo(bx - side * 46, 150 - browSlope * 0.5);
+      ctx.quadraticCurveTo(bx, 136 - browSlope * 0.2, bx + side * 42, 150 + browSlope);
       ctx.stroke();
     }
 
-    // 5. Cute anime nose shadow dot + bridge hint
+    // 5. Subtle anime nose shadow + tiny warm nose-tip highlight
     ctx.fillStyle = 'rgba(148, 76, 52, 0.48)';
     ctx.beginPath();
     ctx.ellipse(256, 286, 4.5, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.beginPath();
+    ctx.arc(254, 280, 2.6, 0, Math.PI * 2);
+    ctx.fill();
 
     // 6. Expressive Mouth
     ctx.strokeStyle = '#7c2d12';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 5.2;
     ctx.lineCap = 'round';
     if (style.expression === 'cheerful') {
-      // Bright open anime smile
       ctx.fillStyle = '#fb7185';
       ctx.beginPath();
-      ctx.moveTo(230, 326);
-      ctx.quadraticCurveTo(256, 330, 282, 326);
-      ctx.quadraticCurveTo(256, 360, 230, 326);
+      ctx.moveTo(228, 326);
+      ctx.quadraticCurveTo(256, 330, 284, 326);
+      ctx.quadraticCurveTo(256, 362, 228, 326);
       ctx.fill();
       ctx.stroke();
-    } else if (style.expression === 'confident' || style.expression === 'fierce') {
-      // Heroic slight smirk
+      // Tiny tongue tint
+      ctx.fillStyle = '#fda4af';
       ctx.beginPath();
-      ctx.moveTo(234, 332);
-      ctx.quadraticCurveTo(258, 342, 282, 324);
+      ctx.ellipse(256, 344, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style.expression === 'confident' || style.expression === 'fierce') {
+      ctx.beginPath();
+      ctx.moveTo(232, 332);
+      ctx.quadraticCurveTo(258, 343, 284, 324);
       ctx.stroke();
     } else if (style.expression === 'cool') {
       ctx.beginPath();
-      ctx.moveTo(238, 332);
-      ctx.quadraticCurveTo(256, 334, 274, 330);
+      ctx.moveTo(236, 332);
+      ctx.quadraticCurveTo(256, 335, 276, 330);
       ctx.stroke();
     } else {
-      // Gentle warm smile
       ctx.beginPath();
       ctx.arc(256, 320, 22, 0.22 * Math.PI, 0.78 * Math.PI);
       ctx.stroke();
     }
 
-    // 7. Optional rectangular tech glasses overlay (Captain)
+    // 7. Rectangular tactical glasses with diagonal lens sheen (Captain)
     if (style.hasGlasses) {
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 8;
       ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-      for (const gx of [172, 340]) {
+      for (const gx of [170, 342]) {
         ctx.beginPath();
-        ctx.roundRect(gx - 58, 178, 116, 90, 14);
+        ctx.roundRect(gx - 60, 174, 120, 94, 14);
         ctx.fill();
         ctx.stroke();
+
+        // Subtle diagonal glass highlight streak
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(gx - 38, 190);
+        ctx.lineTo(gx - 10, 252);
+        ctx.stroke();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 8;
       }
-      // Nose bridge
       ctx.beginPath();
-      ctx.moveTo(230, 214);
-      ctx.lineTo(282, 214);
+      ctx.moveTo(230, 212);
+      ctx.lineTo(282, 212);
       ctx.stroke();
     }
   }
@@ -337,6 +462,51 @@ function shiftHex(hex: number, factor: number): number {
   return c.getHex();
 }
 
+function mixHex(hexA: number, hexB: number, t: number): number {
+  const c = new THREE.Color(hexA);
+  c.lerp(new THREE.Color(hexB), t);
+  return c.getHex();
+}
+
+function applyStylizedRimShader(
+  mat: THREE.MeshStandardMaterial,
+  shared: {
+    rimColor: { value: THREE.Color };
+    hitFlash: { value: number };
+    strengthEntries: Array<{ uniform: { value: number }; scale: number }>;
+  },
+  rimScale: number,
+  baseRimStrength: number
+): void {
+  const rimStrengthUniform = { value: baseRimStrength * rimScale };
+  shared.strengthEntries.push({ uniform: rimStrengthUniform, scale: rimScale });
+
+  mat.customProgramCacheKey = () => 'chibi_stylized_rim_v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uChibiRimColor = shared.rimColor;
+    shader.uniforms.uChibiRimStrength = rimStrengthUniform;
+    shader.uniforms.uChibiHitFlash = shared.hitFlash;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uChibiRimColor;
+        uniform float uChibiRimStrength;
+        uniform float uChibiHitFlash;`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `vec3 chibiViewDir = normalize( vViewPosition );
+        float chibiRim = pow( 1.0 - clamp( dot( normal, chibiViewDir ), 0.0, 1.0 ), 2.65 );
+        float chibiTopMask = smoothstep( -0.35, 0.78, normal.y );
+        outgoingLight += uChibiRimColor * ( chibiRim * chibiTopMask * uChibiRimStrength );
+        outgoingLight = mix( outgoingLight, vec3( 1.15, 1.02, 0.96 ), clamp( uChibiHitFlash, 0.0, 1.0 ) * 0.72 );
+        #include <opaque_fragment>`
+      );
+  };
+}
+
 export function createChibiMaterialSet(opts: {
   skinCss: string;
   hairHex: number;
@@ -350,87 +520,153 @@ export function createChibiMaterialSet(opts: {
   faceStyle: ChibiFaceStyle;
 }): ChibiMaterialSet {
   const faceTex = createChibiFaceTexture(opts.faceStyle);
+  const micro = getMicroMaps();
 
-  const skin = new THREE.MeshStandardMaterial({
+  const baseRimStrength = 0.52;
+  const rimShared = {
+    rimColor: { value: new THREE.Color(0xcbeafe) },
+    hitFlash: { value: 0 },
+    strengthEntries: [] as Array<{ uniform: { value: number }; scale: number }>,
+  };
+
+  // Soft matte skin with subtle warm subsurface sheen (zero plastic gloss)
+  const skin = new THREE.MeshPhysicalMaterial({
     color: opts.skinCss,
-    roughness: 0.74,
-    metalness: 0.0,
-  });
-
-  const hair = new THREE.MeshStandardMaterial({
-    color: opts.hairHex,
-    roughness: 0.56,
-    metalness: 0.04,
-  });
-
-  const hairHighlight = new THREE.MeshStandardMaterial({
-    color: shiftHex(opts.hairHex, 1.38),
-    roughness: 0.46,
-    metalness: 0.08,
-  });
-
-  const outfitPrimary = new THREE.MeshStandardMaterial({
-    color: opts.outfitPrimaryHex,
     roughness: 0.78,
-    metalness: 0.08,
+    metalness: 0.0,
+    sheen: 0.24,
+    sheenRoughness: 0.85,
+    sheenColor: new THREE.Color(0xfca5a5),
   });
+  applyStylizedRimShader(skin, rimShared, 0.75, baseRimStrength);
 
-  const outfitSecondary = new THREE.MeshStandardMaterial({
-    color: opts.outfitSecondaryHex,
-    roughness: 0.72,
-    metalness: 0.1,
+  // Silky stylized anime hair with directional sheen & subtle strand micro-grooves
+  const hairSheenColor = new THREE.Color(mixHex(opts.hairHex, 0xffffff, 0.42));
+  const hair = new THREE.MeshPhysicalMaterial({
+    color: opts.hairHex,
+    roughness: 0.48,
+    metalness: 0.02,
+    sheen: 0.65,
+    sheenRoughness: 0.36,
+    sheenColor: hairSheenColor,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.58,
+    ...(micro ? { bumpMap: micro.hairBump, bumpScale: 0.008 } : {}),
   });
+  applyStylizedRimShader(hair, rimShared, 1.05, baseRimStrength);
 
-  const whiteFabric = new THREE.MeshStandardMaterial({
-    color: opts.whiteFabricHex ?? 0xf8fafc,
-    roughness: 0.74,
+  const hairHighlight = new THREE.MeshPhysicalMaterial({
+    color: shiftHex(opts.hairHex, 1.32),
+    roughness: 0.4,
     metalness: 0.04,
+    sheen: 0.78,
+    sheenRoughness: 0.28,
+    sheenColor: new THREE.Color(mixHex(opts.hairHex, 0xffffff, 0.6)),
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.46,
+    ...(micro ? { bumpMap: micro.hairBump, bumpScale: 0.006 } : {}),
   });
+  applyStylizedRimShader(hairHighlight, rimShared, 1.15, baseRimStrength);
 
-  const accentColor = new THREE.MeshStandardMaterial({
+  // Woven matte cloth materials (tactile sheen, zero plastic specular)
+  const outfitPrimary = new THREE.MeshPhysicalMaterial({
+    color: opts.outfitPrimaryHex,
+    roughness: 0.84,
+    metalness: 0.04,
+    sheen: 0.52,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(mixHex(opts.outfitPrimaryHex, 0xe2e8f0, 0.35)),
+    ...(micro ? { roughnessMap: micro.weaveRoughness } : {}),
+  });
+  applyStylizedRimShader(outfitPrimary, rimShared, 1.1, baseRimStrength);
+
+  const outfitSecondary = new THREE.MeshPhysicalMaterial({
+    color: opts.outfitSecondaryHex,
+    roughness: 0.78,
+    metalness: 0.06,
+    sheen: 0.56,
+    sheenRoughness: 0.66,
+    sheenColor: new THREE.Color(mixHex(opts.outfitSecondaryHex, 0xffffff, 0.38)),
+    ...(micro ? { roughnessMap: micro.weaveRoughness } : {}),
+  });
+  applyStylizedRimShader(outfitSecondary, rimShared, 1.05, baseRimStrength);
+
+  const whiteFabric = new THREE.MeshPhysicalMaterial({
+    color: opts.whiteFabricHex ?? 0xf8fafc,
+    roughness: 0.8,
+    metalness: 0.02,
+    sheen: 0.45,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color(0xffffff),
+    ...(micro ? { roughnessMap: micro.weaveRoughness } : {}),
+  });
+  applyStylizedRimShader(whiteFabric, rimShared, 0.65, baseRimStrength);
+
+  const accentColor = new THREE.MeshPhysicalMaterial({
     color: opts.accentColorHex ?? opts.outfitSecondaryHex,
-    roughness: 0.62,
-    metalness: 0.12,
+    roughness: 0.66,
+    metalness: 0.1,
+    sheen: 0.48,
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color(mixHex(opts.accentColorHex ?? opts.outfitSecondaryHex, 0xffffff, 0.45)),
   });
+  applyStylizedRimShader(accentColor, rimShared, 0.95, baseRimStrength);
 
-  const leather = new THREE.MeshStandardMaterial({
+  // Supple semi-matte leather
+  const leather = new THREE.MeshPhysicalMaterial({
     color: opts.leatherHex ?? 0x3f2417,
-    roughness: 0.52,
-    metalness: 0.12,
+    roughness: 0.54,
+    metalness: 0.1,
+    sheen: 0.16,
+    sheenRoughness: 0.52,
+    sheenColor: new THREE.Color(0x94a3b8),
+    ...(micro ? { roughnessMap: micro.leatherRoughness } : {}),
   });
+  applyStylizedRimShader(leather, rimShared, 1.05, baseRimStrength);
 
-  const trimGold = new THREE.MeshStandardMaterial({
+  // Brushed anisotropic gold & steel metals
+  const trimGold = new THREE.MeshPhysicalMaterial({
     color: opts.trimGoldHex ?? 0xfbbf24,
-    roughness: 0.24,
-    metalness: 0.86,
-  });
-
-  const steel = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.22,
+    roughness: 0.25,
     metalness: 0.88,
+    anisotropy: 0.55,
+    ...(micro ? { roughnessMap: micro.metalRoughness } : {}),
   });
+  applyStylizedRimShader(trimGold, rimShared, 0.6, baseRimStrength);
+
+  const steel = new THREE.MeshPhysicalMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.23,
+    metalness: 0.9,
+    anisotropy: 0.65,
+    ...(micro ? { roughnessMap: micro.metalRoughness } : {}),
+  });
+  applyStylizedRimShader(steel, rimShared, 0.65, baseRimStrength);
 
   const emissiveAccent = new THREE.MeshStandardMaterial({
     color: opts.emissiveHex,
     emissive: opts.emissiveHex,
-    emissiveIntensity: 0.95,
-    roughness: 0.2,
-    metalness: 0.25,
+    emissiveIntensity: 0.9,
+    roughness: 0.22,
+    metalness: 0.22,
   });
 
   const eyeGloss = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.12,
-    metalness: 0.1,
+    roughness: 0.14,
+    metalness: 0.08,
   });
 
-  const face = new THREE.MeshStandardMaterial({
+  const face = new THREE.MeshPhysicalMaterial({
     ...(faceTex ? { map: faceTex } : {}),
     color: faceTex ? 0xffffff : opts.skinCss,
-    roughness: 0.74,
+    roughness: 0.78,
     metalness: 0.0,
+    sheen: 0.18,
+    sheenRoughness: 0.85,
+    sheenColor: new THREE.Color(0xfca5a5),
   });
+  applyStylizedRimShader(face, rimShared, 0.6, baseRimStrength);
 
   const allMats: THREE.Material[] = [
     skin,
@@ -462,6 +698,15 @@ export function createChibiMaterialSet(opts: {
     emissiveAccent,
     eyeGloss,
     face,
+    setHitFlash: (amount: number) => {
+      rimShared.hitFlash.value = THREE.MathUtils.clamp(amount, 0, 1);
+    },
+    setRimLight: (colorHex: number, strength: number) => {
+      rimShared.rimColor.value.setHex(colorHex);
+      for (const entry of rimShared.strengthEntries) {
+        entry.uniform.value = strength * entry.scale;
+      }
+    },
     dispose: () => {
       faceTex?.dispose();
       for (const m of allMats) m.dispose();

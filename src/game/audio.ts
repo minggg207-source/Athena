@@ -64,9 +64,14 @@ export class EclipseAudioEngine {
     this.tone(heavy ? 180 : 260, heavy ? 55 : 90, heavy ? 0.16 : 0.09, 'triangle', heavy ? 0.14 : 0.08);
   }
 
-  public playCast(slot: 'BASIC' | 'SKILL_1'): void {
+  public playCast(slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): void {
     if (slot === 'BASIC') {
       this.tone(360, 170, 0.07, 'sine', 0.05);
+      return;
+    }
+    if (slot === 'PASSIVE') {
+      this.tone(420, 680, 0.14, 'triangle', 0.06);
+      this.tone(640, 880, 0.12, 'sine', 0.045, 0.04);
       return;
     }
     this.tone(240, 620, 0.18, 'sawtooth', 0.07);

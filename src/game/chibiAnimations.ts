@@ -206,17 +206,41 @@ export function buildChibiAnimationClips(
           legR: [-0.16, -0.1, -0.05],
           shinR: [0.16, 0, 0],
         };
-      case 'char_minhy':
+    case 'char_minhy':
         return {
-          torso: [-0.02, 0.12, 0],
+          torso: [-0.02, 0.1, 0],
           armL: [-0.36, 0.18, -0.26],
           forearmL: [-0.5, 0, 0.15],
-          armR: [-0.36, -0.14, 0.36],
-          forearmR: [-0.54, 0, -0.06],
+          armR: [-0.58, -0.14, 0.48],
+          forearmR: [-0.68, 0, -0.06],
           legL: [-0.1, 0, 0.04],
           shinL: [0.16, 0, 0],
           legR: [0.1, 0, -0.04],
           shinR: [0.14, 0, 0],
+        };
+      case 'char_musa':
+        return {
+          torso: [-0.03, 0.14, 0],
+          armL: [-0.42, 0.24, -0.34],
+          forearmL: [-0.52, 0, 0.18],
+          armR: [-0.88, -0.26, 0.36],
+          forearmR: [-0.72, 0, -0.12],
+          legL: [0.14, 0.08, 0.05],
+          shinL: [0.14, 0, 0],
+          legR: [-0.16, -0.08, -0.05],
+          shinR: [0.22, 0, 0],
+        };
+      case 'char_nahida':
+        return {
+          torso: [0.03, -0.14, 0],
+          armL: [-0.34, 0.22, -0.28],
+          forearmL: [-0.54, 0, 0.14],
+          armR: [-0.56, -0.18, 0.42],
+          forearmR: [-0.62, 0.08, -0.08],
+          legL: [0.14, 0.1, 0.05],
+          shinL: [0.12, 0, 0],
+          legR: [-0.16, -0.1, -0.05],
+          shinR: [0.18, 0, 0],
         };
       default: // char_angela
         return {
@@ -367,16 +391,20 @@ export function buildChibiAnimationClips(
       [-0.95, 0, 0],
       [-0.75, 0, 0],
     ]),
-    qTrack('chibi_armR', [0, 0.32, 0.64], [
-      [-0.62, -0.12, 0.22],
-      [0.58, -0.12, 0.22],
-      [-0.62, -0.12, 0.22],
-    ]),
-    qTrack('chibi_forearmR', [0, 0.32, 0.64], [
-      [-0.95, 0, 0],
-      [-0.75, 0, 0],
-      [-0.95, 0, 0],
-    ]),
+    qTrack('chibi_armR', [0, 0.32, 0.64], templateId === 'char_minhy'
+      ? [[-0.56, -0.14, 0.5], [-0.68, -0.14, 0.54], [-0.56, -0.14, 0.5]]
+      : [
+          [-0.62, -0.12, 0.22],
+          [0.58, -0.12, 0.22],
+          [-0.62, -0.12, 0.22],
+        ]),
+    qTrack('chibi_forearmR', [0, 0.32, 0.64], templateId === 'char_minhy'
+      ? [[-0.68, 0, -0.06], [-0.62, 0, -0.06], [-0.68, 0, -0.06]]
+      : [
+          [-0.95, 0, 0],
+          [-0.75, 0, 0],
+          [-0.95, 0, 0],
+        ]),
   ];
   if (joints.hairTail) {
     walkTracks.push(qTrack('chibi_hairTail', [0, 0.16, 0.32, 0.48, 0.64], [
@@ -407,6 +435,7 @@ export function buildChibiAnimationClips(
     templateId === 'char_caroline' ||
     templateId === 'char_koichi' ||
     templateId === 'char_minhy' ||
+    templateId === 'char_musa' ||
     templateId === 'char_captain';
 
   const basicTracks: THREE.KeyframeTrack[] = [
@@ -422,15 +451,19 @@ export function buildChibiAnimationClips(
       [0.34, 0.42, 0.06],
       st.torso,
     ]),
-    qTrack('chibi_armR', [0, 0.16, 0.32, 0.6], isRanged
-      ? [st.armR, [-1.05, -0.2, 0.2], [-1.42, 0.1, 0.08], st.armR]
-      : [st.armR, [-2.1, -0.5, 0.55], [0.42, 0.45, -0.2], st.armR]),
-    qTrack('chibi_forearmR', [0, 0.16, 0.32, 0.6], [
-      st.forearmR,
-      [-1.05, 0, 0],
-      [-0.18, 0, 0],
-      st.forearmR,
-    ]),
+    qTrack('chibi_armR', [0, 0.16, 0.32, 0.6], templateId === 'char_minhy'
+      ? [st.armR, [-0.46, -0.12, 0.44], [-0.88, -0.18, 0.58], st.armR]
+      : isRanged
+        ? [st.armR, [-1.05, -0.2, 0.2], [-1.42, 0.1, 0.08], st.armR]
+        : [st.armR, [-2.1, -0.5, 0.55], [0.42, 0.45, -0.2], st.armR]),
+    qTrack('chibi_forearmR', [0, 0.16, 0.32, 0.6], templateId === 'char_minhy'
+      ? [st.forearmR, [-0.62, 0, -0.06], [-0.46, 0, -0.08], st.forearmR]
+      : [
+          st.forearmR,
+          [-1.05, 0, 0],
+          [-0.18, 0, 0],
+          st.forearmR,
+        ]),
     qTrack('chibi_armL', [0, 0.16, 0.32, 0.6], [
       st.armL,
       [0.32, 0.25, -0.35],
@@ -474,16 +507,21 @@ export function buildChibiAnimationClips(
       [-1.05, 0.4, -0.45],
       [-2.15, 0.15, -0.32],
     ]),
-    qTrack('chibi_armR', [0, 0.28, 0.55], [
-      st.armR,
-      [-1.05, -0.4, 0.45],
-      [-2.15, -0.15, 0.32],
-    ]),
+    qTrack('chibi_armR', [0, 0.28, 0.55], templateId === 'char_minhy'
+      ? [st.armR, [-0.66, -0.18, 0.56], [-0.9, -0.22, 0.64]]
+      : [
+          st.armR,
+          [-1.05, -0.4, 0.45],
+          [-2.15, -0.15, 0.32],
+        ]),
     qTrack('chibi_legL', [0, 0.28, 0.55], [st.legL, [-0.36, 0.12, 0.12], st.legL]),
     qTrack('chibi_shinL', [0, 0.28, 0.55], [st.shinL, [0.58, 0, 0], st.shinL]),
     qTrack('chibi_legR', [0, 0.28, 0.55], [st.legR, [-0.28, -0.12, -0.12], st.legR]),
     qTrack('chibi_shinR', [0, 0.28, 0.55], [st.shinR, [0.58, 0, 0], st.shinR]),
   ];
+  if (templateId === 'char_minhy') {
+    skillCastTracks.push(qTrack('chibi_forearmR', [0, 0.28, 0.55], [st.forearmR, [-0.62, 0, -0.06], [-0.46, 0, -0.08]]));
+  }
   const skillCastClip = new THREE.AnimationClip('SkillCast', 0.55, skillCastTracks);
 
   // 5. SKILL ANIMATION (1.0s signature ultimate burst)
@@ -616,12 +654,17 @@ export function buildChibiAnimationClips(
         [-1.35, 0.2, -0.2],
         st.armL,
       ]),
-      qTrack('chibi_armR', [0, 0.25, 0.55, 1.0], [
-        st.armR,
-        [-2.15, -0.35, 0.4],
-        [-1.45, -0.15, 0.2],
-        st.armR,
-      ]),
+      qTrack('chibi_armR', [0, 0.25, 0.55, 1.0], templateId === 'char_minhy'
+        ? [st.armR, [-0.94, -0.22, 0.66], [-0.76, -0.16, 0.56], st.armR]
+        : [
+            st.armR,
+            [-2.15, -0.35, 0.4],
+            [-1.45, -0.15, 0.2],
+            st.armR,
+          ]),
+      ...(templateId === 'char_minhy'
+        ? [qTrack('chibi_forearmR', [0, 0.25, 0.55, 1.0], [st.forearmR, [-0.44, 0, -0.08], [-0.56, 0, -0.06], st.forearmR])]
+        : []),
       qTrack('chibi_legL', [0, 0.25, 0.55, 1.0], [
         st.legL,
         [-0.28, 0, 0.08],
@@ -666,7 +709,9 @@ export function buildChibiAnimationClips(
       [0, 0, 0],
     ]),
     qTrack('chibi_armL', [0, 0.14, 0.48], [st.armL, [-0.6, 0.4, -0.85], st.armL]),
-    qTrack('chibi_armR', [0, 0.14, 0.48], [st.armR, [-0.6, -0.4, 0.85], st.armR]),
+    qTrack('chibi_armR', [0, 0.14, 0.48], templateId === 'char_minhy'
+      ? [st.armR, [-0.62, -0.24, 0.72], st.armR]
+      : [st.armR, [-0.6, -0.4, 0.85], st.armR]),
   ]);
 
   // 7. VICTORY (1.4s celebratory jump + proud heroic/joyful raise)
@@ -691,18 +736,28 @@ export function buildChibiAnimationClips(
       [-0.08, -0.08, 0.06],
       [-0.08, 0, 0],
     ]),
-    qTrack('chibi_armR', [0, 0.22, 0.48, 1.0, 1.4], [
-      st.armR,
-      [0.15, 0, 0.2],
-      [-2.55, -0.2, 0.38],
-      [-2.35, -0.15, 0.32],
-      [-2.42, -0.18, 0.34],
-    ]),
-    qTrack('chibi_forearmR', [0, 0.48, 1.4], [
-      st.forearmR,
-      [-0.22, 0, 0],
-      [-0.22, 0, 0],
-    ]),
+    qTrack('chibi_armR', [0, 0.22, 0.48, 1.0, 1.4], templateId === 'char_minhy'
+      ? [
+          st.armR,
+          [-0.46, -0.14, 0.44],
+          [-0.92, -0.2, 0.68],
+          [-0.84, -0.18, 0.62],
+          [-0.86, -0.18, 0.64],
+        ]
+      : [
+          st.armR,
+          [0.15, 0, 0.2],
+          [-2.55, -0.2, 0.38],
+          [-2.35, -0.15, 0.32],
+          [-2.42, -0.18, 0.34],
+        ]),
+    qTrack('chibi_forearmR', [0, 0.48, 1.4], templateId === 'char_minhy'
+      ? [st.forearmR, [-0.4, 0, -0.08], [-0.42, 0, -0.08]]
+      : [
+          st.forearmR,
+          [-0.22, 0, 0],
+          [-0.22, 0, 0],
+        ]),
     qTrack('chibi_armL', [0, 0.22, 0.48, 1.0, 1.4], [
       st.armL,
       [0.15, 0, -0.2],

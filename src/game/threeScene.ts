@@ -23,6 +23,7 @@ import {
 } from './heroRigVisuals';
 import { type ChibiAnimStateName } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
+import type { ChibiMaterialSet } from './chibiMaterials';
 import {
   createDragonSealTexture,
   createFeatherGeometry,
@@ -30,12 +31,15 @@ import {
   SkillVfxManager,
 } from './skillVfx';
 import type {
+  BoardTrap,
   CombatEvent,
   CombatHero,
   GridCoord,
+  LightPathTile,
   LobbyBackgroundId,
   MapTimeOfDay,
   Projectile,
+  StarfallZone,
   TacticalActionMode,
   TacticalPhase,
   Vec3,
@@ -70,7 +74,7 @@ interface HeroVisualRig extends HeroVisualRigRefs {
   hitFlashTimer: number;
   actionAnimTimer: number;
   actionAnimDuration: number;
-  actionSlot: 'BASIC' | 'SKILL_1' | null;
+  actionSlot: 'BASIC' | 'SKILL_1' | 'PASSIVE' | null;
   trailTimer: number;
   moveTrack: HeroMoveTrack | null;
   mixer: THREE.AnimationMixer | null;
@@ -78,6 +82,7 @@ interface HeroVisualRig extends HeroVisualRigRefs {
   moveAction: THREE.AnimationAction | null;
   attackAction: THREE.AnimationAction | null;
   chibiActions?: Record<ChibiAnimStateName, THREE.AnimationAction>;
+  chibiMaterials?: ChibiMaterialSet;
   chibiDispose?: () => void;
   activeClipName: string;
 }
@@ -176,6 +181,10 @@ export class EclipseRenderer {
   private stoneFloorTex: THREE.CanvasTexture | null = null;
   private chessTileTex: THREE.CanvasTexture | null = null;
   private dragonSealTex: THREE.CanvasTexture | null = null;
+  private teamRingTexA: THREE.CanvasTexture | null = null;
+  private teamRingTexB: THREE.CanvasTexture | null = null;
+  private activeRingTex: THREE.CanvasTexture | null = null;
+  private lockRingTex: THREE.CanvasTexture | null = null;
   private readonly heroAssets: SharedHeroAssetBank;
   private skillVfx!: SkillVfxManager;
 
@@ -206,6 +215,9 @@ export class EclipseRenderer {
 
   private readonly projectilePool: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }> = [];
   private readonly obstacleMeshes = new Map<string, THREE.Group>();
+  private readonly trapMeshes = new Map<string, THREE.Group>();
+  private readonly lightPathMeshes = new Map<string, THREE.Group>();
+  private readonly starfallMeshes = new Map<string, THREE.Group>();
   private readonly runeCrystals: Array<{ mesh: THREE.Mesh; baseY: number }> = [];
   private readonly windSwayNodes: Array<{ obj: THREE.Object3D; baseRotZ: number; baseRotX: number; phase: number; amp: number }> = [];
   private readonly lanternFlames: Array<{ mat: THREE.MeshBasicMaterial; mesh: THREE.Mesh }> = [];
@@ -619,6 +631,15 @@ export class EclipseRenderer {
     this.controls.enabled = true;
     this.skillVfx.clear();
 
+    for (const [, mesh] of this.obstacleMeshes) this.arenaGroup.remove(mesh);
+    this.obstacleMeshes.clear();
+    for (const [, mesh] of this.trapMeshes) this.arenaGroup.remove(mesh);
+    this.trapMeshes.clear();
+    for (const [, mesh] of this.lightPathMeshes) this.arenaGroup.remove(mesh);
+    this.lightPathMeshes.clear();
+    for (const [, mesh] of this.starfallMeshes) this.arenaGroup.remove(mesh);
+    this.starfallMeshes.clear();
+
     for (const [, rig] of this.heroRigs) {
       this.arenaGroup.remove(rig.root);
       rig.chibiDispose?.();
@@ -661,12 +682,27 @@ export class EclipseRenderer {
           event.skillSlot === 'SKILL_1' &&
           event.secondaryPos &&
           Math.hypot(event.targetPos.x - event.secondaryPos.x, event.targetPos.z - event.secondaryPos.z) > 0.25 &&
-          (event.templateId === 'char_alan' || event.templateId === 'char_butterfly' || event.templateId === 'char_caroline')
+          (event.templateId === 'char_alan' ||
+            event.templateId === 'char_butterfly' ||
+            event.templateId === 'char_caroline' ||
+            event.templateId === 'char_nahida')
         ) {
           rig.moveTrack = {
             waypoints: [event.secondaryPos, event.targetPos],
             elapsed: 0,
             duration: 0.24,
+          };
+        } else if (
+          event.skillSlot === 'PASSIVE' &&
+          (event.templateId === 'char_ayumi' ||
+            (event.templateId === 'char_minhy' &&
+              (event.vfxVariant === 'MINHY_RECAST' || event.vfxVariant === 'MINHY_CHARM'))) &&
+          Math.hypot(event.targetPos.x - event.casterPos.x, event.targetPos.z - event.casterPos.z) > 0.25
+        ) {
+          rig.moveTrack = {
+            waypoints: [event.casterPos, event.targetPos],
+            elapsed: 0,
+            duration: 0.26,
           };
         }
       }
@@ -681,6 +717,17 @@ export class EclipseRenderer {
         });
         this.spawnParticles(event.targetPos.x, event.targetPos.y + 0.9, event.targetPos.z, event.colorHex, 8, 3.6);
         this.trauma = Math.min(0.1, this.trauma + 0.06);
+      } else if (event.skillSlot === 'PASSIVE') {
+        this.skillVfx.spawnActivePassiveCastVfx({
+          templateId: event.templateId,
+          casterPos: event.casterPos,
+          targetPos: event.targetPos,
+          secondaryPos: event.secondaryPos,
+          vfxVariant: event.vfxVariant,
+          colorHex: event.colorHex,
+        });
+        this.spawnParticles(event.targetPos.x, event.targetPos.y + 0.85, event.targetPos.z, event.colorHex, 14, 4.2);
+        this.trauma = Math.min(0.16, this.trauma + 0.09);
       } else {
         this.skillVfx.spawnSkill1Vfx({
           templateId: event.templateId,
@@ -816,15 +863,20 @@ export class EclipseRenderer {
       return;
     }
 
-    if (actionMode !== 'MOVE' && !activeHero.hasActedThisTurn) {
+    const canShowTargetOverlay =
+      actionMode === 'PASSIVE'
+        ? !activeHero.hasUsedPassiveThisTurn && (activeHero.passiveIcdTurns ?? 0) <= 0
+        : actionMode !== 'MOVE' && !activeHero.hasActedThisTurn;
+
+    if (canShowTargetOverlay) {
       this.hoverPathLine.visible = false;
       this.destMarkerMesh.visible = false;
       for (const t of targetableTiles) {
         const cell = this.tileHighlightOverlays[t.row]?.[t.col];
         if (!cell) continue;
         cell.mesh.visible = true;
-        cell.mat.color.setHex(0xfacc15);
-        cell.mat.opacity = 0.25;
+        cell.mat.color.setHex(actionMode === 'PASSIVE' ? 0xc084fc : 0xfacc15);
+        cell.mat.opacity = 0.28;
       }
       for (const t of aoeTiles) {
         const cell = this.tileHighlightOverlays[t.row]?.[t.col];
@@ -845,7 +897,10 @@ export class EclipseRenderer {
     heroes: readonly CombatHero[],
     activeHeroId: string | null,
     selectedTargetId: string | null,
-    obstacles: ReadonlyArray<{ id: string; x: number; z: number }>
+    obstacles: ReadonlyArray<{ id: string; x: number; z: number }>,
+    traps: ReadonlyArray<BoardTrap> = [],
+    lightPathTiles: ReadonlyArray<LightPathTile> = [],
+    starfallZones: ReadonlyArray<StarfallZone> = []
   ): void {
     this.lobbyWorldGroup.visible = false;
     this.lobbyHeroSlot.visible = false;
@@ -927,14 +982,16 @@ export class EclipseRenderer {
       rig.shadowDisc.visible = true;
       rig.activeRing.visible = hero.id === activeHeroId;
       if (rig.activeRing.visible) {
-        rig.activeRing.rotation.z += dtSec * 1.8;
-        const pulse = 1 + Math.sin(this.animTime * 4) * 0.06;
+        rig.activeRing.rotation.z += dtSec * 1.45;
+        const pulse = 1 + Math.sin(this.animTime * 4) * 0.045;
         rig.activeRing.scale.setScalar(pulse);
       }
 
       rig.lockRing.visible = selectedTargetId === hero.id;
       if (rig.lockRing.visible) {
-        rig.lockRing.rotation.z -= dtSec * 2.4;
+        rig.lockRing.rotation.z -= dtSec * 2.1;
+        const lockPulse = 1 + Math.sin(this.animTime * 6) * 0.04;
+        rig.lockRing.scale.setScalar(lockPulse);
       }
 
       const targetYaw = Math.atan2(hero.facingX, hero.facingZ);
@@ -942,6 +999,7 @@ export class EclipseRenderer {
       while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
       while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
       rig.bodyPivot.rotation.y += diffYaw * Math.min(1, dtSec * 14);
+      rig.teamRing.rotation.y = rig.bodyPivot.rotation.y;
 
       if (rig.actionAnimTimer > 0) {
         rig.actionAnimTimer = Math.max(0, rig.actionAnimTimer - dtSec);
@@ -949,6 +1007,10 @@ export class EclipseRenderer {
       }
       const isActionAnim = rig.actionAnimTimer > 0;
       const isHitRecoil = rig.hitFlashTimer > 0;
+      if (rig.chibiMaterials) {
+        const flashVal = isHitRecoil ? Math.sin(Math.min(1, rig.hitFlashTimer / 0.28) * Math.PI) : 0;
+        rig.chibiMaterials.setHitFlash(flashVal);
+      }
       const phaseOffset = heroIdx * 1.15;
       const isAngela = rig.templateId === 'char_angela';
       const isAlan = rig.templateId === 'char_alan';
@@ -957,6 +1019,7 @@ export class EclipseRenderer {
         rig.templateId === 'char_ayumi' ||
         rig.templateId === 'char_babara' ||
         rig.templateId === 'char_minhy' ||
+        rig.templateId === 'char_musa' ||
         rig.templateId === 'char_captain' ||
         rig.templateId === 'char_koichi';
 
@@ -970,16 +1033,16 @@ export class EclipseRenderer {
           desiredState = 'Walk';
           rig.trailTimer -= dtSec;
           if (rig.trailTimer <= 0) {
-            rig.trailTimer = isAngela || isAlan || rig.templateId === 'char_butterfly' ? 0.08 : 0.12;
+            rig.trailTimer = isAngela || isAlan || rig.templateId === 'char_butterfly' ? 0.1 : 0.14;
             const trailColor =
               CHARACTER_DATABASE[rig.templateId]?.palette.primaryHex ?? 0x38bdf8;
-            this.spawnParticles(renderX, 0.45, renderZ, trailColor, 3, 2.0);
+            this.spawnParticles(renderX, 0.18, renderZ, trailColor, 2, 1.35);
           }
         } else if (isActionAnim) {
           const dur = Math.max(0.35, rig.actionAnimDuration || 0.65);
           const progress = 1 - rig.actionAnimTimer / dur;
           desiredState =
-            rig.actionSlot === 'SKILL_1'
+            rig.actionSlot === 'SKILL_1' || rig.actionSlot === 'PASSIVE'
               ? progress < 0.25
                 ? 'SkillCast'
                 : 'SkillAnim'
@@ -1201,10 +1264,14 @@ export class EclipseRenderer {
       if (rig.shieldDome.visible) {
         const isGoldenAegis =
           ccImmune ||
-          Boolean(shieldStatus?.sourceId.includes('char_angela') || shieldStatus?.sourceId.includes('char_akachi'));
+          Boolean(
+            shieldStatus?.sourceId.includes('char_angela') ||
+              shieldStatus?.sourceId.includes('char_akachi') ||
+              shieldStatus?.sourceId.includes('char_nahida')
+          );
         rig.shieldMat.color.setHex(isGoldenAegis ? 0xfde047 : 0x38bdf8);
-        rig.shieldDome.rotation.y += dtSec * 1.8;
-        rig.shieldDome.scale.setScalar(1 + Math.sin(this.animTime * 5) * 0.04);
+        rig.shieldDome.rotation.y += dtSec * 1.45;
+        rig.shieldDome.scale.setScalar(1 + Math.sin(this.animTime * 4.5) * 0.035);
       }
 
       rig.sealOrbs.forEach((orb, idx) => {
@@ -1259,6 +1326,68 @@ export class EclipseRenderer {
       }
       grp.position.set(obs.x, 0, obs.z);
       grp.rotation.y += dtSec * 1.4;
+    }
+
+    // 2b. Sync Koichi Tactical Bomb Traps
+    const activeTrapIds = new Set(traps.map((t) => t.id));
+    for (const [id, mesh] of this.trapMeshes) {
+      if (!activeTrapIds.has(id)) {
+        this.arenaGroup.remove(mesh);
+        this.trapMeshes.delete(id);
+      }
+    }
+    for (const trap of traps) {
+      let grp = this.trapMeshes.get(trap.id);
+      if (!grp) {
+        grp = this.createTrapMesh();
+        this.arenaGroup.add(grp);
+        this.trapMeshes.set(trap.id, grp);
+      }
+      grp.position.set(trap.x, 0, trap.z);
+      grp.rotation.y += dtSec * 2.2;
+      const pulse = 0.85 + Math.sin(this.animTime * 6) * 0.14;
+      grp.children[2]?.scale.setScalar(pulse);
+    }
+
+    // 2c. Sync Angela Permanent Con Đường Ánh Sáng Tiles
+    const activeLightIds = new Set(lightPathTiles.map((l) => l.id));
+    for (const [id, mesh] of this.lightPathMeshes) {
+      if (!activeLightIds.has(id)) {
+        this.arenaGroup.remove(mesh);
+        this.lightPathMeshes.delete(id);
+      }
+    }
+    for (const lp of lightPathTiles) {
+      let grp = this.lightPathMeshes.get(lp.id);
+      if (!grp) {
+        grp = this.createLightPathTileMesh();
+        this.arenaGroup.add(grp);
+        this.lightPathMeshes.set(lp.id, grp);
+      }
+      grp.position.set(lp.x, 0.044, lp.z);
+      const glowPulse = 0.92 + Math.sin(this.animTime * 3.5 + lp.col) * 0.08;
+      grp.scale.setScalar(glowPulse);
+    }
+
+    // 2d. Sync Musa Persistent Khúc Hát Sao Trời AOE Zones
+    const activeStarfallIds = new Set(starfallZones.map((s) => s.id));
+    for (const [id, mesh] of this.starfallMeshes) {
+      if (!activeStarfallIds.has(id)) {
+        this.arenaGroup.remove(mesh);
+        this.starfallMeshes.delete(id);
+      }
+    }
+    for (const zone of starfallZones) {
+      let grp = this.starfallMeshes.get(zone.id);
+      if (!grp) {
+        grp = this.createStarfallZoneMesh();
+        this.arenaGroup.add(grp);
+        this.starfallMeshes.set(zone.id, grp);
+      }
+      grp.position.set(zone.x, 0.046, zone.z);
+      grp.rotation.y += dtSec * 0.95;
+      const pulse = 0.96 + Math.sin(this.animTime * 4.2) * 0.04;
+      grp.scale.setScalar(pulse);
     }
 
     // 3. Rotate arena rune crystals gently
@@ -1422,6 +1551,20 @@ export class EclipseRenderer {
       this.scene.background = null;
       this.scene.fog = null;
       this.renderer.setClearColor(0x000000, 0);
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xe0f2fe);
+        this.hemiLight.groundColor.setHex(0x475569);
+        this.hemiLight.intensity = 1.28;
+      }
+      if (this.keyLight) {
+        this.keyLight.color.setHex(0xfff4d6);
+        this.keyLight.intensity = 2.35;
+        this.keyLight.position.set(14, 22, 18);
+      }
+      if (this.rimLight) {
+        this.rimLight.color.setHex(0x7dd3fc);
+        this.rimLight.intensity = 1.05;
+      }
       this.camera.position.set(0, 1.5, 6.8);
       this.camera.lookAt(0, 1.15, 0);
     }
@@ -1597,6 +1740,10 @@ export class EclipseRenderer {
     this.chessTileTex?.dispose();
     this.cloudShadowTex?.dispose();
     this.dragonSealTex?.dispose();
+    this.teamRingTexA?.dispose();
+    this.teamRingTexB?.dispose();
+    this.activeRingTex?.dispose();
+    this.lockRingTex?.dispose();
     this.envRenderTarget.dispose();
     this.pmremGenerator.dispose();
     this.renderer.dispose();
@@ -1649,11 +1796,11 @@ export class EclipseRenderer {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.2);
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.28);
     this.hemiLight = hemi;
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff1c4, 2.55);
+    const key = new THREE.DirectionalLight(0xfff3d0, 2.55);
     key.position.set(22, 32, 18);
     if (!this.isSoftwareGl) {
       key.castShadow = true;
@@ -1669,7 +1816,7 @@ export class EclipseRenderer {
     this.keyLight = key;
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.8);
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 1.0);
     rim.position.set(-18, 16, -20);
     this.rimLight = rim;
     this.scene.add(rim);
@@ -1859,15 +2006,23 @@ export class EclipseRenderer {
     if (this.lobbyGroundMat) this.lobbyGroundMat.color.setHex(isWinter ? 0x64748b : 0x475569);
 
     if (this.hemiLight) {
-      this.hemiLight.color.setHex(isWinter ? 0xe0f2fe : 0xbae6fd);
+      this.hemiLight.color.setHex(isWinter ? 0xe0f2fe : isNight ? 0x93c5fd : 0xe0f2fe);
       this.hemiLight.groundColor.setHex(isWinter ? 0x64748b : 0x334155);
+      this.hemiLight.intensity = isNight ? 1.05 : 1.32;
     }
     if (this.keyLight) {
-      this.keyLight.color.setHex(isWinter ? 0xe0f2fe : 0xfff7ed);
+      this.keyLight.color.setHex(isWinter ? 0xe0f2fe : isNight ? 0xdbeafe : 0xfff7ed);
+      this.keyLight.intensity = isNight ? 2.1 : 2.45;
+      this.keyLight.position.set(14, 22, 18);
     }
     if (this.rimLight) {
       this.rimLight.color.setHex(isWinter ? 0x7dd3fc : 0x38bdf8);
+      this.rimLight.intensity = isNight ? 1.18 : 0.98;
     }
+    this.lobbyHeroRig?.chibiMaterials?.setRimLight(
+      isNight ? 0x7dd3fc : 0xcbeafe,
+      isNight ? 0.62 : 0.46
+    );
   }
 
   private createBoardLabelMesh(label: string, accentCss = '#cbd5e1'): THREE.Mesh {
@@ -2236,13 +2391,13 @@ export class EclipseRenderer {
     }
 
     if (this.hemiLight) {
-      this.hemiLight.color.setHex(isNight ? 0x818cf8 : 0xe0f2fe);
-      this.hemiLight.groundColor.setHex(isNight ? 0x1e293b : 0x64748b);
-      this.hemiLight.intensity = isNight ? 0.92 : 1.58;
+      this.hemiLight.color.setHex(isNight ? 0x93c5fd : 0xe0f2fe);
+      this.hemiLight.groundColor.setHex(isNight ? 0x26354d : 0x64748b);
+      this.hemiLight.intensity = isNight ? 1.06 : 1.62;
     }
     if (this.keyLight) {
-      this.keyLight.color.setHex(isNight ? 0xc7d2fe : 0xfff3c4);
-      this.keyLight.intensity = isNight ? 1.85 : 3.2;
+      this.keyLight.color.setHex(isNight ? 0xdbeafe : 0xfff3c4);
+      this.keyLight.intensity = isNight ? 1.98 : 3.2;
       if (isNight) {
         this.keyLight.position.set(-22, 30, -16);
       } else {
@@ -2251,7 +2406,12 @@ export class EclipseRenderer {
     }
     if (this.rimLight) {
       this.rimLight.color.setHex(isNight ? 0x38bdf8 : 0xbae6fd);
-      this.rimLight.intensity = isNight ? 0.95 : 0.85;
+      this.rimLight.intensity = isNight ? 1.15 : 0.94;
+    }
+    const rimHex = isNight ? 0x7dd3fc : 0xe0f2fe;
+    const rimStr = isNight ? 0.66 : 0.48;
+    for (const [, rig] of this.heroRigs) {
+      rig.chibiMaterials?.setRimLight(rimHex, rimStr);
     }
   }
 
@@ -2773,17 +2933,164 @@ export class EclipseRenderer {
 
   private createContactShadowTexture(): THREE.CanvasTexture {
     const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
+    c.width = 128;
+    c.height = 128;
     const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-    g.addColorStop(0, 'rgba(5, 8, 18, 0.65)');
-    g.addColorStop(1, 'rgba(5, 8, 18, 0)');
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+    g.addColorStop(0, 'rgba(4, 8, 22, 0.72)');
+    g.addColorStop(0.42, 'rgba(6, 12, 28, 0.44)');
+    g.addColorStop(0.78, 'rgba(6, 12, 28, 0.12)');
+    g.addColorStop(1, 'rgba(6, 12, 28, 0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
+  }
+
+  private getHeroIndicatorTextures(): {
+    teamA: THREE.CanvasTexture;
+    teamB: THREE.CanvasTexture;
+    active: THREE.CanvasTexture;
+    lock: THREE.CanvasTexture;
+  } {
+    const makeTeamRingTex = (rgb: string, brightHex: string): THREE.CanvasTexture => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d')!;
+      const cx = 128;
+      const cy = 128;
+
+      const glow = ctx.createRadialGradient(cx, cy, 74, cx, cy, 114);
+      glow.addColorStop(0, `rgba(${rgb}, 0)`);
+      glow.addColorStop(0.48, `rgba(${rgb}, 0.24)`);
+      glow.addColorStop(0.74, `rgba(${rgb}, 0.72)`);
+      glow.addColorStop(0.92, `rgba(${rgb}, 0.14)`);
+      glow.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp main tactical circle
+      ctx.strokeStyle = brightHex;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Subtle inner hairline
+      ctx.strokeStyle = `rgba(${rgb}, 0.45)`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 78, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Forward-facing directional chevron at bottom (+Z in world when rotated -PI/2 around X)
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = brightHex;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, 248);
+      ctx.lineTo(cx - 15, 224);
+      ctx.lineTo(cx + 15, 224);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    if (!this.teamRingTexA) {
+      this.teamRingTexA = makeTeamRingTex('56, 189, 248', '#7dd3fc');
+    }
+    if (!this.teamRingTexB) {
+      this.teamRingTexB = makeTeamRingTex('244, 63, 94', '#fda4af');
+    }
+    if (!this.activeRingTex) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d')!;
+      const cx = 128;
+      const cy = 128;
+
+      const g = ctx.createRadialGradient(cx, cy, 86, cx, cy, 124);
+      g.addColorStop(0, 'rgba(253, 224, 71, 0)');
+      g.addColorStop(0.55, 'rgba(253, 224, 71, 0.36)');
+      g.addColorStop(0.82, 'rgba(254, 249, 195, 0.85)');
+      g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 124, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4 segmented golden arcs + bright ticks
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const start = i * (Math.PI / 2) + 0.16;
+        const end = (i + 1) * (Math.PI / 2) - 0.16;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 108, start, end);
+        ctx.stroke();
+
+        const tickAng = i * (Math.PI / 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(tickAng) * 98, cy + Math.sin(tickAng) * 98);
+        ctx.lineTo(cx + Math.cos(tickAng) * 120, cy + Math.sin(tickAng) * 120);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 7;
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.activeRingTex = tex;
+    }
+    if (!this.lockRingTex) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d')!;
+      const cx = 128;
+      const cy = 128;
+
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 100, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 4 sharp crimson targeting brackets
+      ctx.strokeStyle = '#ffe4e6';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const a = i * (Math.PI / 2) + Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 84, cy + Math.sin(a) * 84);
+        ctx.lineTo(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.lockRingTex = tex;
+    }
+
+    return {
+      teamA: this.teamRingTexA,
+      teamB: this.teamRingTexB,
+      active: this.activeRingTex,
+      lock: this.lockRingTex,
+    };
   }
 
   private getToonMaterial(colorHex: number): THREE.MeshToonMaterial {
@@ -2872,38 +3179,77 @@ export class EclipseRenderer {
     hitProxy.userData.heroId = hero.id;
     root.add(hitProxy);
 
+    const indicators = this.getHeroIndicatorTextures();
+    const isFloatHero =
+      hero.templateId === 'char_angela' ||
+      hero.templateId === 'char_ayumi' ||
+      hero.templateId === 'char_babara' ||
+      hero.templateId === 'char_minhy';
+
     const shadowDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.72, 24),
-      new THREE.MeshBasicMaterial({ map: this.shadowTexture, transparent: true, depthWrite: false })
+      new THREE.CircleGeometry(isFloatHero ? 0.62 : 0.72, 24),
+      new THREE.MeshBasicMaterial({
+        map: this.shadowTexture,
+        transparent: true,
+        opacity: isFloatHero ? 0.72 : 0.94,
+        depthWrite: false,
+      })
     );
     shadowDisc.rotation.x = -Math.PI / 2;
     shadowDisc.position.y = 0.042;
     root.add(shadowDisc);
 
-    const teamColor = hero.teamId === 'TEAM_A' ? 0x38bdf8 : 0xf43f5e;
     const teamRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.58, 0.72, 28),
-      new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.PlaneGeometry(1.58, 1.58),
+      new THREE.MeshBasicMaterial({
+        map: hero.teamId === 'TEAM_A' ? indicators.teamA : indicators.teamB,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
     );
+    teamRing.rotation.order = 'YXZ';
     teamRing.rotation.x = -Math.PI / 2;
-    teamRing.position.y = 0.068;
+    teamRing.position.y = 0.052;
     root.add(teamRing);
 
     const activeRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.84, 1.02, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.PlaneGeometry(2.08, 2.08),
+      new THREE.MeshBasicMaterial({
+        map: indicators.active,
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
     );
     activeRing.rotation.x = -Math.PI / 2;
-    activeRing.position.y = 0.080;
+    activeRing.position.y = 0.074;
     activeRing.visible = false;
     root.add(activeRing);
 
     const lockRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.76, 0.92, 6),
-      new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.PlaneGeometry(1.88, 1.88),
+      new THREE.MeshBasicMaterial({
+        map: indicators.lock,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
     );
     lockRing.rotation.x = -Math.PI / 2;
-    lockRing.position.y = 0.074;
+    lockRing.position.y = 0.064;
     lockRing.visible = false;
     root.add(lockRing);
 
@@ -2911,10 +3257,11 @@ export class EclipseRenderer {
       color: 0x38bdf8,
       wireframe: true,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.22,
+      depthWrite: false,
     });
-    const shieldDome = new THREE.Mesh(new THREE.IcosahedronGeometry(0.98, 1), shieldMat);
-    shieldDome.position.y = 1.05;
+    const shieldDome = new THREE.Mesh(new THREE.IcosahedronGeometry(0.96, 1), shieldMat);
+    shieldDome.position.y = 1.02;
     shieldDome.visible = false;
     root.add(shieldDome);
 
@@ -2931,6 +3278,7 @@ export class EclipseRenderer {
     let moveAction: THREE.AnimationAction | null = null;
     let attackAction: THREE.AnimationAction | null = null;
     let chibiActions: Record<ChibiAnimStateName, THREE.AnimationAction> | undefined;
+    let chibiMaterials: ChibiMaterialSet | undefined;
     let chibiDispose: (() => void) | undefined;
 
     const customGltf = this.gltfTemplates.get(hero.templateId);
@@ -2961,6 +3309,11 @@ export class EclipseRenderer {
       head = chibi.headMesh;
       wingL = chibi.joints.wingL;
       wingR = chibi.joints.wingR;
+      chibiMaterials = chibi.materials;
+      chibiMaterials.setRimLight(
+        this.arenaTimeOfDay === 'NIGHT' ? 0x7dd3fc : 0xe0f2fe,
+        this.arenaTimeOfDay === 'NIGHT' ? 0.66 : 0.48
+      );
       chibiDispose = chibi.dispose;
 
       mixer = new THREE.AnimationMixer(chibi.bodyRoot);
@@ -3237,6 +3590,7 @@ export class EclipseRenderer {
       moveAction,
       attackAction,
       chibiActions,
+      chibiMaterials,
       chibiDispose,
       activeClipName: useStylizedChibi ? 'Idle' : 'IDLE',
     };
@@ -3439,6 +3793,108 @@ export class EclipseRenderer {
     yinYangFloor.rotation.x = -Math.PI / 2;
     yinYangFloor.position.y = 0.05;
     grp.add(pole, canopy, finial, yinYangFloor);
+    return grp;
+  }
+
+  private createTrapMesh(): THREE.Group {
+    const grp = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.5, 0.14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.6 })
+    );
+    base.position.y = 0.07;
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    beacon.position.y = 0.2;
+    const dangerRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.58, 0.72, 18),
+      new THREE.MeshBasicMaterial({
+        color: 0x60a5fa,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    dangerRing.rotation.x = -Math.PI / 2;
+    dangerRing.position.y = 0.045;
+    grp.add(base, beacon, dangerRing);
+    return grp;
+  }
+
+  private createLightPathTileMesh(): THREE.Group {
+    const grp = new THREE.Group();
+    const pad = new THREE.Mesh(
+      new THREE.PlaneGeometry(TILE_SIZE * 0.88, TILE_SIZE * 0.88),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    pad.rotation.x = -Math.PI / 2;
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(TILE_SIZE * 0.32, TILE_SIZE * 0.4, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.008;
+    grp.add(pad, rim);
+    return grp;
+  }
+
+  private createStarfallZoneMesh(): THREE.Group {
+    const grp = new THREE.Group();
+    const span = TILE_SIZE * 2.85;
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(span * 0.5, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    disc.rotation.x = -Math.PI / 2;
+
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(span * 0.45, span * 0.5, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.008;
+
+    const innerStar = new THREE.Mesh(
+      new THREE.RingGeometry(span * 0.22, span * 0.25, 5),
+      new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    innerStar.rotation.x = -Math.PI / 2;
+    innerStar.position.y = 0.012;
+
+    grp.add(disc, outerRing, innerStar);
     return grp;
   }
 

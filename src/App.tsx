@@ -354,6 +354,43 @@ export default function App() {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'NGỌC BĂNG · KHÁNG CC!', 'shield');
           } else if (event.passiveKey === 'BADGE_NHAT_KY_MA_PHAP') {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'THẦN CHÚ 3 TẦNG!', 'highground');
+          } else if (event.passiveKey === 'AKACHI_IRON_WILL') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'Ý CHÍ THÉP!', 'highground');
+          } else if (event.passiveKey === 'ALAN_SEAL_HEAL') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'LONG ẤN 3 TẦNG!', 'highground');
+          } else if (event.passiveKey === 'KOICHI_TRAP') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BOM CẢNH GIÁC!', 'dmg');
+          } else if (event.passiveKey === 'KOICHI_TRAP_PLANT') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'ĐẶT BOM BẪY!', 'shield');
+          } else if (event.passiveKey === 'KOICHI_RELOAD') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, '+1 ĐẠN THIỆN XẠ!', 'highground');
+          } else if (event.passiveKey === 'AYUMI_SWAP') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'CHƠI ĐÙA · HOÁN ĐỔI!', 'heal');
+          } else if (event.passiveKey === 'ANGELA_RETRIBUTION') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'PHÁN QUYẾT CUỐI CÙNG!', 'highground');
+          } else if (event.passiveKey === 'BUTTERFLY_ASSASSIN') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'ÁM SÁT LIÊN HOÀN!', 'highground');
+          } else if (event.passiveKey === 'BABARA_MELODY') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'GIAI ĐIỆU CHỮA LÀNH!', 'heal');
+          } else if (event.passiveKey === 'CAROLINE_EVADE') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'DẺO DAI · NÉ!', 'evade');
+          } else if (event.passiveKey === 'CAPTAIN_SHIELD') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'ĐỒNG HÀNH · GIÁP!', 'shield');
+          } else if (event.passiveKey === 'MUSA_HARMONY') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'HÒA ÂM · ĐẨY LÙI!', 'highground');
+          } else if (event.passiveKey === 'MUSA_STARFALL_WAVE') {
+            spawnPopup(
+              event.targetPos?.x ?? event.casterPos.x,
+              0,
+              event.targetPos?.z ?? event.casterPos.z,
+              'KHÚC HÁT SAO TRỜI!',
+              'highground'
+            );
+          } else if (event.passiveKey === 'NAHIDA_PRAYER') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'CẦU NGUYỆN ÁNH SÁNG!', 'shield');
+            if (event.targetPos) {
+              spawnPopup(event.targetPos.x, 0, event.targetPos.z, '+1 TỐC & LÁ CHẮN!', 'shield');
+            }
           }
         } else if (event.type === 'DAMAGE_APPLIED') {
           const t = engine.heroes.find((h) => h.id === event.targetId);
@@ -547,8 +584,11 @@ export default function App() {
               row: t.row,
               col: t.col,
             }));
-          } else if (curMode !== 'MOVE' && !activeNow.hasActedThisTurn) {
-            const slot = curMode === 'SKILL_1' ? 'SKILL_1' : 'BASIC';
+          } else if (
+            (curMode === 'PASSIVE' && !activeNow.hasUsedPassiveThisTurn && (activeNow.passiveIcdTurns ?? 0) <= 0) ||
+            (curMode !== 'MOVE' && curMode !== 'PASSIVE' && !activeNow.hasActedThisTurn)
+          ) {
+            const slot = curMode === 'SKILL_1' ? 'SKILL_1' : curMode === 'PASSIVE' ? 'PASSIVE' : 'BASIC';
             targetableTiles = engine.getTargetableTiles(activeNow.id, slot);
             const aoeRadiusTiles = engine.getSkillAoeTiles(activeNow.templateId, slot);
             const aoeCenter: GridCoord | null =
@@ -583,7 +623,10 @@ export default function App() {
           engine.heroes,
           engine.phase === 'DEPLOY' ? selectedDeployHeroIdRef.current : engine.activeHeroId,
           lockedTargetIdRef.current,
-          engine.dynamicObstacles
+          engine.dynamicObstacles,
+          engine.boardTraps,
+          engine.lightPathTiles,
+          engine.starfallZones
         );
 
         // Imperatively project world HP bars over 3D chessboard
@@ -613,7 +656,10 @@ export default function App() {
           engine.heroes,
           engine.phase === 'DEPLOY' ? selectedDeployHeroIdRef.current : engine.activeHeroId,
           lockedTargetIdRef.current,
-          engine.dynamicObstacles
+          engine.dynamicObstacles,
+          engine.boardTraps,
+          engine.lightPathTiles,
+          engine.starfallZones
         );
       }
     });
@@ -769,6 +815,14 @@ export default function App() {
       } else if (e.code === 'Digit3' && !active.hasActedThisTurn && (active.skill1CooldownTurns ?? 0) <= 0) {
         setActionModeBoth('SKILL_1');
       } else if (e.code === 'Digit4') {
+        if (engine.hasActivePassive(active.templateId)) {
+          if (!active.hasUsedPassiveThisTurn && (active.passiveIcdTurns ?? 0) <= 0) {
+            setActionModeBoth('PASSIVE');
+          }
+        } else {
+          handleActivateActiveBadge();
+        }
+      } else if (e.code === 'Digit5') {
         handleActivateActiveBadge();
       } else if (e.code === 'Space' || e.code === 'Enter') {
         handleEndTurn();
@@ -922,6 +976,24 @@ export default function App() {
         setLockedTargetBoth(clickedHero.id);
         engine.setHeroLockedTarget(active.id, clickedHero.id);
 
+        if (curMode === 'PASSIVE') {
+          if (active.hasUsedPassiveThisTurn || (active.passiveIcdTurns ?? 0) > 0) {
+            showHint('Nội tại chủ động đang hồi hoặc đã dùng trong lượt này.');
+            return;
+          }
+          const ok = engine.executeActiveAction('PASSIVE', {
+            targetHeroId: clickedHero.id,
+            aimCell: { row: clickedHero.gridRow, col: clickedHero.gridCol },
+          });
+          if (ok) {
+            setActionModeBoth(!active.hasActedThisTurn ? 'BASIC' : 'MOVE');
+            syncHudNow(engine);
+          } else {
+            showHint('Hãy chọn ô phù hợp hoặc đồng đội để dùng Nội tại.');
+          }
+          return;
+        }
+
         if (active.hasActedThisTurn) {
           showHint('Tướng đã hành động trong lượt này.');
           return;
@@ -941,7 +1013,24 @@ export default function App() {
         return;
       }
 
-      // Clicked ally hero (helpful for Angela shield / Babara heal)
+      // Clicked ally hero (Ayumi Chơi Đùa swap, Angela shield, Babara heal)
+      if (
+        curMode === 'PASSIVE' &&
+        !active.hasUsedPassiveThisTurn &&
+        (active.passiveIcdTurns ?? 0) <= 0
+      ) {
+        const ok = engine.executeActiveAction('PASSIVE', {
+          targetHeroId: clickedHero.id,
+          aimCell: { row: clickedHero.gridRow, col: clickedHero.gridCol },
+        });
+        if (ok) {
+          setActionModeBoth(!active.hasActedThisTurn ? 'BASIC' : 'MOVE');
+          syncHudNow(engine);
+        } else {
+          showHint('Không thể kích hoạt Nội tại lên mục tiêu này.');
+        }
+        return;
+      }
       if (curMode === 'SKILL_1' && !active.hasActedThisTurn) {
         const ok = engine.executeActiveAction(curMode, {
           targetHeroId: clickedHero.id,
@@ -969,6 +1058,24 @@ export default function App() {
           syncHudNow(engine);
         } else {
           showHint(`Ô ${formatGridLabel(cell.row, cell.col)} nằm ngoài tầm MOV hoặc bị chặn.`);
+        }
+      } else if (curMode === 'PASSIVE') {
+        if (active.hasUsedPassiveThisTurn || (active.passiveIcdTurns ?? 0) > 0) {
+          showHint('Nội tại chủ động đang hồi hoặc đã dùng trong lượt này.');
+          return;
+        }
+        const occupant = engine.heroes.find(
+          (h) => h.state !== 'Defeated' && h.gridRow === cell.row && h.gridCol === cell.col
+        );
+        const ok = engine.executeActiveAction('PASSIVE', {
+          aimCell: cell,
+          targetHeroId: occupant?.id,
+        });
+        if (!ok) {
+          showHint('Ô mục tiêu không hợp lệ hoặc ngoài tầm Nội tại!');
+        } else {
+          setActionModeBoth(!active.hasActedThisTurn ? 'BASIC' : 'MOVE');
+          syncHudNow(engine);
         }
       } else if (!active.hasActedThisTurn) {
         const occupant = engine.heroes.find(

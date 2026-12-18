@@ -14,13 +14,16 @@ import {
 } from './mapDatabase';
 import type {
   ArenaBadgeId,
+  BoardTrap,
   CombatEvent,
   CombatHero,
   DamageType,
   DynamicObstacle,
   GameModeContext,
   GridCoord,
+  LightPathTile,
   MatchFormat,
+  StarfallZone,
   StatusEffect,
   TacticalMatchMode,
   TacticalPhase,
@@ -75,6 +78,86 @@ function resolveHeroBadgeId(
   return badgeAssignments[templateId] ?? null;
 }
 
+function buildCombatHero(
+  templateId: string,
+  teamId: TeamId,
+  idx: number,
+  cell: GridCoord,
+  isPlayerControlled: boolean,
+  balance: BalanceConfig,
+  badgeId: ArenaBadgeId | null
+): CombatHero {
+  const def = CHARACTER_DATABASE[templateId];
+  if (!def) throw new Error(`Unknown hero templateId: ${templateId}`);
+  const bonusHp = badgeId === 'badge_truong_sinh' ? 2 * balance.scale.hpPerUnit : 0;
+  const maxHp = getBaseHpByRole(def.role) * balance.scale.hpPerUnit + bonusHp;
+  const world = gridToWorld(cell.row, cell.col);
+  const bonusMove = badgeId === 'badge_buoc_chan_than_toc' ? 1 : 0;
+  const moveTiles = computeHeroMoveTiles(def.baseStats.moveSpeed) + bonusMove;
+  return {
+    id: `${teamId}_${idx}_${templateId}`,
+    templateId,
+    name: def.name,
+    teamId,
+    role: def.role,
+    isPlayerControlled,
+    x: world.x,
+    y: 0,
+    z: world.z,
+    gridRow: cell.row,
+    gridCol: cell.col,
+    moveTiles,
+    facingX: teamId === 'TEAM_A' ? 1 : -1,
+    facingZ: 0,
+    initialBaseHp: maxHp,
+    maxHp,
+    currentHp: maxHp,
+    def: def.baseStats.def,
+    mdef: def.baseStats.mdef,
+    moveSpeed: def.baseStats.moveSpeed + bonusMove,
+    moveRange: moveTiles,
+    attackSpeed: def.baseStats.attackSpeed,
+    attackRange: def.baseStats.attackRange,
+    state: 'Idle',
+    stateTimerSec: 0,
+    recoilTimerSec: 0,
+    knockbackVelX: 0,
+    knockbackVelZ: 0,
+    basicAttackTimer: 0,
+    skill1Cooldown: 0,
+    passiveIcdTimer: 0,
+    hasMovedThisTurn: false,
+    hasActedThisTurn: false,
+    hasUsedPassiveThisTurn: false,
+    skill1CooldownTurns: 0,
+    passiveIcdTurns: 0,
+    actionGauge: idx * 8 + (teamId === 'TEAM_A' ? 12 : 4),
+    basicHitCount: 0,
+    dragonSeals: 0,
+    dragonProcs: 0,
+    sakuraStacks: 0,
+    s1CastCount: 0,
+    babaraCastCount: 0,
+    butterflyPursuitStacks: 0,
+    damagedEnemyIds: [],
+    lastDamageTaken: 0,
+    sniperAmmo: 3,
+    umbrellaPos: null,
+    butterflyFirstStrikeDone: false,
+    prayerTurnCount: 0,
+    badgeId,
+    badgeUsed: false,
+    badgeConsumed: false,
+    badgePermanentlyDisabled: false,
+    spellStacks: 0,
+    statuses: [],
+    lockedTargetId: null,
+    damageDealt: 0,
+    healingDone: 0,
+    kills: 0,
+  };
+}
+
 export function createTacticalHeroes(
   mode: TacticalMatchMode,
   teamAIds: readonly [string, string, string],
@@ -87,69 +170,18 @@ export function createTacticalHeroes(
   const heroes: CombatHero[] = [];
   const buildSide = (ids: readonly string[], teamId: TeamId, spawns: MapDefinition['teamASpawns']) => {
     ids.forEach((templateId, idx) => {
-      const def = CHARACTER_DATABASE[templateId];
-      if (!def) throw new Error(`Unknown hero templateId: ${templateId}`);
       const badgeId = resolveHeroBadgeId(badgeAssignments, teamId, idx, templateId, gameContext);
-      const bonusHp = badgeId === 'badge_truong_sinh' ? 2 * balance.scale.hpPerUnit : 0;
-      const maxHp = getBaseHpByRole(def.role) * balance.scale.hpPerUnit + bonusHp;
-      const cell = spawns[idx];
-      const world = gridToWorld(cell.row, cell.col);
-      const bonusMove = badgeId === 'badge_buoc_chan_than_toc' ? 1 : 0;
-      const moveTiles = computeHeroMoveTiles(def.baseStats.moveSpeed) + bonusMove;
-      heroes.push({
-        id: `${teamId}_${idx}_${templateId}`,
-        templateId,
-        name: def.name,
-        teamId,
-        role: def.role,
-        isPlayerControlled: mode === 'PLAYER_VS_AI' && teamId === 'TEAM_A',
-        x: world.x,
-        y: 0,
-        z: world.z,
-        gridRow: cell.row,
-        gridCol: cell.col,
-        moveTiles,
-        facingX: teamId === 'TEAM_A' ? 1 : -1,
-        facingZ: 0,
-        initialBaseHp: maxHp,
-        maxHp,
-        currentHp: maxHp,
-        def: def.baseStats.def,
-        mdef: def.baseStats.mdef,
-        moveSpeed: def.baseStats.moveSpeed + bonusMove,
-        moveRange: moveTiles,
-        attackSpeed: def.baseStats.attackSpeed,
-        attackRange: def.baseStats.attackRange,
-        state: 'Idle',
-        stateTimerSec: 0,
-        recoilTimerSec: 0,
-        knockbackVelX: 0,
-        knockbackVelZ: 0,
-        basicAttackTimer: 0,
-        skill1Cooldown: 0,
-        passiveIcdTimer: 0,
-        hasMovedThisTurn: false,
-        hasActedThisTurn: false,
-        skill1CooldownTurns: 0,
-        passiveIcdTurns: 0,
-        actionGauge: idx * 8 + (teamId === 'TEAM_A' ? 12 : 4),
-        basicHitCount: 0,
-        dragonSeals: 0,
-        sakuraStacks: 0,
-        sniperAmmo: 3,
-        umbrellaPos: null,
-        butterflyFirstStrikeDone: false,
-        badgeId,
-        badgeUsed: false,
-        badgeConsumed: false,
-        badgePermanentlyDisabled: false,
-        spellStacks: 0,
-        statuses: [],
-        lockedTargetId: null,
-        damageDealt: 0,
-        healingDone: 0,
-        kills: 0,
-      });
+      heroes.push(
+        buildCombatHero(
+          templateId,
+          teamId,
+          idx,
+          spawns[idx],
+          mode === 'PLAYER_VS_AI' && teamId === 'TEAM_A',
+          balance,
+          badgeId
+        )
+      );
     });
   };
 
@@ -184,75 +216,29 @@ export function createModeHeroes(
 
   const duelA = teamAIds[0] ?? 'char_alan';
   const duelB = teamBIds[0] ?? 'char_akachi';
-  const spawnsA: GridCoord[] = [map.duelSpawns.a];
-  const spawnsB: GridCoord[] = [matchFormat === 'TRAINING' ? map.duelSpawns.trainingB : map.duelSpawns.b];
+  const spawnA = map.duelSpawns.a;
+  const spawnB = matchFormat === 'TRAINING' ? map.duelSpawns.trainingB : map.duelSpawns.b;
 
-  const buildOne = (templateId: string, teamId: TeamId, cell: GridCoord): CombatHero => {
-    const def = CHARACTER_DATABASE[templateId];
-    if (!def) throw new Error(`Unknown hero templateId: ${templateId}`);
-    const badgeId = resolveHeroBadgeId(badgeAssignments, teamId, 0, templateId, gameContext);
-    const bonusHp = badgeId === 'badge_truong_sinh' ? 2 * balance.scale.hpPerUnit : 0;
-    const maxHp = getBaseHpByRole(def.role) * balance.scale.hpPerUnit + bonusHp;
-    const world = gridToWorld(cell.row, cell.col);
-    const bonusMove = badgeId === 'badge_buoc_chan_than_toc' ? 1 : 0;
-    const moveTiles = computeHeroMoveTiles(def.baseStats.moveSpeed) + bonusMove;
-    return {
-      id: `${teamId}_0_${templateId}`,
-      templateId,
-      name: def.name,
-      teamId,
-      role: def.role,
-      isPlayerControlled: matchFormat === 'TRAINING' ? teamId === 'TEAM_A' : mode === 'PLAYER_VS_AI' && teamId === 'TEAM_A',
-      x: world.x,
-      y: 0,
-      z: world.z,
-      gridRow: cell.row,
-      gridCol: cell.col,
-      moveTiles,
-      facingX: teamId === 'TEAM_A' ? 1 : -1,
-      facingZ: 0,
-      initialBaseHp: maxHp,
-      maxHp,
-      currentHp: maxHp,
-      def: def.baseStats.def,
-      mdef: def.baseStats.mdef,
-      moveSpeed: def.baseStats.moveSpeed + bonusMove,
-      moveRange: moveTiles,
-      attackSpeed: def.baseStats.attackSpeed,
-      attackRange: def.baseStats.attackRange,
-      state: 'Idle',
-      stateTimerSec: 0,
-      recoilTimerSec: 0,
-      knockbackVelX: 0,
-      knockbackVelZ: 0,
-      basicAttackTimer: 0,
-      skill1Cooldown: 0,
-      passiveIcdTimer: 0,
-      hasMovedThisTurn: false,
-      hasActedThisTurn: false,
-      skill1CooldownTurns: 0,
-      passiveIcdTurns: 0,
-      actionGauge: teamId === 'TEAM_A' ? 12 : 4,
-      basicHitCount: 0,
-      dragonSeals: 0,
-      sakuraStacks: 0,
-      sniperAmmo: 3,
-      umbrellaPos: null,
-      butterflyFirstStrikeDone: false,
-      badgeId,
-      badgeUsed: false,
-      badgeConsumed: false,
-      badgePermanentlyDisabled: false,
-      spellStacks: 0,
-      statuses: [],
-      lockedTargetId: null,
-      damageDealt: 0,
-      healingDone: 0,
-      kills: 0,
-    };
-  };
-
-  return [buildOne(duelA, 'TEAM_A', spawnsA[0]), buildOne(duelB, 'TEAM_B', spawnsB[0])];
+  return [
+    buildCombatHero(
+      duelA,
+      'TEAM_A',
+      0,
+      spawnA,
+      matchFormat === 'TRAINING' ? true : mode === 'PLAYER_VS_AI',
+      balance,
+      resolveHeroBadgeId(badgeAssignments, 'TEAM_A', 0, duelA, gameContext)
+    ),
+    buildCombatHero(
+      duelB,
+      'TEAM_B',
+      0,
+      spawnB,
+      false,
+      balance,
+      resolveHeroBadgeId(badgeAssignments, 'TEAM_B', 0, duelB, gameContext)
+    ),
+  ];
 }
 
 export class EclipseTacticalEngine {
@@ -266,6 +252,9 @@ export class EclipseTacticalEngine {
 
   public phase: TacticalPhase;
   public dynamicObstacles: DynamicObstacle[] = [];
+  public boardTraps: BoardTrap[] = [];
+  public lightPathTiles: LightPathTile[] = [];
+  public starfallZones: StarfallZone[] = [];
   public isBattleActive = true;
   public winnerTeam: TeamId | null = null;
   public activeHeroId: string | null = null;
@@ -317,15 +306,77 @@ export class EclipseTacticalEngine {
     this.phase = startInCombat || mode === 'AI_VS_AI' || matchFormat === 'TRAINING' ? 'COMBAT' : 'DEPLOY';
     this.emit({ type: 'MATCH_STARTED', mode: mode === 'AI_VS_AI' ? 'AUTO_BATTLE_1V1_AI' : 'HERO_CONTROL_3V3' });
     if (this.phase === 'COMBAT') {
+      this.initializeBattlefieldPassives();
       this.advanceToNextTurn();
     } else {
       this.activeHeroId = heroes.find((h) => h.teamId === 'TEAM_A')?.id ?? null;
     }
   }
 
+  private initializeBattlefieldPassives(): void {
+    this.lightPathTiles = [];
+    this.starfallZones = [];
+    for (const h of this.heroes) {
+      h.prayerTurnCount = 0;
+      if (h.state === 'Defeated') continue;
+      if (h.templateId === 'char_angela') {
+        this.createAngelaLightPath(h);
+      }
+      if (h.templateId === 'char_captain' && this.isCaptainNearLivingAlly(h)) {
+        this.applyStatus(h, {
+          type: 'SHIELD',
+          remainingSec: 6,
+          remainingTurns: 3,
+          magnitude: 3 * this.balance.scale.shieldPerUnit,
+          sourceId: h.id,
+        });
+      }
+    }
+  }
+
+  private createAngelaLightPath(angela: CombatHero): void {
+    const dir = angela.teamId === 'TEAM_A' ? 1 : -1;
+    for (let step = 1; step <= 3; step++) {
+      const r = angela.gridRow;
+      const c = angela.gridCol + dir * step;
+      this.addLightPathTile(angela, r, c);
+    }
+  }
+
+  private addLightPathTile(angela: CombatHero, row: number, col: number): void {
+    if (!isValidGridCoord(row, col)) return;
+    if (this.map.obstacles.some((o) => o.row === row && o.col === col)) return;
+    if (this.lightPathTiles.some((t) => t.ownerId === angela.id && t.row === row && t.col === col)) return;
+    const w = gridToWorld(row, col);
+    this.lightPathTiles.push({
+      id: `light_${angela.id}_${row}_${col}`,
+      ownerId: angela.id,
+      teamId: angela.teamId,
+      row,
+      col,
+      x: w.x,
+      z: w.z,
+      healedHeroIds: [],
+    });
+  }
+
+  private extendAngelaLightPathTo(angela: CombatHero, target: CombatHero): void {
+    let r = angela.gridRow;
+    let c = angela.gridCol;
+    for (let i = 0; i < BOARD_COLS; i++) {
+      if (r === target.gridRow && c === target.gridCol) break;
+      if (c !== target.gridCol) c += Math.sign(target.gridCol - c);
+      else if (r !== target.gridRow) r += Math.sign(target.gridRow - r);
+      this.addLightPathTile(angela, r, c);
+    }
+  }
+
   public resetTrainingCombat(): void {
     if (this.matchFormat !== 'TRAINING') return;
     this.dynamicObstacles = [];
+    this.boardTraps = [];
+    this.lightPathTiles = [];
+    this.starfallZones = [];
     this.isBattleActive = true;
     this.winnerTeam = null;
     this.turnCount = 1;
@@ -340,15 +391,23 @@ export class EclipseTacticalEngine {
       h.state = 'Idle';
       h.hasMovedThisTurn = false;
       h.hasActedThisTurn = false;
+      h.hasUsedPassiveThisTurn = false;
       h.skill1CooldownTurns = 0;
       h.passiveIcdTurns = 0;
       h.statuses = [];
       h.basicHitCount = 0;
       h.dragonSeals = 0;
+      h.dragonProcs = 0;
       h.sakuraStacks = 0;
+      h.s1CastCount = 0;
+      h.babaraCastCount = 0;
+      h.butterflyPursuitStacks = 0;
+      h.damagedEnemyIds = [];
+      h.lastDamageTaken = 0;
       h.sniperAmmo = 3;
       h.umbrellaPos = null;
       h.butterflyFirstStrikeDone = false;
+      h.prayerTurnCount = 0;
       h.badgeUsed = false;
       h.badgeConsumed = false;
       h.badgePermanentlyDisabled = false;
@@ -356,7 +415,11 @@ export class EclipseTacticalEngine {
       h.actionGauge = h.teamId === 'TEAM_A' ? 100 : 10;
     });
 
+    this.initializeBattlefieldPassives();
     const playerHero = this.heroes.find((h) => h.teamId === 'TEAM_A') ?? this.heroes[0];
+    if (playerHero.templateId === 'char_nahida') {
+      playerHero.prayerTurnCount = 1;
+    }
     this.activeHeroId = playerHero.id;
     this.emit({ type: 'TURN_STARTED', heroId: playerHero.id, roundNumber: this.roundNumber });
   }
@@ -445,6 +508,7 @@ export class EclipseTacticalEngine {
   public beginCombat(): void {
     if (this.phase === 'COMBAT') return;
     this.phase = 'COMBAT';
+    this.initializeBattlefieldPassives();
     this.advanceToNextTurn();
   }
 
@@ -477,8 +541,38 @@ export class EclipseTacticalEngine {
     return this.heroes.find((h) => h.id === this.activeHeroId && h.state !== 'Defeated') ?? null;
   }
 
+  private isCaptainNearLivingAlly(hero: CombatHero): boolean {
+    if (hero.templateId !== 'char_captain') return false;
+    return this.heroes.some(
+      (a) =>
+        a.id !== hero.id &&
+        a.teamId === hero.teamId &&
+        a.state !== 'Defeated' &&
+        gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: a.gridRow, col: a.gridCol }) <= 2
+    );
+  }
+
+  private getFallenAlliesCount(hero: CombatHero): number {
+    return this.heroes.filter((h) => h.teamId === hero.teamId && h.state === 'Defeated').length;
+  }
+
   public getEffectiveMoveTiles(hero: CombatHero): number {
-    const base = hero.moveTiles ?? computeHeroMoveTiles(hero.moveSpeed);
+    let base = hero.moveTiles ?? computeHeroMoveTiles(hero.moveSpeed);
+    if (hero.templateId === 'char_butterfly' && (hero.butterflyPursuitStacks ?? 0) > 0) {
+      base += Math.min(2, hero.butterflyPursuitStacks ?? 0);
+    }
+    if (hero.templateId === 'char_captain') {
+      const fallen = this.getFallenAlliesCount(hero);
+      if (fallen > 0) {
+        base += fallen;
+      } else if (this.isCaptainNearLivingAlly(hero)) {
+        base = Math.max(2, base - 1);
+      }
+    }
+    const speedBuff = hero.statuses.find((s) => s.type === 'MOVE_SPEED_BUFF');
+    if (speedBuff) {
+      base += Math.max(1, Math.round(speedBuff.magnitude));
+    }
     const hasSlow = hero.statuses.some((s) => s.type === 'SLOW');
     return hasSlow ? Math.max(1, base - 1) : base;
   }
@@ -487,18 +581,55 @@ export class EclipseTacticalEngine {
     return this.getEffectiveMoveTiles(hero) * this.map.tileSize;
   }
 
-  public getSkillCooldownTurns(templateId: string, _slot: 'SKILL_1' = 'SKILL_1'): number {
+  private getHeroGaugeSpeed(hero: CombatHero): number {
+    let moveSpd = hero.moveSpeed;
+    let atkSpd = hero.attackSpeed;
+    if (hero.templateId === 'char_captain') {
+      const fallen = this.getFallenAlliesCount(hero);
+      if (fallen > 0) {
+        moveSpd += fallen * 1.2;
+        atkSpd += fallen * 0.45;
+      } else if (this.isCaptainNearLivingAlly(hero)) {
+        moveSpd *= 0.8;
+        atkSpd *= 0.78;
+      }
+    }
+    if (hero.templateId === 'char_butterfly' && (hero.butterflyPursuitStacks ?? 0) > 0) {
+      moveSpd += (hero.butterflyPursuitStacks ?? 0) * 0.9;
+      atkSpd += (hero.butterflyPursuitStacks ?? 0) * 0.35;
+    }
+    if (hero.statuses.some((s) => s.type === 'MOVE_SPEED_BUFF')) {
+      moveSpd += 1.0;
+    }
+    const slow = hero.statuses.find((s) => s.type === 'SLOW');
+    const mult = slow ? 1 - Math.min(0.5, slow.magnitude) : 1;
+    return (moveSpd * 10 + atkSpd * 12) * mult;
+  }
+
+  public hasActivePassive(templateId: string): boolean {
     const def = CHARACTER_DATABASE[templateId];
-    const sk = SKILL_DATABASE[def.skillIds.skill1];
+    if (!def) return false;
+    return Boolean(SKILL_DATABASE[def.skillIds.passive]?.isActivePassive);
+  }
+
+  public getSkillCooldownTurns(templateId: string, slot: 'SKILL_1' | 'PASSIVE' = 'SKILL_1'): number {
+    const def = CHARACTER_DATABASE[templateId];
+    const sk = SKILL_DATABASE[slot === 'PASSIVE' ? def.skillIds.passive : def.skillIds.skill1];
+    if (typeof sk.cooldownTurns === 'number') {
+      return sk.cooldownTurns;
+    }
+    if (sk.cooldownSec <= 0) return 0;
     return Math.max(2, Math.round(sk.cooldownSec / 3.2));
   }
 
-  public getSkillRangeTiles(templateId: string, slot: 'BASIC' | 'SKILL_1'): number {
+  public getSkillRangeTiles(templateId: string, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): number {
     const def = CHARACTER_DATABASE[templateId];
     const meters =
       slot === 'BASIC'
         ? def.baseStats.attackRange
-        : SKILL_DATABASE[def.skillIds.skill1].rangeMeters;
+        : slot === 'PASSIVE'
+          ? SKILL_DATABASE[def.skillIds.passive].rangeMeters
+          : SKILL_DATABASE[def.skillIds.skill1].rangeMeters;
 
     if (meters <= 2.5) return 1;
     if (meters <= 4.8) return 2;
@@ -507,19 +638,28 @@ export class EclipseTacticalEngine {
     return 5;
   }
 
-  public getSkillRange(templateId: string, slot: 'BASIC' | 'SKILL_1'): number {
+  public getSkillRange(templateId: string, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): number {
     return this.getSkillRangeTiles(templateId, slot) * this.map.tileSize;
   }
 
-  public getSkillAoeTiles(templateId: string, slot: 'BASIC' | 'SKILL_1'): number {
+  public getSkillAoeTiles(templateId: string, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): number {
     if (slot === 'BASIC') return 0;
-    if (templateId === 'char_akachi' || templateId === 'char_alan' || templateId === 'char_babara' || templateId === 'char_caroline' || templateId === 'char_minhy') {
+    if (slot === 'PASSIVE') {
+      return templateId === 'char_minhy' ? 1 : 0;
+    }
+    if (
+      templateId === 'char_akachi' ||
+      templateId === 'char_alan' ||
+      templateId === 'char_babara' ||
+      templateId === 'char_caroline' ||
+      templateId === 'char_musa'
+    ) {
       return 1;
     }
     return 0;
   }
 
-  public getSkillAoeRadius(templateId: string, slot: 'SKILL_1'): number {
+  public getSkillAoeRadius(templateId: string, slot: 'SKILL_1' | 'PASSIVE'): number {
     return this.getSkillAoeTiles(templateId, slot) * this.map.tileSize;
   }
 
@@ -559,7 +699,6 @@ export class EclipseTacticalEngine {
         const nr = cur.row + dr;
         const nc = cur.col + dc;
         if (!isValidGridCoord(nr, nc)) continue;
-        // Static obstacles & enemy dynamic obstacles block traversal; enemies block passing through, allies allow passing through
         if (this.map.obstacles.some((o) => o.row === nr && o.col === nc)) continue;
         if (this.dynamicObstacles.some((d) => d.blocksTeam === hero.teamId && d.gridRow === nr && d.gridCol === nc)) {
           continue;
@@ -586,9 +725,21 @@ export class EclipseTacticalEngine {
     return results;
   }
 
-  public getTargetableTiles(heroId: string, slot: 'BASIC' | 'SKILL_1'): GridCoord[] {
+  public getTargetableTiles(heroId: string, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): GridCoord[] {
     const hero = this.heroes.find((h) => h.id === heroId && h.state !== 'Defeated');
     if (!hero) return [];
+
+    if (slot === 'PASSIVE' && hero.templateId === 'char_ayumi') {
+      return this.heroes
+        .filter((h) => h.id !== hero.id && h.teamId === hero.teamId && h.state !== 'Defeated')
+        .map((h) => ({ row: h.gridRow, col: h.gridCol }));
+    }
+
+    if (slot === 'PASSIVE' && hero.templateId === 'char_minhy' && hero.umbrellaPos) {
+      const uc = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z);
+      return uc ? [uc] : [];
+    }
+
     const range = this.getSkillRangeTiles(hero.templateId, slot);
     const out: GridCoord[] = [];
     for (let r = 0; r < BOARD_ROWS; r++) {
@@ -609,7 +760,7 @@ export class EclipseTacticalEngine {
     const sim = living.map((h) => ({
       hero: h,
       gauge: h.actionGauge ?? 0,
-      speed: h.moveSpeed * 10 + h.attackSpeed * 12,
+      speed: this.getHeroGaugeSpeed(h),
     }));
 
     const out: TurnOrderEntry[] = [];
@@ -704,6 +855,9 @@ export class EclipseTacticalEngine {
       durationSec: hero.stateTimerSec,
     });
 
+    this.resolveTileTransitEffects(hero, preview.path);
+    this.checkWinCondition();
+
     return preview;
   }
 
@@ -713,8 +867,67 @@ export class EclipseTacticalEngine {
     return this.moveActiveHeroToTile(cell.row, cell.col);
   }
 
+  private resolveTileTransitEffects(mover: CombatHero, path: GridCoord[]): void {
+    if (mover.state === 'Defeated') return;
+    const steps = path.length > 1 ? path.slice(1) : path;
+
+    for (const step of steps) {
+      if (mover.currentHp <= 0) break;
+
+      // 1. Koichi Tactical Bomb Traps
+      const trapIdx = this.boardTraps.findIndex(
+        (t) => t.teamId !== mover.teamId && t.row === step.row && t.col === step.col
+      );
+      if (trapIdx !== -1) {
+        const [trap] = this.boardTraps.splice(trapIdx, 1);
+        const owner = this.heroes.find((h) => h.id === trap.ownerId) ?? mover;
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: owner.id,
+          templateId: owner.templateId,
+          passiveKey: 'KOICHI_TRAP',
+          casterPos: { x: trap.x, y: 0, z: trap.z },
+          targetPos: { x: mover.x, y: 0, z: mover.z },
+          colorHex: 0x3b82f6,
+        });
+        this.applyDamage(owner, mover, trap.damage, 'PHYSICAL');
+      }
+
+      if (mover.currentHp <= 0) break;
+
+      // 2. Angela Con Đường Ánh Sáng (ally 1-time +2 HP heal)
+      const allyLight = this.lightPathTiles.find(
+        (lp) => lp.teamId === mover.teamId && lp.row === step.row && lp.col === step.col
+      );
+      if (allyLight && !allyLight.healedHeroIds.includes(mover.id)) {
+        const ownerTiles = this.lightPathTiles.filter((lp) => lp.ownerId === allyLight.ownerId);
+        for (const t of ownerTiles) {
+          if (!t.healedHeroIds.includes(mover.id)) {
+            t.healedHeroIds.push(mover.id);
+          }
+        }
+        const angela = this.heroes.find((h) => h.id === allyLight.ownerId) ?? mover;
+        this.healHero(angela, mover, 2 * this.balance.scale.healPerUnit);
+      }
+    }
+
+    // Enemy ending movement on Angela Light Path takes 1 ST continuous damage
+    if (mover.currentHp > 0) {
+      const endCell = steps[steps.length - 1];
+      if (endCell) {
+        const enemyLight = this.lightPathTiles.find(
+          (lp) => lp.teamId !== mover.teamId && lp.row === endCell.row && lp.col === endCell.col
+        );
+        if (enemyLight) {
+          const angela = this.heroes.find((h) => h.id === enemyLight.ownerId) ?? mover;
+          this.applyDamage(angela, mover, 1 * this.balance.scale.damagePerUnit, 'MAGIC');
+        }
+      }
+    }
+  }
+
   public executeActiveAction(
-    slot: 'BASIC' | 'SKILL_1',
+    slot: 'BASIC' | 'SKILL_1' | 'PASSIVE',
     target: { targetHeroId?: string; aimCell?: GridCoord; aimPos?: Vec2 }
   ): boolean {
     const hero = this.getActiveHero();
@@ -722,12 +935,16 @@ export class EclipseTacticalEngine {
       this.phase !== 'COMBAT' ||
       !this.isBattleActive ||
       !hero ||
-      hero.hasActedThisTurn ||
       hero.statuses.some((s) => s.type === 'IMMOBILIZED')
     ) {
       return false;
     }
 
+    if (slot === 'PASSIVE') {
+      return this.executeActivePassive(hero, target);
+    }
+
+    if (hero.hasActedThisTurn) return false;
     if (slot === 'SKILL_1' && (hero.skill1CooldownTurns ?? 0) > 0) return false;
     if (slot === 'SKILL_1' && hero.templateId === 'char_koichi' && hero.sniperAmmo <= 0) return false;
 
@@ -752,9 +969,8 @@ export class EclipseTacticalEngine {
       (hero.templateId === 'char_akachi' ||
         hero.templateId === 'char_angela' ||
         hero.templateId === 'char_babara');
-    const isMinhyRecast = slot === 'SKILL_1' && hero.templateId === 'char_minhy' && hero.umbrellaPos !== null;
 
-    if (!isMinhyRecast && !isSelfOrTeamSkill && tileDist > rangeTiles) {
+    if (!isSelfOrTeamSkill && tileDist > rangeTiles) {
       return false;
     }
 
@@ -770,9 +986,10 @@ export class EclipseTacticalEngine {
 
     if (slot === 'BASIC') {
       const victim =
-        targetHero ??
-        this.findLivingHeroAtTile(aimCell.row, aimCell.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A') ??
-        this.findClosestEnemyInTileRange(hero, rangeTiles);
+        targetHero && targetHero.teamId !== hero.teamId
+          ? targetHero
+          : this.findLivingHeroAtTile(aimCell.row, aimCell.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A') ??
+            this.findClosestEnemyInTileRange(hero, rangeTiles);
       if (!victim) {
         hero.hasActedThisTurn = false;
         return false;
@@ -795,6 +1012,11 @@ export class EclipseTacticalEngine {
     } else {
       const sk = SKILL_DATABASE[def.skillIds.skill1];
       const info = this.castSkill1Tactical(hero, targetHero, aimCell);
+      if (info.aborted) {
+        hero.hasActedThisTurn = false;
+        hero.state = 'Idle';
+        return false;
+      }
       this.emit({
         type: 'CINEMATIC_SKILL',
         heroId: hero.id,
@@ -817,13 +1039,241 @@ export class EclipseTacticalEngine {
     return true;
   }
 
+  private executeActivePassive(
+    hero: CombatHero,
+    target: { targetHeroId?: string; aimCell?: GridCoord; aimPos?: Vec2 }
+  ): boolean {
+    if (!this.hasActivePassive(hero.templateId)) return false;
+    if (hero.hasUsedPassiveThisTurn || (hero.passiveIcdTurns ?? 0) > 0) return false;
+
+    const def = CHARACTER_DATABASE[hero.templateId];
+    const pas = SKILL_DATABASE[def.skillIds.passive];
+    const dmgU = this.balance.scale.damagePerUnit;
+    const healU = this.balance.scale.healPerUnit;
+
+    const targetHero = target.targetHeroId
+      ? this.heroes.find((h) => h.id === target.targetHeroId && h.state !== 'Defeated') ?? null
+      : null;
+
+    const aimCell: GridCoord = target.aimCell
+      ? target.aimCell
+      : targetHero
+        ? { row: targetHero.gridRow, col: targetHero.gridCol }
+        : target.aimPos
+          ? worldToGrid(target.aimPos.x, target.aimPos.z) ?? { row: hero.gridRow, col: hero.gridCol }
+          : { row: hero.gridRow, col: hero.gridCol };
+
+    if (hero.templateId === 'char_ayumi') {
+      const ally =
+        (targetHero && targetHero.teamId === hero.teamId && targetHero.id !== hero.id ? targetHero : null) ??
+        this.findLivingHeroAtTile(aimCell.row, aimCell.col, hero.teamId);
+      if (!ally || ally.id === hero.id || ally.teamId !== hero.teamId) return false;
+
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      const oldRow = hero.gridRow;
+      const oldCol = hero.gridCol;
+      const prevHeroPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
+      const prevAllyPos: Vec3 = { x: ally.x, y: 0, z: ally.z };
+      this.setHeroGridTile(hero, ally.gridRow, ally.gridCol);
+      this.setHeroGridTile(ally, oldRow, oldCol);
+      this.healHero(hero, ally, 2 * healU);
+
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'AYUMI_SWAP',
+        casterPos: prevHeroPos,
+        targetPos: prevAllyPos,
+        colorHex: def.palette.primaryHex,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: prevHeroPos,
+        targetPos: prevAllyPos,
+        colorHex: def.palette.primaryHex,
+        radius: 1.5,
+        durationSec: 0.85,
+      });
+      this.checkWinCondition();
+      return true;
+    }
+
+    if (hero.templateId === 'char_koichi') {
+      const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'PASSIVE');
+      if (gridDistance({ row: hero.gridRow, col: hero.gridCol }, aimCell) > rangeTiles) {
+        return false;
+      }
+      const valid = this.isTileFree(aimCell.row, aimCell.col)
+        ? aimCell
+        : this.findNearestFreeTile(aimCell.row, aimCell.col);
+      if (!this.isTileFree(valid.row, valid.col)) return false;
+
+      const ownTraps = this.boardTraps.filter((t) => t.ownerId === hero.id);
+      if (ownTraps.length >= 2) {
+        const oldest = ownTraps[0];
+        this.boardTraps = this.boardTraps.filter((t) => t.id !== oldest.id);
+      }
+
+      const w = gridToWorld(valid.row, valid.col);
+      this.boardTraps.push({
+        id: `trap_${++this.idCounter}`,
+        ownerId: hero.id,
+        teamId: hero.teamId,
+        row: valid.row,
+        col: valid.col,
+        x: w.x,
+        z: w.z,
+        damage: 2 * dmgU,
+      });
+
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      this.faceToward(hero, w.x, w.z);
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'KOICHI_TRAP_PLANT',
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: w.x, y: 0, z: w.z },
+        colorHex: def.palette.primaryHex,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: w.x, y: 0, z: w.z },
+        colorHex: def.palette.primaryHex,
+        radius: 1.2,
+        durationSec: 0.7,
+      });
+      return true;
+    }
+
+    if (hero.templateId === 'char_minhy') {
+      if (!hero.umbrellaPos) {
+        const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'PASSIVE');
+        if (gridDistance({ row: hero.gridRow, col: hero.gridCol }, aimCell) > rangeTiles) {
+          return false;
+        }
+        const valid = this.findNearestFreeTile(aimCell.row, aimCell.col);
+        const uw = gridToWorld(valid.row, valid.col);
+        hero.umbrellaPos = { x: uw.x, z: uw.z };
+        hero.hasUsedPassiveThisTurn = true;
+        hero.passiveIcdTurns = 0; // allows recast on next turn cleanly
+        this.dynamicObstacles.push({
+          id: `umbrella_${++this.idCounter}`,
+          x: uw.x,
+          y: 0,
+          z: uw.z,
+          gridRow: valid.row,
+          gridCol: valid.col,
+          radius: 1.15,
+          remainingSec: 999,
+          remainingTurns: 999,
+          permanent: true,
+          blocksTeam: hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A',
+          ownerId: hero.id,
+        });
+        this.faceToward(hero, uw.x, uw.z);
+        this.emit({
+          type: 'CINEMATIC_SKILL',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          skillSlot: 'PASSIVE',
+          skillName: pas.name,
+          casterPos: { x: hero.x, y: 0, z: hero.z },
+          targetPos: { x: uw.x, y: 0, z: uw.z },
+          vfxVariant: 'MINHY_PLACE',
+          colorHex: def.palette.primaryHex,
+          radius: 1.6,
+          durationSec: 0.85,
+        });
+        return true;
+      } else {
+        const prevPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
+        const uCell = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z) ?? {
+          row: hero.gridRow,
+          col: hero.gridCol,
+        };
+        this.setHeroGridTile(hero, uCell.row, uCell.col);
+        hero.umbrellaPos = null;
+        this.dynamicObstacles = this.dynamicObstacles.filter((o) => o.ownerId !== hero.id);
+        hero.hasUsedPassiveThisTurn = true;
+        hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+
+        const stacks = hero.sakuraStacks;
+        const isCharmTier = stacks >= 3;
+        const vfxVariant = isCharmTier ? 'MINHY_CHARM' : 'MINHY_RECAST';
+
+        if (stacks > 0) {
+          const baseBurst = stacks * dmgU;
+          const bonusCrit = stacks < 3 ? 0.5 : 0;
+          for (const e of this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId)) {
+            this.applyDamage(hero, e, baseBurst, 'MAGIC', { bonusCritChance: bonusCrit });
+            if (isCharmTier) {
+              this.applyStatus(e, {
+                type: 'CHARM_WEAKEN',
+                remainingSec: 3,
+                remainingTurns: 2,
+                magnitude: 2 / 3,
+                sourceId: hero.id,
+              });
+            }
+          }
+          hero.sakuraStacks = 0;
+        }
+
+        this.emit({
+          type: 'CINEMATIC_SKILL',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          skillSlot: 'PASSIVE',
+          skillName: pas.name,
+          casterPos: prevPos,
+          targetPos: { x: hero.x, y: 0, z: hero.z },
+          secondaryPos: prevPos,
+          vfxVariant,
+          colorHex: def.palette.primaryHex,
+          radius: 2.0,
+          durationSec: 1.05,
+        });
+        this.checkWinCondition();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   public endActiveTurn(): CombatHero | null {
     if (this.phase !== 'COMBAT' || !this.isBattleActive) return null;
     const current = this.getActiveHero();
     if (current) {
-      current.state = 'Idle';
+      // Continuous 1 ST damage if hero ends turn standing on Angela's Con Đường Ánh Sáng
+      const standingLight = this.lightPathTiles.find(
+        (lp) => lp.teamId !== current.teamId && lp.row === current.gridRow && lp.col === current.gridCol
+      );
+      if (standingLight && current.state !== 'Defeated') {
+        const angela = this.heroes.find((h) => h.id === standingLight.ownerId) ?? current;
+        this.applyDamage(angela, current, 1 * this.balance.scale.damagePerUnit, 'MAGIC');
+      }
+
+      if (current.state !== 'Defeated') {
+        current.state = 'Idle';
+      }
       current.hasMovedThisTurn = false;
       current.hasActedThisTurn = false;
+      current.hasUsedPassiveThisTurn = false;
       current.skill1CooldownTurns = Math.max(0, (current.skill1CooldownTurns ?? 0) - 1);
       current.passiveIcdTurns = Math.max(0, (current.passiveIcdTurns ?? 0) - 1);
       current.statuses = current.statuses
@@ -832,9 +1282,11 @@ export class EclipseTacticalEngine {
     }
 
     this.dynamicObstacles = this.dynamicObstacles
-      .map((o) => ({ ...o, remainingTurns: (o.remainingTurns ?? 2) - 1 }))
-      .filter((o) => (o.remainingTurns ?? 0) > 0);
+      .map((o) => (o.permanent ? o : { ...o, remainingTurns: (o.remainingTurns ?? 2) - 1 }))
+      .filter((o) => o.permanent || (o.remainingTurns ?? 0) > 0);
 
+    this.checkWinCondition();
+    if (!this.isBattleActive) return null;
     return this.advanceToNextTurn();
   }
 
@@ -852,31 +1304,16 @@ export class EclipseTacticalEngine {
     const allies = this.heroes.filter((h) => h.teamId === hero.teamId && h.state !== 'Defeated' && h.id !== hero.id);
     const injuredAlly = allies.slice().sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0];
 
-    // Ayumi Passive: Chơi Đùa (swap with critically injured ally)
+    // Ayumi Active Passive: Chơi Đùa (swap with injured ally & heal +2 HP)
     if (
       hero.templateId === 'char_ayumi' &&
+      !hero.hasUsedPassiveThisTurn &&
       (hero.passiveIcdTurns ?? 0) <= 0 &&
       injuredAlly &&
-      injuredAlly.currentHp / injuredAlly.maxHp < 0.48 &&
-      hero.currentHp / hero.maxHp > 0.55
+      injuredAlly.currentHp / injuredAlly.maxHp < 0.65 &&
+      hero.currentHp / hero.maxHp > 0.45
     ) {
-      hero.passiveIcdTurns = 3;
-      const r = hero.gridRow;
-      const c = hero.gridCol;
-      const prevHeroPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
-      const prevAllyPos: Vec3 = { x: injuredAlly.x, y: 0, z: injuredAlly.z };
-      this.setHeroGridTile(hero, injuredAlly.gridRow, injuredAlly.gridCol);
-      this.setHeroGridTile(injuredAlly, r, c);
-      this.healHero(hero, injuredAlly, 2 * this.balance.scale.healPerUnit);
-      this.emit({
-        type: 'PASSIVE_TRIGGERED',
-        heroId: hero.id,
-        templateId: hero.templateId,
-        passiveKey: 'AYUMI_SWAP',
-        casterPos: prevHeroPos,
-        targetPos: prevAllyPos,
-        colorHex: 0xa855f7,
-      });
+      this.executeActivePassive(hero, { targetHeroId: injuredAlly.id });
     }
 
     const target = this.pickAiPriorityTarget(hero, enemies, allies);
@@ -906,7 +1343,10 @@ export class EclipseTacticalEngine {
 
     let bestChoice = candidates[0];
     let bestScore = -Infinity;
-    const isRanged = hero.role === 'MARKSMAN' || hero.role === 'MAGE' || hero.role === 'SUPPORT';
+    const isRanged =
+      hero.role === 'MARKSMAN' ||
+      hero.role === 'MAGE' ||
+      (hero.role === 'SUPPORT' && hero.templateId !== 'char_nahida');
 
     for (const c of candidates) {
       const dTarget = gridDistance(c, { row: target.gridRow, col: target.gridCol });
@@ -919,7 +1359,7 @@ export class EclipseTacticalEngine {
       if (dTarget <= bestAttackTiles) {
         score += 80;
         if (isRanged) {
-          score += nearestEnemy * 8; // Keep safe spacing when ranged
+          score += nearestEnemy * 8;
         } else {
           score -= Math.abs(dTarget - 1) * 5;
         }
@@ -927,7 +1367,11 @@ export class EclipseTacticalEngine {
         score -= dTarget * 18;
       }
 
-      if (c.row === 1) score += 2; // Slight preference for central lane mobility
+      // Avoid enemy traps / enemy Light Path tiles if known
+      if (this.lightPathTiles.some((lp) => lp.teamId !== hero.teamId && lp.row === c.row && lp.col === c.col)) {
+        score -= 10;
+      }
+      if (c.row === 1) score += 2;
       if (score > bestScore) {
         bestScore = score;
         bestChoice = c;
@@ -937,6 +1381,36 @@ export class EclipseTacticalEngine {
     let movedTo: MovePreview | null = null;
     if (bestChoice.dist > 0) {
       movedTo = this.moveActiveHeroToTile(bestChoice.row, bestChoice.col);
+    }
+
+    if (!this.isBattleActive || hero.state === 'Defeated') {
+      return { movedTo, actionSlot: 'NONE' };
+    }
+
+    // Koichi Active Passive: Cảnh Giác (plant tactical bomb trap between self and target)
+    if (
+      hero.templateId === 'char_koichi' &&
+      !hero.hasUsedPassiveThisTurn &&
+      (hero.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const trapCol = Math.max(
+        0,
+        Math.min(BOARD_COLS - 1, hero.gridCol + Math.sign(target.gridCol - hero.gridCol) * 2)
+      );
+      this.executeActivePassive(hero, { aimCell: { row: target.gridRow, col: trapCol } });
+    }
+
+    // Minh Ý Active Passive: Âm Dương Tủy Tán
+    if (hero.templateId === 'char_minhy' && !hero.hasUsedPassiveThisTurn && (hero.passiveIcdTurns ?? 0) <= 0) {
+      if (!hero.umbrellaPos) {
+        const midCol = Math.max(0, Math.min(BOARD_COLS - 1, Math.round((hero.gridCol + target.gridCol) / 2)));
+        this.executeActivePassive(hero, { aimCell: { row: target.gridRow, col: midCol } });
+      } else if (hero.sakuraStacks >= 2) {
+        const uc = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z);
+        if (uc && this.getEnemiesInTileRadius(uc.row, uc.col, 1, hero.teamId).length > 0) {
+          this.executeActivePassive(hero, { aimCell: uc });
+        }
+      }
     }
 
     // Choose best combat action
@@ -959,25 +1433,15 @@ export class EclipseTacticalEngine {
 
     let actionSlot: 'BASIC' | 'SKILL_1' | 'NONE' = 'NONE';
 
-    if (hero.templateId === 'char_minhy' && hero.umbrellaPos && s1Cd <= 0) {
-      const uc = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z);
-      if (uc && this.executeActiveAction('SKILL_1', { aimCell: uc })) {
-        actionSlot = 'SKILL_1';
-      }
-    } else if (
+    if (
       s1Cd <= 0 &&
+      !(hero.templateId === 'char_koichi' && hero.sniperAmmo <= 0) &&
       (dNow <= s1Tiles ||
         ((hero.templateId === 'char_angela' || hero.templateId === 'char_babara') && anyAllyHurt))
     ) {
-      if (!(hero.templateId === 'char_alan' && hero.dragonSeals < 2 && dNow <= basicTiles)) {
-        let aimCell: GridCoord = { row: target.gridRow, col: target.gridCol };
-        if (hero.templateId === 'char_minhy') {
-          const midCol = Math.max(0, Math.min(BOARD_COLS - 1, Math.round((hero.gridCol + target.gridCol) / 2)));
-          aimCell = { row: target.gridRow, col: midCol };
-        }
-        if (this.executeActiveAction('SKILL_1', { targetHeroId: target.id, aimCell })) {
-          actionSlot = 'SKILL_1';
-        }
+      const aimCell: GridCoord = { row: target.gridRow, col: target.gridCol };
+      if (this.executeActiveAction('SKILL_1', { targetHeroId: target.id, aimCell })) {
+        actionSlot = 'SKILL_1';
       }
     }
 
@@ -1002,9 +1466,7 @@ export class EclipseTacticalEngine {
       }
       if ((best.actionGauge ?? 0) < 100) {
         for (const h of living) {
-          const slow = h.statuses.find((s) => s.type === 'SLOW');
-          const mult = slow ? 1 - Math.min(0.5, slow.magnitude) : 1;
-          h.actionGauge = (h.actionGauge ?? 0) + (h.moveSpeed * 10 + h.attackSpeed * 12) * mult;
+          h.actionGauge = (h.actionGauge ?? 0) + this.getHeroGaugeSpeed(h);
         }
         continue;
       }
@@ -1014,6 +1476,17 @@ export class EclipseTacticalEngine {
       const newRound = Math.floor((this.turnCount - 1) / 6) + 1;
       if (newRound > this.roundNumber) {
         this.roundNumber = newRound;
+      }
+
+      // Tick Musa's active Khúc Hát Sao Trời waves (Waves 2 & 3 on Musa's subsequent turns)
+      const ownerZones = this.starfallZones.filter((z) => z.ownerId === best.id && z.remainingWaves > 0);
+      if (ownerZones.length > 0) {
+        for (const z of ownerZones) {
+          this.triggerStarfallWave(best, z, true);
+        }
+        this.starfallZones = this.starfallZones.filter((z) => z.remainingWaves > 0);
+        this.checkWinCondition();
+        if (!this.isBattleActive) return null;
       }
 
       // 1-turn cycle active badge buffs (INVULNERABLE / IMMOBILIZED) expire as the hero's next turn arrives
@@ -1033,7 +1506,17 @@ export class EclipseTacticalEngine {
       best.state = 'Idle';
       best.hasMovedThisTurn = false;
       best.hasActedThisTurn = false;
+      best.hasUsedPassiveThisTurn = false;
       this.activeHeroId = best.id;
+
+      // Nahida Passive: Cầu Nguyện Trước Ánh Sáng triggers on every even personal turn (2, 4, 6...)
+      if (best.templateId === 'char_nahida') {
+        best.prayerTurnCount = (best.prayerTurnCount ?? 0) + 1;
+        if (best.prayerTurnCount % 2 === 0) {
+          this.triggerNahidaPrayer(best);
+        }
+      }
+
       this.emit({ type: 'TURN_STARTED', heroId: best.id, roundNumber: this.roundNumber });
       return best;
     }
@@ -1041,45 +1524,140 @@ export class EclipseTacticalEngine {
     return null;
   }
 
+  private getAkachiIronWillBonus(hero: CombatHero): number {
+    if (hero.templateId !== 'char_akachi') return 0;
+    const missingRatio = (hero.maxHp - hero.currentHp) / Math.max(1, hero.maxHp);
+    if (missingRatio >= 0.55) return 2;
+    if (missingRatio >= 0.25) return 1;
+    return 0;
+  }
+
+  private getCaptainFallenBonus(hero: CombatHero): number {
+    if (hero.templateId !== 'char_captain') return 0;
+    return this.getFallenAlliesCount(hero);
+  }
+
+  private grantAlanDragonSeal(hero: CombatHero, center: GridCoord): boolean {
+    if (hero.templateId !== 'char_alan') return false;
+    hero.dragonSeals = (hero.dragonSeals ?? 0) + 1;
+    if (hero.dragonSeals < 3) return false;
+
+    hero.dragonSeals = 0;
+    hero.dragonProcs = (hero.dragonProcs ?? 0) + 1;
+    const dmgU = this.balance.scale.damagePerUnit;
+    const healU = this.balance.scale.healPerUnit;
+
+    for (const e of this.getEnemiesInTileRadius(center.row, center.col, 1, hero.teamId)) {
+      this.applyDamage(hero, e, 2 * dmgU, 'PHYSICAL');
+      this.applyStatus(e, { type: 'STUN', remainingSec: 1.0, remainingTurns: 1, magnitude: 1, sourceId: hero.id });
+    }
+    this.applyStatus(hero, { type: 'CC_IMMUNE', remainingSec: 2.0, remainingTurns: 2, magnitude: 1, sourceId: hero.id });
+    this.healHero(hero, hero, 2 * healU);
+    this.emit({
+      type: 'PASSIVE_TRIGGERED',
+      heroId: hero.id,
+      templateId: hero.templateId,
+      passiveKey: 'ALAN_SEAL_HEAL',
+      casterPos: { x: hero.x, y: 0, z: hero.z },
+      colorHex: 0xeab308,
+    });
+    return true;
+  }
+
+  private triggerBabaraHealingWave(babara: CombatHero, healAmount: number): void {
+    const allies = this.heroes.filter(
+      (h) =>
+        h.teamId === babara.teamId &&
+        h.state !== 'Defeated' &&
+        (h.id === babara.id ||
+          gridDistance({ row: babara.gridRow, col: babara.gridCol }, { row: h.gridRow, col: h.gridCol }) <= 3)
+    );
+    for (const ally of allies) {
+      this.healHero(babara, ally, healAmount);
+    }
+    const targetAlly = allies.find((a) => a.id !== babara.id) ?? babara;
+    this.emit({
+      type: 'PASSIVE_TRIGGERED',
+      heroId: babara.id,
+      templateId: babara.templateId,
+      passiveKey: 'BABARA_MELODY',
+      casterPos: { x: babara.x, y: 0, z: babara.z },
+      targetPos: { x: targetAlly.x, y: 0, z: targetAlly.z },
+      colorHex: 0xfde047,
+    });
+  }
+
+  private triggerBabaraDancingNote(babara: CombatHero, center: GridCoord): void {
+    const dmgU = this.balance.scale.damagePerUnit;
+    const healU = this.balance.scale.healPerUnit;
+    let enemies = this.getEnemiesInTileRadius(center.row, center.col, 1, babara.teamId).slice(0, 2);
+    if (enemies.length === 0) {
+      enemies = this.heroes.filter((h) => h.teamId !== babara.teamId && h.state !== 'Defeated').slice(0, 2);
+    } else if (enemies.length === 1) {
+      const extra = this.heroes.find(
+        (h) => h.teamId !== babara.teamId && h.state !== 'Defeated' && h.id !== enemies[0].id
+      );
+      if (extra) enemies.push(extra);
+    }
+
+    for (const e of enemies) {
+      this.applyDamage(babara, e, 1 * dmgU, 'MAGIC');
+      this.applyStatus(e, { type: 'SLOW', remainingSec: 2, remainingTurns: 2, magnitude: 0.25, sourceId: babara.id });
+    }
+    this.triggerBabaraHealingWave(babara, 3 * healU);
+  }
+
   private performBasicAttackTactical(hero: CombatHero, target: CombatHero): { vfxVariant?: string } {
     hero.basicHitCount += 1;
     const u = this.balance.scale.damagePerUnit;
     let dmg = 1 * u;
-    let dmgType: DamageType =
-      hero.role === 'MAGE' || hero.role === 'SUPPORT' || hero.templateId === 'char_captain'
-        ? 'MAGIC'
-        : 'PHYSICAL';
+    const dmgType: DamageType =
+      hero.templateId === 'char_nahida'
+        ? 'PHYSICAL'
+        : hero.role === 'MAGE' || hero.role === 'SUPPORT' || hero.templateId === 'char_captain'
+          ? 'MAGIC'
+          : 'PHYSICAL';
     let vfxVariant: string | undefined;
 
-    if (hero.templateId === 'char_alan') {
-      hero.dragonSeals = Math.min(3, hero.dragonSeals + 1);
-    } else if (hero.templateId === 'char_minhy') {
-      hero.sakuraStacks += 1;
-      if (hero.basicHitCount % 3 === 0) {
-        dmg = 3 * u;
-        dmgType = 'TRUE';
-        vfxVariant = 'MINHY_TRUE_LANCE';
-      } else {
-        dmg = 2 * u;
+    if (hero.templateId === 'char_akachi') {
+      const bonus = this.getAkachiIronWillBonus(hero);
+      dmg += bonus * u;
+      if (bonus > 0) {
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          passiveKey: 'AKACHI_IRON_WILL',
+          casterPos: { x: hero.x, y: 0, z: hero.z },
+          colorHex: 0xf59e0b,
+        });
       }
+    } else if (hero.templateId === 'char_captain') {
+      dmg += this.getCaptainFallenBonus(hero) * u;
+    } else if (hero.templateId === 'char_butterfly') {
+      dmg += (hero.butterflyPursuitStacks ?? 0) * u;
     }
 
     this.applyDamage(hero, target, dmg, dmgType);
 
-    if (hero.templateId === 'char_babara' && (hero.passiveIcdTurns ?? 0) <= 0) {
-      hero.passiveIcdTurns = 2;
-      const healedAlly = this.findInjuredAllyOrSelf(hero);
-      this.healHero(hero, healedAlly, 1 * this.balance.scale.healPerUnit);
-      this.emit({
-        type: 'PASSIVE_TRIGGERED',
-        heroId: hero.id,
-        templateId: hero.templateId,
-        passiveKey: 'BABARA_MELODY',
-        casterPos: { x: hero.x, y: 0, z: hero.z },
-        targetPos: { x: healedAlly.x, y: 0, z: healedAlly.z },
-        colorHex: 0xfde047,
-      });
+    if (hero.templateId === 'char_alan' && hero.state !== 'Defeated') {
+      const dragonTriggered = this.grantAlanDragonSeal(hero, { row: target.gridRow, col: target.gridCol });
+      if (dragonTriggered) vfxVariant = 'ALAN_DRAGON';
     }
+
+    if (hero.templateId === 'char_babara' && hero.state !== 'Defeated') {
+      hero.babaraCastCount = (hero.babaraCastCount ?? 0) + 1;
+      if (hero.babaraCastCount % 3 === 0) {
+        this.triggerBabaraDancingNote(hero, { row: target.gridRow, col: target.gridCol });
+      } else {
+        this.triggerBabaraHealingWave(hero, 1 * this.balance.scale.healPerUnit);
+      }
+    }
+
+    if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
+      this.triggerMusaHarmonyPulse(hero, target);
+    }
+
     return { vfxVariant };
   }
 
@@ -1095,6 +1673,7 @@ export class EclipseTacticalEngine {
     isBeam: boolean;
     vfxVariant?: string;
     secondaryPos?: Vec3;
+    aborted?: boolean;
   } {
     const dmgU = this.balance.scale.damagePerUnit;
     const healU = this.balance.scale.healPerUnit;
@@ -1111,42 +1690,76 @@ export class EclipseTacticalEngine {
     let secondaryPos: Vec3 | undefined;
 
     switch (hero.templateId) {
-      case 'char_akachi':
+      case 'char_akachi': {
         hero.skill1CooldownTurns = cd;
         vfxX = hero.x;
         vfxZ = hero.z;
         vfxVariant = 'AKACHI_FIST_COMBO';
-        for (const e of this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId)) {
-          this.applyDamage(hero, e, 3 * dmgU, 'PHYSICAL');
+        const ironBonus = this.getAkachiIronWillBonus(hero);
+        if (ironBonus > 0) {
+          this.emit({
+            type: 'PASSIVE_TRIGGERED',
+            heroId: hero.id,
+            templateId: hero.templateId,
+            passiveKey: 'AKACHI_IRON_WILL',
+            casterPos: { x: hero.x, y: 0, z: hero.z },
+            colorHex: 0xf59e0b,
+          });
+        }
+        const enemies = this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId);
+        for (const e of enemies) {
+          this.applyDamage(hero, e, (3 + ironBonus) * dmgU, 'PHYSICAL');
           this.applyStatus(e, { type: 'STUN', remainingSec: 1.0, remainingTurns: 1, magnitude: 1, sourceId: hero.id });
         }
         break;
+      }
 
       case 'char_alan': {
         hero.skill1CooldownTurns = cd;
-        const hadFullSeals = hero.dragonSeals >= 3;
-        vfxVariant = hadFullSeals ? 'ALAN_DRAGON' : 'ALAN_SLASH';
         secondaryPos = { x: hero.x, y: 0, z: hero.z };
         this.dashHeroTowardTile(hero, aim.row, aim.col, 1);
         vfxX = hero.x;
         vfxZ = hero.z;
+        const dashDmg = (2 + (hero.dragonProcs ?? 0)) * dmgU;
         for (const e of this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId)) {
-          this.applyDamage(hero, e, (2 + hero.dragonSeals) * dmgU, 'PHYSICAL');
-          if (hadFullSeals) {
-            this.applyStatus(e, { type: 'STUN', remainingSec: 1.0, remainingTurns: 1, magnitude: 1, sourceId: hero.id });
-          }
+          this.applyDamage(hero, e, dashDmg, 'PHYSICAL');
         }
-        if (hadFullSeals) {
-          hero.dragonSeals = 0;
-          this.healHero(hero, hero, 1 * healU);
-        }
+        const triggeredDragon = this.grantAlanDragonSeal(hero, { row: hero.gridRow, col: hero.gridCol });
+        vfxVariant = triggeredDragon ? 'ALAN_DRAGON' : 'ALAN_SLASH';
         break;
       }
 
       case 'char_angela': {
         hero.skill1CooldownTurns = cd;
-        const ally = this.findInjuredAllyOrSelf(hero);
-        this.applyStatus(ally, { type: 'SHIELD', remainingSec: 4, remainingTurns: 2, magnitude: 2 * shieldU, sourceId: hero.id });
+        const explicitAlly =
+          target && target.teamId === hero.teamId && target.id !== hero.id ? target : null;
+        const otherAllies = this.heroes.filter(
+          (h) => h.teamId === hero.teamId && h.state !== 'Defeated' && h.id !== hero.id
+        );
+        const ally =
+          explicitAlly ??
+          otherAllies.sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0] ??
+          hero;
+
+        this.applyStatus(hero, {
+          type: 'SHIELD',
+          remainingSec: 4,
+          remainingTurns: 2,
+          magnitude: 2 * shieldU,
+          sourceId: hero.id,
+        });
+        if (ally.id !== hero.id) {
+          this.applyStatus(ally, {
+            type: 'SHIELD',
+            remainingSec: 4,
+            remainingTurns: 2,
+            magnitude: 2 * shieldU,
+            sourceId: hero.id,
+          });
+          this.extendAngelaLightPathTo(hero, ally);
+        } else {
+          this.createAngelaLightPath(hero);
+        }
         secondaryPos = { x: hero.x, y: 0, z: hero.z };
         vfxX = ally.x;
         vfxZ = ally.z;
@@ -1157,7 +1770,8 @@ export class EclipseTacticalEngine {
 
       case 'char_ayumi': {
         hero.skill1CooldownTurns = cd;
-        const victim = target ?? this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A');
+        const victim =
+          target ?? this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A');
         if (victim) {
           vfxX = victim.x;
           vfxZ = victim.z;
@@ -1169,20 +1783,15 @@ export class EclipseTacticalEngine {
 
       case 'char_babara': {
         hero.skill1CooldownTurns = cd;
-        const enemies = this.getEnemiesInTileRadius(aim.row, aim.col, 1, hero.teamId).slice(0, 2);
-        for (const e of enemies) {
-          this.applyDamage(hero, e, 1 * dmgU, 'MAGIC');
-          this.applyStatus(e, { type: 'SLOW', remainingSec: 2, remainingTurns: 2, magnitude: 0.25, sourceId: hero.id });
-        }
-        for (const ally of this.heroes.filter((h) => h.teamId === hero.teamId && h.state !== 'Defeated')) {
-          this.healHero(hero, ally, 3 * healU);
-        }
+        hero.babaraCastCount = (hero.babaraCastCount ?? 0) + 1;
+        this.triggerBabaraDancingNote(hero, aim);
         break;
       }
 
       case 'char_butterfly': {
         hero.skill1CooldownTurns = cd;
-        const victim = target ?? this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A');
+        const victim =
+          target ?? this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A');
         if (victim) {
           secondaryPos = { x: hero.x, y: 0, z: hero.z };
           this.dashHeroTowardTile(hero, victim.gridRow, victim.gridCol, 2);
@@ -1190,7 +1799,7 @@ export class EclipseTacticalEngine {
           vfxZ = victim.z;
           const isFirst = !hero.butterflyFirstStrikeDone;
           vfxVariant = isFirst ? 'BUTTERFLY_FIRST' : 'BUTTERFLY_REPEAT';
-          const dmg = (isFirst ? 3 : 2) * dmgU;
+          const dmg = ((isFirst ? 3 : 2) + (hero.butterflyPursuitStacks ?? 0)) * dmgU;
           hero.butterflyFirstStrikeDone = true;
           this.applyDamage(hero, victim, dmg, 'PHYSICAL');
         }
@@ -1199,12 +1808,12 @@ export class EclipseTacticalEngine {
 
       case 'char_captain': {
         hero.skill1CooldownTurns = cd;
-        const fallenAllies = this.heroes.filter((h) => h.teamId === hero.teamId && h.state === 'Defeated').length;
+        const fallenAllies = this.getCaptainFallenBonus(hero);
         const dmg = (2 + fallenAllies) * dmgU;
         isBeam = true;
         vfxVariant = fallenAllies > 0 ? 'CAPTAIN_OVERDRIVE' : 'CAPTAIN_BEAM';
         vfxRange = this.getSkillRange(hero.templateId, 'SKILL_1');
-        for (const e of this.getEnemiesAlongRowOrLine(hero, aim, dmgU > 0 ? 4 : 4)) {
+        for (const e of this.getEnemiesAlongRowOrLine(hero, aim, 4)) {
           this.applyDamage(hero, e, dmg, 'MAGIC');
         }
         break;
@@ -1226,7 +1835,8 @@ export class EclipseTacticalEngine {
         if (hero.sniperAmmo > 0) {
           hero.sniperAmmo -= 1;
           isBeam = true;
-          const victim = target ?? this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A');
+          const victim =
+            target ?? this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A');
           if (victim) {
             vfxX = victim.x;
             vfxZ = victim.z;
@@ -1235,49 +1845,78 @@ export class EclipseTacticalEngine {
         }
         break;
 
-      case 'char_minhy':
-        if (!hero.umbrellaPos) {
-          const valid = this.findNearestFreeTile(aim.row, aim.col);
-          const uw = gridToWorld(valid.row, valid.col);
-          hero.umbrellaPos = { x: uw.x, z: uw.z };
-          hero.skill1CooldownTurns = 1;
-          this.dynamicObstacles.push({
-            id: `umbrella_${++this.idCounter}`,
-            x: uw.x,
-            y: 0,
-            z: uw.z,
-            gridRow: valid.row,
-            gridCol: valid.col,
-            radius: 1.15,
-            remainingSec: 12,
-            remainingTurns: 4,
-            blocksTeam: hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A',
-            ownerId: hero.id,
-          });
-          vfxX = uw.x;
-          vfxZ = uw.z;
-          vfxRadius = 1.6;
-          vfxVariant = 'MINHY_PLACE';
-        } else {
-          secondaryPos = { x: hero.x, y: 0, z: hero.z };
-          const uCell = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z) ?? { row: hero.gridRow, col: hero.gridCol };
-          this.setHeroGridTile(hero, uCell.row, uCell.col);
-          hero.umbrellaPos = null;
-          this.dynamicObstacles = this.dynamicObstacles.filter((o) => o.ownerId !== hero.id);
-          hero.skill1CooldownTurns = cd;
-          vfxX = hero.x;
-          vfxZ = hero.z;
-          const isCharmTier = hero.sakuraStacks >= 3;
-          vfxVariant = isCharmTier ? 'MINHY_CHARM' : 'MINHY_RECAST';
-          for (const e of this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId)) {
-            this.applyDamage(hero, e, (isCharmTier ? 2 : 4) * dmgU, 'MAGIC');
-            if (isCharmTier) {
-              this.applyStatus(e, { type: 'CHARM_WEAKEN', remainingSec: 3, remainingTurns: 2, magnitude: 0.66, sourceId: hero.id });
-            }
-          }
-          hero.sakuraStacks = 0;
+      case 'char_minhy': {
+        const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'SKILL_1');
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A') ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
         }
+        hero.skill1CooldownTurns = cd;
+        hero.s1CastCount = (hero.s1CastCount ?? 0) + 1;
+        hero.sakuraStacks += 1;
+        const isTrueHit = hero.s1CastCount % 3 === 0;
+        const dmg = (isTrueHit ? 3 : 2) * dmgU;
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxVariant = isTrueHit ? 'MINHY_TRUE_LANCE' : 'MINHY_SAKURA_BOLT';
+        this.applyDamage(hero, victim, dmg, isTrueHit ? 'TRUE' : 'MAGIC');
         break;
+      }
+
+      case 'char_musa': {
+        hero.skill1CooldownTurns = cd;
+        this.starfallZones = this.starfallZones.filter((z) => z.ownerId !== hero.id);
+        const zone: StarfallZone = {
+          id: `starfall_${++this.idCounter}`,
+          ownerId: hero.id,
+          teamId: hero.teamId,
+          centerRow: aim.row,
+          centerCol: aim.col,
+          radiusTiles: 1,
+          remainingWaves: 3,
+          totalWaves: 3,
+          damagePerWave: 2 * dmgU,
+          x: aimWorld.x,
+          z: aimWorld.z,
+        };
+        vfxX = aimWorld.x;
+        vfxZ = aimWorld.z;
+        vfxRadius = 2.6;
+        vfxVariant = 'MUSA_STARFALL';
+        this.triggerStarfallWave(hero, zone, false);
+        if (zone.remainingWaves > 0) {
+          this.starfallZones.push(zone);
+        }
+        this.triggerMusaHarmonyPulse(hero, target ?? undefined);
+        break;
+      }
+
+      case 'char_nahida': {
+        const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+        hero.skill1CooldownTurns = cd;
+        secondaryPos = { x: hero.x, y: 0, z: hero.z };
+        if (gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: victim.gridRow, col: victim.gridCol }) > 1) {
+          this.dashHeroTowardTile(hero, victim.gridRow, victim.gridCol, 1);
+        }
+        this.faceToward(hero, victim.x, victim.z);
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 1.8;
+        vfxVariant = 'NAHIDA_LIGHT_SLASH';
+        this.applyDamage(hero, victim, 2 * dmgU, 'PHYSICAL');
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -1288,7 +1927,7 @@ export class EclipseTacticalEngine {
     target: CombatHero,
     rawDamage: number,
     damageType: DamageType,
-    opts?: { isBadgeProc?: boolean }
+    opts?: { isBadgeProc?: boolean; bonusCritChance?: number }
   ): void {
     if (target.state === 'Defeated') return;
 
@@ -1306,8 +1945,22 @@ export class EclipseTacticalEngine {
       return;
     }
 
-    const evasion = target.statuses.find((s) => s.type === 'EVASION_BUFF');
-    if (evasion && this.rng() < evasion.magnitude) {
+    // Caroline Dẻo Dai innate evasion + EVASION_BUFF status
+    const evasionStatus = target.statuses.find((s) => s.type === 'EVASION_BUFF');
+    const innateCarolineDodge =
+      target.templateId === 'char_caroline' ? this.getEffectiveProcChance(target, 0.25) : 0;
+    const dodgeChance = Math.max(evasionStatus?.magnitude ?? 0, innateCarolineDodge);
+    if (dodgeChance > 0 && this.rng() < dodgeChance) {
+      if (target.templateId === 'char_caroline') {
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: target.id,
+          templateId: target.templateId,
+          passiveKey: 'CAROLINE_EVADE',
+          casterPos: { x: target.x, y: 0, z: target.z },
+          colorHex: 0xf472b6,
+        });
+      }
       this.emit({
         type: 'DAMAGE_APPLIED',
         sourceId: source.id,
@@ -1329,15 +1982,12 @@ export class EclipseTacticalEngine {
       adjustedRaw += 1 * dmgU;
     }
 
-    // 10 Cảm Giác An Toàn: 50% Chí mạng (x2 ST) khi còn đồng đội sống và chưa ai gục ngã
+    // 10 Cảm Giác An Toàn (50%) + Optional skill crit bonus (e.g. Minh Ý 1-2 stacks +50%)
     let isCrit = false;
-    if (
-      isArena &&
-      !opts?.isBadgeProc &&
-      adjustedRaw > 0 &&
-      this.isHeroSafetyBadgeActive(source) &&
-      this.rng() < 0.5
-    ) {
+    const safetyCrit =
+      isArena && !opts?.isBadgeProc && adjustedRaw > 0 && this.isHeroSafetyBadgeActive(source) ? 0.5 : 0;
+    const critChance = Math.min(1, safetyCrit + (opts?.bonusCritChance ?? 0));
+    if (adjustedRaw > 0 && critChance > 0 && this.rng() < critChance) {
       adjustedRaw *= 2;
       isCrit = true;
     }
@@ -1369,18 +2019,29 @@ export class EclipseTacticalEngine {
 
     let remaining = finalDmg;
     let blockedByShield = 0;
-    for (const s of target.statuses) {
-      if (s.type === 'SHIELD' && s.magnitude > 0 && remaining > 0) {
-        const absorb = Math.min(s.magnitude, remaining);
-        s.magnitude -= absorb;
-        remaining -= absorb;
-        blockedByShield += absorb;
-      }
-    }
-    target.statuses = target.statuses.filter((s) => s.type !== 'SHIELD' || s.magnitude > 0);
 
+    // TRUE damage pierces standard shields ("xuyên qua mọi lớp giáp và lá chắn thông thường")
+    if (damageType !== 'TRUE') {
+      for (const s of target.statuses) {
+        if (s.type === 'SHIELD' && s.magnitude > 0 && remaining > 0) {
+          const absorb = Math.min(s.magnitude, remaining);
+          s.magnitude -= absorb;
+          remaining -= absorb;
+          blockedByShield += absorb;
+        }
+      }
+      target.statuses = target.statuses.filter((s) => s.type !== 'SHIELD' || s.magnitude > 0);
+    }
+
+    target.lastDamageTaken = finalDmg;
     target.currentHp = Math.max(0, target.currentHp - remaining);
     source.damageDealt += remaining;
+    if (source.id !== target.id && source.teamId !== target.teamId) {
+      source.damagedEnemyIds = source.damagedEnemyIds ?? [];
+      if (!source.damagedEnemyIds.includes(target.id)) {
+        source.damagedEnemyIds.push(target.id);
+      }
+    }
     target.recoilTimerSec = 0.25;
 
     this.emit({
@@ -1394,7 +2055,7 @@ export class EclipseTacticalEngine {
       elevationMod: 'EVEN',
     });
 
-    // 06 Hoa Hồng Máu: Hấp huyết x2 HP trên sát thương gây ra (1 ST = 2 HP; 2 ST = 4 HP)
+    // 06 Hoa Hồng Máu: Hấp huyết x2 HP trên sát thương gây ra
     if (
       isArena &&
       remaining > 0 &&
@@ -1450,31 +2111,10 @@ export class EclipseTacticalEngine {
   private triggerOnHitPassives(attacker: CombatHero, defender: CombatHero): void {
     if (defender.currentHp <= 0 || (defender.passiveIcdTurns ?? 0) > 0) return;
 
-    if (defender.templateId === 'char_akachi' && defender.currentHp / defender.maxHp < 0.4) {
-      defender.passiveIcdTurns = 3;
-      this.applyStatus(defender, { type: 'SHIELD', remainingSec: 3, remainingTurns: 2, magnitude: 1 * this.balance.scale.shieldPerUnit, sourceId: defender.id });
-      this.emit({
-        type: 'PASSIVE_TRIGGERED',
-        heroId: defender.id,
-        templateId: defender.templateId,
-        passiveKey: 'AKACHI_IRON_WILL',
-        casterPos: { x: defender.x, y: 0, z: defender.z },
-        colorHex: 0xf59e0b,
-      });
-    } else if (defender.templateId === 'char_alan' && defender.dragonSeals > 0) {
-      defender.passiveIcdTurns = 3;
-      this.applyStatus(defender, { type: 'CC_IMMUNE', remainingSec: 2, remainingTurns: 2, magnitude: 1, sourceId: defender.id });
-      this.healHero(defender, defender, 1 * this.balance.scale.healPerUnit);
-      this.emit({
-        type: 'PASSIVE_TRIGGERED',
-        heroId: defender.id,
-        templateId: defender.templateId,
-        passiveKey: 'ALAN_SEAL_HEAL',
-        casterPos: { x: defender.x, y: 0, z: defender.z },
-        colorHex: 0xeab308,
-      });
-    } else if (
+    if (
       defender.templateId === 'char_koichi' &&
+      attacker.id !== defender.id &&
+      attacker.teamId !== defender.teamId &&
       gridDistance({ row: attacker.gridRow, col: attacker.gridCol }, { row: defender.gridRow, col: defender.gridCol }) <= 2
     ) {
       defender.passiveIcdTurns = 2;
@@ -1505,9 +2145,15 @@ export class EclipseTacticalEngine {
         casterPos: { x: defender.x, y: 0, z: defender.z },
         colorHex: 0xf472b6,
       });
-    } else if (defender.templateId === 'char_captain') {
+    } else if (defender.templateId === 'char_captain' && this.isCaptainNearLivingAlly(defender)) {
       defender.passiveIcdTurns = 2;
-      this.applyStatus(defender, { type: 'SHIELD', remainingSec: 3, remainingTurns: 2, magnitude: 1 * this.balance.scale.shieldPerUnit, sourceId: defender.id });
+      this.applyStatus(defender, {
+        type: 'SHIELD',
+        remainingSec: 3,
+        remainingTurns: 2,
+        magnitude: 3 * this.balance.scale.shieldPerUnit,
+        sourceId: defender.id,
+      });
       this.emit({
         type: 'PASSIVE_TRIGGERED',
         heroId: defender.id,
@@ -1516,30 +2162,188 @@ export class EclipseTacticalEngine {
         casterPos: { x: defender.x, y: 0, z: defender.z },
         colorHex: 0x06b6d4,
       });
-    } else if (defender.templateId === 'char_minhy' && defender.sakuraStacks > 0) {
-      defender.passiveIcdTurns = 2;
-      this.applyStatus(defender, {
-        type: 'EVASION_BUFF',
-        remainingSec: 2,
-        remainingTurns: 2,
-        magnitude: this.getEffectiveProcChance(defender, 0.3),
-        sourceId: defender.id,
-      });
+    } else if (
+      defender.templateId === 'char_musa' &&
+      attacker.id !== defender.id &&
+      attacker.teamId !== defender.teamId &&
+      gridDistance({ row: attacker.gridRow, col: attacker.gridCol }, { row: defender.gridRow, col: defender.gridCol }) <= 3
+    ) {
+      this.triggerMusaHarmonyPulse(defender, attacker);
+    }
+  }
+
+  private knockbackHeroAwayFrom(source: CombatHero, target: CombatHero): boolean {
+    if (target.state === 'Defeated') return false;
+    if (target.statuses.some((s) => s.type === 'CC_IMMUNE')) return false;
+
+    const curDist = gridDistance(
+      { row: source.gridRow, col: source.gridCol },
+      { row: target.gridRow, col: target.gridCol }
+    );
+    const dr = Math.sign(target.gridRow - source.gridRow);
+    const dc =
+      Math.sign(target.gridCol - source.gridCol) || (dr === 0 ? (source.teamId === 'TEAM_A' ? 1 : -1) : 0);
+
+    const candidates: Array<[number, number]> = [];
+    if (dr !== 0 || dc !== 0) candidates.push([target.gridRow + dr, target.gridCol + dc]);
+    if (dc !== 0) candidates.push([target.gridRow, target.gridCol + dc]);
+    if (dr !== 0) candidates.push([target.gridRow + dr, target.gridCol]);
+
+    const ortho = (
+      [
+        [target.gridRow - 1, target.gridCol],
+        [target.gridRow + 1, target.gridCol],
+        [target.gridRow, target.gridCol - 1],
+        [target.gridRow, target.gridCol + 1],
+      ] as Array<[number, number]>
+    )
+      .filter(([r, c]) => gridDistance({ row: source.gridRow, col: source.gridCol }, { row: r, col: c }) > curDist)
+      .sort(
+        (a, b) =>
+          gridDistance({ row: source.gridRow, col: source.gridCol }, { row: b[0], col: b[1] }) -
+          gridDistance({ row: source.gridRow, col: source.gridCol }, { row: a[0], col: a[1] })
+      );
+    for (const o of ortho) {
+      if (!candidates.some(([r, c]) => r === o[0] && c === o[1])) {
+        candidates.push(o);
+      }
+    }
+
+    const dest = candidates.find(([r, c]) => this.isTileFree(r, c, target.id));
+    if (!dest) return false;
+
+    const from: Vec3 = { x: target.x, y: 0, z: target.z };
+    this.setHeroGridTile(target, dest[0], dest[1]);
+    if (target.state !== 'Stunned') {
+      target.state = 'Knocked Back';
+      target.stateTimerSec = 0.35;
+    }
+    this.emit({
+      type: 'HERO_MOVE_ANIM',
+      heroId: target.id,
+      from,
+      to: { x: target.x, y: 0, z: target.z },
+      durationSec: 0.28,
+    });
+    return true;
+  }
+
+  private triggerMusaHarmonyPulse(musa: CombatHero, focusTarget?: CombatHero): void {
+    if (musa.templateId !== 'char_musa' || musa.state === 'Defeated' || (musa.passiveIcdTurns ?? 0) > 0) {
+      return;
+    }
+    const targets = this.heroes.filter(
+      (h) =>
+        h.teamId !== musa.teamId &&
+        h.state !== 'Defeated' &&
+        gridDistance({ row: musa.gridRow, col: musa.gridCol }, { row: h.gridRow, col: h.gridCol }) <= 3
+    );
+    if (targets.length === 0) return;
+
+    musa.passiveIcdTurns = this.getSkillCooldownTurns(musa.templateId, 'PASSIVE') || 2;
+    const dmg = 2 * this.balance.scale.damagePerUnit;
+    const vfxTarget = focusTarget && focusTarget.state !== 'Defeated' ? focusTarget : targets[0];
+
+    this.emit({
+      type: 'PASSIVE_TRIGGERED',
+      heroId: musa.id,
+      templateId: musa.templateId,
+      passiveKey: 'MUSA_HARMONY',
+      casterPos: { x: musa.x, y: 0, z: musa.z },
+      targetPos: { x: vfxTarget.x, y: 0, z: vfxTarget.z },
+      colorHex: 0x38bdf8,
+    });
+
+    for (const enemy of targets) {
+      this.applyDamage(musa, enemy, dmg, 'MAGIC');
+      if (enemy.state !== 'Defeated') {
+        this.knockbackHeroAwayFrom(musa, enemy);
+      }
+    }
+  }
+
+  private triggerStarfallWave(musa: CombatHero, zone: StarfallZone, emitWaveEvent: boolean): void {
+    if (zone.remainingWaves <= 0) return;
+    zone.remainingWaves -= 1;
+
+    if (emitWaveEvent) {
       this.emit({
         type: 'PASSIVE_TRIGGERED',
-        heroId: defender.id,
-        templateId: defender.templateId,
-        passiveKey: 'MINHY_GUARD',
-        casterPos: { x: defender.x, y: 0, z: defender.z },
-        colorHex: 0xfb7185,
+        heroId: musa.id,
+        templateId: musa.templateId,
+        passiveKey: 'MUSA_STARFALL_WAVE',
+        casterPos: { x: musa.x, y: 0, z: musa.z },
+        targetPos: { x: zone.x, y: 0, z: zone.z },
+        colorHex: 0xfacc15,
       });
     }
+
+    const victims = this.getEnemiesInTileRadius(zone.centerRow, zone.centerCol, zone.radiusTiles, zone.teamId);
+    for (const enemy of victims) {
+      this.applyDamage(musa, enemy, zone.damagePerWave, 'MAGIC');
+    }
+  }
+
+  private triggerNahidaPrayer(nahida: CombatHero): void {
+    if (nahida.templateId !== 'char_nahida' || nahida.state === 'Defeated') return;
+    const shieldU = this.balance.scale.shieldPerUnit;
+    const allies = this.heroes.filter(
+      (h) => h.teamId === nahida.teamId && h.state !== 'Defeated' && h.id !== nahida.id
+    );
+    const chosenAlly =
+      allies
+        .slice()
+        .sort((a, b) => {
+          const hpDiff = a.currentHp / Math.max(1, a.maxHp) - b.currentHp / Math.max(1, b.maxHp);
+          if (Math.abs(hpDiff) > 0.01) return hpDiff;
+          const aShield = a.statuses.some((s) => s.type === 'SHIELD') ? 1 : 0;
+          const bShield = b.statuses.some((s) => s.type === 'SHIELD') ? 1 : 0;
+          return bShield - aShield;
+        })[0] ?? null;
+
+    const recipients = chosenAlly ? [nahida, chosenAlly] : [nahida];
+    for (const recipient of recipients) {
+      recipient.statuses = recipient.statuses.filter((s) => s.type !== 'MOVE_SPEED_BUFF');
+      this.applyStatus(recipient, {
+        type: 'MOVE_SPEED_BUFF',
+        remainingSec: 3,
+        remainingTurns: 1,
+        magnitude: 1,
+        sourceId: nahida.id,
+      });
+
+      const existingShield = recipient.statuses.find((s) => s.type === 'SHIELD');
+      if (existingShield) {
+        existingShield.remainingTurns = (existingShield.remainingTurns ?? 1) + 1;
+        existingShield.remainingSec += 2;
+        existingShield.magnitude += 1 * shieldU;
+      } else {
+        this.applyStatus(recipient, {
+          type: 'SHIELD',
+          remainingSec: 4,
+          remainingTurns: 2,
+          magnitude: 1 * shieldU,
+          sourceId: nahida.id,
+        });
+      }
+    }
+
+    this.emit({
+      type: 'PASSIVE_TRIGGERED',
+      heroId: nahida.id,
+      templateId: nahida.templateId,
+      passiveKey: 'NAHIDA_PRAYER',
+      casterPos: { x: nahida.x, y: 0, z: nahida.z },
+      targetPos: chosenAlly ? { x: chosenAlly.x, y: 0, z: chosenAlly.z } : undefined,
+      colorHex: 0xfbbf24,
+    });
   }
 
   private handleHeroDefeated(victim: CombatHero, killer: CombatHero): void {
     victim.state = 'Defeated';
     victim.currentHp = 0;
     killer.kills += 1;
+    this.starfallZones = this.starfallZones.filter((z) => z.ownerId !== victim.id);
 
     // 10 Cảm Giác An Toàn: Mất hiệu ứng vĩnh viễn ngay khi 1 đồng đội bị hạ gục
     if (this.gameContext === 'ARENA') {
@@ -1552,6 +2356,7 @@ export class EclipseTacticalEngine {
 
     this.emit({ type: 'HERO_DEFEATED', heroId: victim.id, killerId: killer.id });
 
+    // Koichi: Thiện Xạ reload +1 ammo on kill
     if (killer.templateId === 'char_koichi') {
       killer.sniperAmmo = Math.min(3, killer.sniperAmmo + 1);
       this.emit({
@@ -1564,30 +2369,50 @@ export class EclipseTacticalEngine {
         colorHex: 0xfacc15,
       });
     }
-    if (killer.templateId === 'char_butterfly' && (killer.passiveIcdTurns ?? 0) <= 0) {
-      killer.passiveIcdTurns = 2;
-      this.healHero(killer, killer, 1 * this.balance.scale.healPerUnit);
-      this.emit({
-        type: 'PASSIVE_TRIGGERED',
-        heroId: killer.id,
-        templateId: killer.templateId,
-        passiveKey: 'BUTTERFLY_ASSASSIN',
-        casterPos: { x: killer.x, y: 0, z: killer.z },
-        colorHex: 0x38bdf8,
-      });
+
+    // Butterfly: Ám Sát Liên Hoàn on kill OR assist (damaged victim earlier)
+    for (const bf of this.heroes) {
+      if (bf.teamId !== victim.teamId && bf.state !== 'Defeated' && bf.templateId === 'char_butterfly') {
+        const isKillOrAssist = bf.id === killer.id || Boolean(bf.damagedEnemyIds?.includes(victim.id));
+        if (isKillOrAssist) {
+          bf.skill1CooldownTurns = 0;
+          if (bf.id === this.activeHeroId) {
+            bf.hasActedThisTurn = false;
+          }
+          bf.butterflyPursuitStacks = Math.min(3, (bf.butterflyPursuitStacks ?? 0) + 1);
+          bf.actionGauge = (bf.actionGauge ?? 0) + 30;
+          this.emit({
+            type: 'PASSIVE_TRIGGERED',
+            heroId: bf.id,
+            templateId: bf.templateId,
+            passiveKey: 'BUTTERFLY_ASSASSIN',
+            casterPos: { x: bf.x, y: 0, z: bf.z },
+            colorHex: 0x38bdf8,
+          });
+        }
+      }
     }
+
+    // Angela Hidden Passive: Phán Quyết Cuối Cùng / Đáp Trả (2/3 of killing damage taken)
     if (victim.templateId === 'char_angela') {
-      const retributionDmg = Math.max(1, Math.round((2 / 3) * this.balance.scale.damagePerUnit));
+      const baseTaken = Math.max(1, victim.lastDamageTaken ?? 1);
+      const retributionDmg = Math.max(1, Math.round((2 / 3) * baseTaken));
       this.emit({
         type: 'PASSIVE_TRIGGERED',
         heroId: victim.id,
         templateId: victim.templateId,
         passiveKey: 'ANGELA_RETRIBUTION',
         casterPos: { x: victim.x, y: 0, z: victim.z },
+        targetPos: { x: killer.x, y: 0, z: killer.z },
         colorHex: 0xfef08a,
       });
-      for (const e of this.getEnemiesInTileRadius(victim.gridRow, victim.gridCol, 1, victim.teamId)) {
-        this.applyDamage(victim, e, retributionDmg, 'MAGIC');
+      if (killer.teamId !== victim.teamId && killer.state !== 'Defeated') {
+        this.applyDamage(victim, killer, retributionDmg, 'MAGIC');
+      } else {
+        const fallback = this.findClosestEnemyInTileRange(victim, 99);
+        if (fallback) {
+          this.applyDamage(victim, fallback, retributionDmg, 'MAGIC');
+        }
       }
     }
   }
@@ -1606,10 +2431,6 @@ export class EclipseTacticalEngine {
       source.healingDone += healed;
       this.emit({ type: 'HEAL_APPLIED', sourceId: source.id, targetId: target.id, amount: healed });
     }
-  }
-
-  private healLowestAlly(source: CombatHero, amount: number): void {
-    this.healHero(source, this.findInjuredAllyOrSelf(source), amount);
   }
 
   private applyStatus(target: CombatHero, status: StatusEffect): void {
@@ -1662,47 +2483,8 @@ export class EclipseTacticalEngine {
     }
   }
 
-  private applyKnockbackTiles(source: CombatHero, target: CombatHero, tiles: number): void {
-    if (target.state === 'Defeated') return;
-    if (target.statuses.some((s) => s.type === 'CC_IMMUNE')) return;
-
-    const isArena = this.gameContext === 'ARENA';
-    if (isArena && target.badgeId === 'badge_ngoc_bang' && !target.badgeConsumed) {
-      target.badgeConsumed = true;
-      this.emit({
-        type: 'PASSIVE_TRIGGERED',
-        heroId: target.id,
-        templateId: target.templateId,
-        passiveKey: 'BADGE_NGOC_BANG',
-        casterPos: { x: target.x, y: 0, z: target.z },
-        colorHex: 0x38bdf8,
-      });
-      this.applyStatus(target, {
-        type: 'SHIELD',
-        remainingSec: 3,
-        remainingTurns: 2,
-        magnitude: 1 * this.balance.scale.shieldPerUnit,
-        sourceId: target.id,
-      });
-      return;
-    }
-
-    const dr = Math.sign(target.gridRow - source.gridRow);
-    const dc = Math.sign(target.gridCol - source.gridCol);
-    const nr = target.gridRow + dr * tiles;
-    const nc = target.gridCol + dc * tiles;
-    if (this.isTileFree(nr, nc, target.id)) {
-      this.setHeroGridTile(target, nr, nc);
-    }
-
-    if (isArena && target.badgeId === 'badge_nhat_ky_ma_phap') {
-      this.gainSpellStack(target, source);
-    }
-  }
-
   private checkWinCondition(): void {
     if (this.matchFormat === 'TRAINING') {
-      // Auto-revive heroes in Training Arena so combo practice never terminates abruptly
       for (const h of this.heroes) {
         if (h.state === 'Defeated' || h.currentHp <= 0) {
           h.state = 'Idle';
@@ -1840,11 +2622,6 @@ export class EclipseTacticalEngine {
     );
   }
 
-  private findInjuredAllyOrSelf(hero: CombatHero): CombatHero {
-    const allies = this.heroes.filter((h) => h.teamId === hero.teamId && h.state !== 'Defeated');
-    return allies.sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0] ?? hero;
-  }
-
   private dashHeroTowardTile(hero: CombatHero, targetRow: number, targetCol: number, maxSteps: number): void {
     let curRow = hero.gridRow;
     let curCol = hero.gridCol;
@@ -1854,24 +2631,6 @@ export class EclipseTacticalEngine {
       const tries: Array<[number, number]> = [];
       if (dc !== 0) tries.push([curRow, curCol + dc]);
       if (dr !== 0) tries.push([curRow + dr, curCol]);
-      const next = tries.find(([r, c]) => this.isTileFree(r, c, hero.id));
-      if (!next) break;
-      curRow = next[0];
-      curCol = next[1];
-    }
-    this.setHeroGridTile(hero, curRow, curCol);
-  }
-
-  private dashHeroAwayFromTile(hero: CombatHero, threatRow: number, threatCol: number, steps: number): void {
-    const dc = Math.sign(hero.gridCol - threatCol) || (hero.teamId === 'TEAM_A' ? -1 : 1);
-    const dr = Math.sign(hero.gridRow - threatRow);
-    let curRow = hero.gridRow;
-    let curCol = hero.gridCol;
-    for (let s = 0; s < steps; s++) {
-      const tries: Array<[number, number]> = [
-        [curRow, curCol + dc],
-        [curRow + dr, curCol],
-      ];
       const next = tries.find(([r, c]) => this.isTileFree(r, c, hero.id));
       if (!next) break;
       curRow = next[0];

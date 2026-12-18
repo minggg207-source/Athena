@@ -119,7 +119,7 @@ export const HeroesRosterView: React.FC<HeroesRosterViewProps> = ({
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="font-display text-base font-extrabold uppercase tracking-wider text-white">
-              Kho Tướng Nhật Thực (10)
+              Kho Tướng Nhật Thực ({HERO_LIST.length})
             </h2>
             <p className="text-[11px] text-slate-300">
               Chọn tướng để xem hồ sơ lớn, bộ kỹ năng và đặt đại diện sảnh
@@ -194,7 +194,11 @@ export const HeroesRosterView: React.FC<HeroesRosterViewProps> = ({
             </h2>
             <p className="font-mono-num text-xs text-slate-300">
               {hero.roleLabelVi} · HP {hero.baseStats.hpUnits} · MOV {moveTiles} ô · Tầm {rangeTiles} ô
+              {hero.weaponLabelVi ? ` · Vũ khí: ${hero.weaponLabelVi}` : ''}
             </p>
+            {hero.bioVi && (
+              <p className="mt-1 text-xs text-slate-400">{hero.bioVi}</p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -318,17 +322,23 @@ export const HeroesRosterView: React.FC<HeroesRosterViewProps> = ({
             </div>
           </div>
 
-          {/* 3-Part Skill Kit */}
+          {/* 3-Part Skill Kit + Hidden Passive */}
           <div className="sm:col-span-7 space-y-2.5">
             {skills.map((sk) => {
               const slotLabel =
                 sk.slot === 'BASIC_ATTACK'
                   ? 'Đánh thường'
                   : sk.slot === 'PASSIVE'
-                    ? 'Nội tại'
+                    ? sk.isActivePassive
+                      ? 'Nội tại (Chủ động kích hoạt)'
+                      : 'Nội tại'
                     : 'Kỹ năng';
               const cdTurns =
-                sk.slot === 'SKILL_1' ? Math.max(2, Math.round(sk.cooldownSec / 3.2)) : 0;
+                typeof sk.cooldownTurns === 'number'
+                  ? sk.cooldownTurns
+                  : sk.slot === 'SKILL_1'
+                    ? Math.max(2, Math.round(sk.cooldownSec / 3.2))
+                    : 0;
 
               return (
                 <div
@@ -341,7 +351,9 @@ export const HeroesRosterView: React.FC<HeroesRosterViewProps> = ({
                       {cdTurns > 0
                         ? `Hồi ${cdTurns} lượt`
                         : sk.slot === 'PASSIVE'
-                          ? 'Bị động'
+                          ? sk.isActivePassive
+                            ? 'Chủ động'
+                            : 'Bị động'
                           : 'Mỗi lượt'}
                     </span>
                   </div>
@@ -350,6 +362,19 @@ export const HeroesRosterView: React.FC<HeroesRosterViewProps> = ({
                 </div>
               );
             })}
+
+            {hero.hiddenPassive && (
+              <div className="rounded-xl border border-amber-500/45 bg-amber-950/25 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-amber-200">{hero.hiddenPassive.name}</span>
+                  <span className="shrink-0 font-mono-num text-[11px] text-amber-300">Khi bị hạ gục</span>
+                </div>
+                <div className="mt-1 text-[11px] font-semibold text-amber-300">Nội tại ẩn</div>
+                <p className="mt-1 text-xs text-slate-200 leading-relaxed">
+                  {hero.hiddenPassive.description}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>

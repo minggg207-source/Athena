@@ -12,6 +12,7 @@ import {
   Play,
   RotateCcw,
   Shield,
+  Sparkles,
   Sun,
   Swords,
   Volume2,
@@ -43,7 +44,7 @@ export interface FloatingDamagePopup {
 export interface CinematicBannerInfo {
   heroName: string;
   skillName: string;
-  slot: 'BASIC' | 'SKILL_1';
+  slot: 'BASIC' | 'SKILL_1' | 'PASSIVE';
   teamId: TeamId;
 }
 
@@ -133,7 +134,12 @@ export const BattleHud: React.FC<BattleHudProps> = ({
 
   const activeDef = activeHero ? CHARACTER_DATABASE[activeHero.templateId] : null;
   const s1Def = activeDef ? SKILL_DATABASE[activeDef.skillIds.skill1] : null;
+  const pasDef = activeDef ? SKILL_DATABASE[activeDef.skillIds.passive] : null;
+  const hasActivePassive = Boolean(pasDef?.isActivePassive);
   const s1Cd = activeHero?.skill1CooldownTurns ?? 0;
+  const pasCd = activeHero?.passiveIcdTurns ?? 0;
+  const pasUsed = Boolean(activeHero?.hasUsedPassiveThisTurn);
+  const isKoichiOutOfAmmo = Boolean(activeHero?.templateId === 'char_koichi' && activeHero.sniperAmmo <= 0);
   const activeBadge = getArenaBadgeById(activeHero?.badgeId);
   const isActiveBadgeButtonShown =
     activeBadge?.id === 'badge_sao_doi_ngoi' || activeBadge?.id === 'badge_hoa_hong_mau';
@@ -147,6 +153,16 @@ export const BattleHud: React.FC<BattleHudProps> = ({
         ? !activeHero.hasMovedThisTurn
         : !isImmobilizedActive)
   );
+  const activePassiveBtnLabel =
+    activeHero?.templateId === 'char_minhy'
+      ? activeHero.umbrellaPos
+        ? 'Hoán Đổi Ô [4]'
+        : 'Đặt Ô [4]'
+      : activeHero?.templateId === 'char_koichi'
+        ? 'Đặt Bom [4]'
+        : activeHero?.templateId === 'char_ayumi'
+          ? 'Chơi Đùa [4]'
+          : `${pasDef?.name ?? 'Nội tại'} [4]`;
   const isPlayerTurn =
     phase === 'COMBAT' &&
     mode === 'PLAYER_VS_AI' &&
@@ -158,6 +174,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   const deployHero =
     heroes.find((h) => h.id === selectedDeployHeroId) ?? teamA[0] ?? null;
   const deployDef = deployHero ? CHARACTER_DATABASE[deployHero.templateId] : null;
+  const deployPassive = deployDef ? SKILL_DATABASE[deployDef.skillIds.passive] : null;
   const deploySkill1 = deployDef ? SKILL_DATABASE[deployDef.skillIds.skill1] : null;
   const deployBadge = getArenaBadgeById(deployHero?.badgeId);
 
@@ -617,7 +634,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
       {cinematicBanner && screenState === 'playing' && (
         <div className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 w-[90vw] max-w-md rounded-xl border border-amber-400/80 bg-slate-950/92 px-5 py-2.5 text-center shadow-2xl">
           <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
-            {cinematicBanner.slot === 'SKILL_1' ? 'Kỹ năng' : 'Đòn đánh'}
+            {cinematicBanner.slot === 'PASSIVE'
+              ? 'Nội tại kích hoạt'
+              : cinematicBanner.slot === 'SKILL_1'
+                ? 'Kỹ năng'
+                : 'Đòn đánh'}
           </div>
           <div className="mt-0.5 font-display text-base sm:text-lg font-extrabold text-white">
             <span className={cinematicBanner.teamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-400'}>
@@ -659,9 +680,17 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   </span>
                 )}
               </div>
+              {deployPassive && (
+                <p className="mt-1 line-clamp-1 text-[11px] text-slate-300">
+                  <strong className="text-purple-300">
+                    {deployPassive.isActivePassive ? 'Nội tại (Chủ động)' : 'Nội tại'} · {deployPassive.name}:
+                  </strong>{' '}
+                  {deployPassive.description}
+                </p>
+              )}
               {deploySkill1 && (
-                <p className="mt-1 line-clamp-2 text-[11px] text-slate-300">
-                  <strong className="text-amber-200">{deploySkill1.name}:</strong>{' '}
+                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-300">
+                  <strong className="text-amber-200">Kỹ năng · {deploySkill1.name}:</strong>{' '}
                   {deploySkill1.description}
                 </p>
               )}
@@ -709,6 +738,31 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 <Grid3x3 className="h-3 w-3" />
                 Ô {formatGridLabel(activeHero.gridRow, activeHero.gridCol)} · MOV {activeHero.moveTiles} ô
               </span>
+              {activeHero.templateId === 'char_koichi' && (
+                <span className="rounded border border-sky-500/50 bg-sky-950/60 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-sky-200">
+                  Đạn {activeHero.sniperAmmo}/3
+                </span>
+              )}
+              {activeHero.templateId === 'char_alan' && (
+                <span className="rounded border border-amber-500/50 bg-amber-950/60 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-200">
+                  Long Ấn {activeHero.dragonSeals}/3{(activeHero.dragonProcs ?? 0) > 0 ? ` · +${activeHero.dragonProcs}ST` : ''}
+                </span>
+              )}
+              {activeHero.templateId === 'char_minhy' && (
+                <span className="rounded border border-pink-500/50 bg-pink-950/60 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-pink-200">
+                  Anh Đào ×{activeHero.sakuraStacks}{activeHero.umbrellaPos ? ' · Ô đã đặt' : ''}
+                </span>
+              )}
+              {activeHero.templateId === 'char_butterfly' && (activeHero.butterflyPursuitStacks ?? 0) > 0 && (
+                <span className="rounded border border-cyan-500/50 bg-cyan-950/60 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-cyan-200">
+                  Truy kích +{activeHero.butterflyPursuitStacks}
+                </span>
+              )}
+              {activeHero.templateId === 'char_babara' && (
+                <span className="rounded border border-yellow-500/50 bg-yellow-950/60 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-yellow-200">
+                  Nhịp {(activeHero.babaraCastCount ?? 0) % 3}/3
+                </span>
+              )}
               {activeBadge && (
                 <span
                   data-testid="active-hero-badge-tag"
@@ -736,6 +790,16 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 ) : (
                   <span>Click ô xanh trên bàn cờ để di chuyển</span>
                 )
+              ) : actionMode === 'PASSIVE' && !pasUsed && pasCd <= 0 ? (
+                <span className="text-purple-300">
+                  {activeHero.templateId === 'char_ayumi'
+                    ? 'Click đồng đội để Hoán đổi vị trí & Hồi +2HP'
+                    : activeHero.templateId === 'char_koichi'
+                      ? 'Click ô tím để đặt Bom Bẫy chiến thuật'
+                      : activeHero.umbrellaPos
+                        ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
+                        : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
+                </span>
               ) : !activeHero.hasActedThisTurn ? (
                 <span className="text-amber-200">Click mục tiêu hoặc ô vàng để tung kỹ năng</span>
               ) : (
@@ -746,12 +810,12 @@ export const BattleHud: React.FC<BattleHudProps> = ({
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 disabled={Boolean(activeHero.hasMovedThisTurn) || isImmobilizedActive}
                 onClick={() => onSelectActionMode('MOVE')}
-                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
                   activeHero.hasMovedThisTurn || isImmobilizedActive
                     ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
                     : actionMode === 'MOVE'
@@ -767,7 +831,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 type="button"
                 disabled={Boolean(activeHero.hasActedThisTurn) || isImmobilizedActive}
                 onClick={() => onSelectActionMode('BASIC')}
-                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
                   activeHero.hasActedThisTurn || isImmobilizedActive
                     ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
                     : actionMode === 'BASIC'
@@ -781,11 +845,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
 
               <button
                 type="button"
-                disabled={Boolean(activeHero.hasActedThisTurn) || s1Cd > 0 || isImmobilizedActive}
+                disabled={Boolean(activeHero.hasActedThisTurn) || s1Cd > 0 || isKoichiOutOfAmmo || isImmobilizedActive}
                 title={s1Def?.name}
                 onClick={() => onSelectActionMode('SKILL_1')}
-                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
-                  activeHero.hasActedThisTurn || s1Cd > 0 || isImmobilizedActive
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                  activeHero.hasActedThisTurn || s1Cd > 0 || isKoichiOutOfAmmo || isImmobilizedActive
                     ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
                     : actionMode === 'SKILL_1'
                       ? 'border-amber-300 bg-amber-400 text-slate-950'
@@ -793,8 +857,36 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 }`}
               >
                 <Shield className="h-3.5 w-3.5 shrink-0" />
-                <span>{s1Cd > 0 ? `Kỹ năng (${s1Cd})` : 'Kỹ năng [3]'}</span>
+                <span>
+                  {isKoichiOutOfAmmo
+                    ? 'Hết đạn (0/3)'
+                    : s1Cd > 0
+                      ? `Kỹ năng (${s1Cd})`
+                      : 'Kỹ năng [3]'}
+                </span>
               </button>
+
+              {hasActivePassive && pasDef && (
+                <button
+                  type="button"
+                  data-testid="active-passive-btn"
+                  disabled={pasUsed || pasCd > 0 || isImmobilizedActive}
+                  title={pasDef.description}
+                  onClick={() => onSelectActionMode('PASSIVE')}
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
+                    pasUsed || pasCd > 0 || isImmobilizedActive
+                      ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
+                      : actionMode === 'PASSIVE'
+                        ? 'border-purple-300 bg-purple-500 text-white'
+                        : 'border-slate-700 bg-slate-900 text-purple-300 hover:border-purple-400'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {pasCd > 0 ? `Nội tại (${pasCd})` : pasUsed ? 'Nội tại (Đã dùng)' : activePassiveBtnLabel}
+                  </span>
+                </button>
+              )}
 
               {isActiveBadgeButtonShown && activeBadge && (
                 <button
@@ -813,7 +905,9 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 >
                   <Award className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {activeHero.badgeUsed ? `${activeBadge.name} (Đã dùng)` : `${activeBadge.name} [4]`}
+                    {activeHero.badgeUsed
+                      ? `${activeBadge.name} (Đã dùng)`
+                      : `${activeBadge.name} [${hasActivePassive ? '5' : '4'}]`}
                   </span>
                 </button>
               )}
