@@ -343,6 +343,13 @@ export default function App() {
               slot: event.skillSlot,
               teamId: caster?.teamId ?? 'TEAM_A',
             });
+            if (event.vfxVariant === 'OLIVIA_LUCKY_STUN') {
+              spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'ĐẠN MAY MẮN · CHOÁNG!', 'highground');
+            } else if (event.vfxVariant === 'OLIVIA_LUCKY_PARALYZE') {
+              spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'ĐẠN MAY MẮN · TÊ LIỆT!', 'highground');
+            } else if (event.vfxVariant === 'OLIVIA_LUCKY_SLOW') {
+              spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'ĐẠN MAY MẮN · LÀM CHẬM!', 'shield');
+            }
           }
           syncHudNow(engine);
         } else if (event.type === 'PASSIVE_TRIGGERED') {
@@ -391,6 +398,20 @@ export default function App() {
             if (event.targetPos) {
               spawnPopup(event.targetPos.x, 0, event.targetPos.z, '+1 TỐC & LÁ CHẮN!', 'shield');
             }
+          } else if (event.passiveKey === 'OLIVIA_MEDIC_CARE') {
+            spawnPopup(
+              event.targetPos?.x ?? event.casterPos.x,
+              0,
+              event.targetPos?.z ?? event.casterPos.z,
+              'Y ĐỨC +50% HỒI!',
+              'heal'
+            );
+          } else if (event.passiveKey === 'RAIVEN_CONCENTRATION') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'TẬP TRUNG · HÀNH QUÂN!', 'shield');
+          } else if (event.passiveKey === 'OMEGA_TRANSFORM_DEFENSE') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BIẾN ĐỔI · TRỤ PHÒNG THỦ!', 'shield');
+          } else if (event.passiveKey === 'OMEGA_TRANSFORM_DESTRUCTION') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BIẾN ĐỔI · CHẾ ĐỘ HỦY DIỆT!', 'highground');
           }
         } else if (event.type === 'DAMAGE_APPLIED') {
           const t = engine.heroes.find((h) => h.id === event.targetId);
@@ -817,7 +838,13 @@ export default function App() {
       } else if (e.code === 'Digit4') {
         if (engine.hasActivePassive(active.templateId)) {
           if (!active.hasUsedPassiveThisTurn && (active.passiveIcdTurns ?? 0) <= 0) {
-            setActionModeBoth('PASSIVE');
+            if (active.templateId === 'char_omega') {
+              if (engine.executeActiveAction('PASSIVE', {})) {
+                syncHudNow(engine);
+              }
+            } else {
+              setActionModeBoth('PASSIVE');
+            }
           }
         } else {
           handleActivateActiveBadge();
@@ -1227,7 +1254,17 @@ export default function App() {
           projectedRefs={projectedRefs}
           onSelectDeployHero={(id) => setSelectedDeployBoth(id)}
           onBeginCombat={handleBeginCombat}
-          onSelectActionMode={(m) => setActionModeBoth(m)}
+          onSelectActionMode={(m) => {
+            const engine = engineRef.current;
+            const activeNow = engine?.getActiveHero();
+            if (m === 'PASSIVE' && engine && activeNow?.templateId === 'char_omega') {
+              if (engine.executeActiveAction('PASSIVE', {})) {
+                syncHudNow(engine);
+              }
+              return;
+            }
+            setActionModeBoth(m);
+          }}
           onActivateActiveBadge={handleActivateActiveBadge}
           onFocusActiveHero={handleFocusActive}
           onEndTurn={handleEndTurn}

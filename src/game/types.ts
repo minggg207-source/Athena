@@ -60,7 +60,9 @@ export type WeaponVisualType =
   | 'SNIPER'
   | 'PARASOL'
   | 'MUSIC_BADGE'
-  | 'MEDICAL_KIT';
+  | 'MEDICAL_KIT'
+  | 'GREATSWORD'
+  | 'MECH_TRANSFORM';
 
 export interface SkillDefinition {
   id: string;
@@ -150,7 +152,9 @@ export type StatusEffectType =
   | 'IMMOBILIZED'
   | 'LIFESTEAL_2X'
   | 'MOVE_SPEED_BUFF'
-  | 'PARALYZE';
+  | 'PARALYZE'
+  | 'MARCHING'
+  | 'OMEGA_DEFENSE';
 
 export interface StatusEffect {
   type: StatusEffectType;
@@ -289,6 +293,7 @@ export interface CombatHero {
   umbrellaPos: Vec2 | null;
   butterflyFirstStrikeDone: boolean;
   prayerTurnCount?: number;
+  omegaMode?: 'DESTRUCTION' | 'DEFENSE';
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;

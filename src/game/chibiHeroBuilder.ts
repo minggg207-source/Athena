@@ -33,6 +33,9 @@ import {
   buildMinhyChibiBody,
   buildMusaChibiBody,
   buildNahidaChibiBody,
+  buildOliviaChibiBody,
+  buildRaivenChibiBody,
+  buildOmegaChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -48,7 +51,7 @@ export interface StylizedChibiRigResult {
 
 /**
  * Returns whether a hero template has been upgraded to the full Stylized 3D Chibi Fantasy rig.
- * Stage 2: All 12 ECLIPSE heroes are upgraded.
+ * All 14 ECLIPSE heroes are upgraded.
  */
 export function hasStylizedChibiUpgrade(templateId: string): boolean {
   return Boolean(CHARACTER_DATABASE[templateId]);
@@ -503,6 +506,36 @@ function getHeroMaterialConfig(templateId: string): {
         trimGoldHex: 0xf59e0b,
         expression: 'gentle',
       };
+    case 'char_olivia':
+      return {
+        outfitPrimaryHex: 0xf8fafc,
+        outfitSecondaryHex: 0x34d399,
+        whiteFabricHex: 0xffffff,
+        accentColorHex: 0x6ee7b7,
+        leatherHex: 0x6b4423,
+        trimGoldHex: 0xf59e0b,
+        expression: 'gentle',
+      };
+    case 'char_raiven':
+      return {
+        outfitPrimaryHex: 0x1e2b40,
+        outfitSecondaryHex: 0x334155,
+        whiteFabricHex: 0xe2e8f0,
+        accentColorHex: 0x38bdf8,
+        leatherHex: 0x5c3a21,
+        trimGoldHex: 0xf59e0b,
+        expression: 'fierce',
+      };
+    case 'char_omega':
+      return {
+        outfitPrimaryHex: 0xe2e8f0,
+        outfitSecondaryHex: 0x334155,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x38bdf8,
+        leatherHex: 0x1e293b,
+        trimGoldHex: 0xd97706,
+        expression: 'cool',
+      };
     default: // char_alan
       return {
         outfitPrimaryHex: 0x3b281d,
@@ -653,6 +686,15 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
       break;
     case 'char_nahida':
       built = buildNahidaChibiBody(joints, mats);
+      break;
+    case 'char_olivia':
+      built = buildOliviaChibiBody(joints, mats);
+      break;
+    case 'char_raiven':
+      built = buildRaivenChibiBody(joints, mats);
+      break;
+    case 'char_omega':
+      built = buildOmegaChibiBody(joints, mats);
       break;
     default:
       built = buildAlanChibiBody(joints, mats);

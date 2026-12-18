@@ -144,6 +144,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   const isActiveBadgeButtonShown =
     activeBadge?.id === 'badge_sao_doi_ngoi' || activeBadge?.id === 'badge_hoa_hong_mau';
   const isImmobilizedActive = Boolean(activeHero?.statuses.some((s) => s.type === 'IMMOBILIZED'));
+  const isParalyzedActive = Boolean(activeHero?.statuses.some((s) => s.type === 'PARALYZE'));
   const canUseActiveBadge = Boolean(
     activeHero &&
       isActiveBadgeButtonShown &&
@@ -162,7 +163,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
         ? 'Đặt Bom [4]'
         : activeHero?.templateId === 'char_ayumi'
           ? 'Chơi Đùa [4]'
-          : `${pasDef?.name ?? 'Nội tại'} [4]`;
+          : activeHero?.templateId === 'char_omega'
+            ? activeHero.omegaMode === 'DEFENSE'
+              ? 'Chế độ Hủy Diệt [4]'
+              : 'Chế độ Phòng Thủ [4]'
+            : `${pasDef?.name ?? 'Nội tại'} [4]`;
   const isPlayerTurn =
     phase === 'COMBAT' &&
     mode === 'PLAYER_VS_AI' &&
@@ -190,10 +195,15 @@ export const BattleHud: React.FC<BattleHudProps> = ({
           const shieldPct = Math.min(45, (shieldAmount / Math.max(1, h.maxHp)) * 100);
           const isStunned = h.state === 'Stunned';
           const isCharmed = h.statuses.some((s) => s.type === 'CHARM_WEAKEN');
+          const isParalyzed = h.statuses.some((s) => s.type === 'PARALYZE');
           const isSlowed = h.statuses.some((s) => s.type === 'SLOW');
           const isInvuln = h.statuses.some((s) => s.type === 'INVULNERABLE');
           const isImmob = h.statuses.some((s) => s.type === 'IMMOBILIZED');
           const hasLifesteal = h.statuses.some((s) => s.type === 'LIFESTEAL_2X');
+          const isMarching = h.statuses.some((s) => s.type === 'MARCHING');
+          const isCcImmune = h.statuses.some((s) => s.type === 'CC_IMMUNE');
+          const isOmegaDefense = h.templateId === 'char_omega' && h.omegaMode === 'DEFENSE';
+          const isOmegaFortified = h.statuses.some((s) => s.type === 'OMEGA_DEFENSE');
           const isActive = activeHero?.id === h.id;
           const isLocked = lockedTargetId === h.id;
 
@@ -212,11 +222,22 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                     ▼ LƯỢT
                   </div>
                 )}
-                {(isInvuln || hasLifesteal || (h.badgeId === 'badge_nhat_ky_ma_phap' && h.spellStacks > 0)) && (
+                {(isInvuln ||
+                  hasLifesteal ||
+                  isMarching ||
+                  isCcImmune ||
+                  isOmegaDefense ||
+                  isOmegaFortified ||
+                  (h.badgeId === 'badge_nhat_ky_ma_phap' && h.spellStacks > 0)) && (
                   <div className="flex items-center gap-1 text-[9px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                     {isInvuln && <span className="text-amber-300">BẤT TỬ</span>}
                     {isImmob && <span className="text-orange-300">BẤT ĐỘNG</span>}
                     {hasLifesteal && <span className="text-rose-300">HẤP HUYẾT 2×</span>}
+                    {isMarching && <span className="text-sky-300">HÀNH QUÂN</span>}
+                    {!isMarching && isCcImmune && <span className="text-cyan-300">MIỄN CC</span>}
+                    {(isOmegaDefense || isOmegaFortified) && (
+                      <span className="text-cyan-300">TRỤ THỦ THÀNH</span>
+                    )}
                     {h.badgeId === 'badge_nhat_ky_ma_phap' && h.spellStacks > 0 && (
                       <span className="text-purple-300">THẦN CHÚ {h.spellStacks}/3</span>
                     )}
@@ -237,7 +258,8 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   {isLocked && <span className="text-rose-400">◎</span>}
                   {isStunned && <span className="text-amber-400">CHOÁNG</span>}
                   {!isStunned && isCharmed && <span className="text-pink-300">MÊ HOẶC</span>}
-                  {!isStunned && !isCharmed && isSlowed && <span className="text-cyan-300">CHẬM</span>}
+                  {!isStunned && !isCharmed && isParalyzed && <span className="text-yellow-300">TÊ LIỆT</span>}
+                  {!isStunned && !isCharmed && !isParalyzed && isSlowed && <span className="text-cyan-300">CHẬM</span>}
                 </div>
                 <div
                   className={`h-2 w-20 overflow-hidden rounded-sm border bg-slate-900/95 ${
@@ -763,6 +785,24 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   Nhịp {(activeHero.babaraCastCount ?? 0) % 3}/3
                 </span>
               )}
+              {activeHero.statuses.some((s) => s.type === 'MARCHING') && (
+                <span className="rounded border border-sky-500/60 bg-sky-950/70 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-sky-200">
+                  Hành quân · Tập trung (Miễn CC &amp; Giảm ST)
+                </span>
+              )}
+              {activeHero.templateId === 'char_omega' && (
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono-num text-[10px] font-bold ${
+                    activeHero.omegaMode === 'DEFENSE'
+                      ? 'border-cyan-400/70 bg-cyan-950/75 text-cyan-200'
+                      : 'border-amber-400/60 bg-amber-950/60 text-amber-200'
+                  }`}
+                >
+                  {activeHero.omegaMode === 'DEFENSE'
+                    ? 'Trụ Súng Phòng Thủ (Tầm 3 ô · 2× Giáp)'
+                    : 'Chế độ Hủy Diệt (Càn quét & Hất tung)'}
+                </span>
+              )}
               {activeBadge && (
                 <span
                   data-testid="active-hero-badge-tag"
@@ -782,6 +822,8 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             <div className="text-[11px] text-slate-300">
               {isImmobilizedActive ? (
                 <span className="text-amber-300">Đang Bất động (Bất tử) · Nhấn Xong lượt [Space]</span>
+              ) : actionMode === 'MOVE' && isParalyzedActive ? (
+                <span className="text-yellow-300">Đang Tê liệt · Không thể di chuyển · Chọn Đánh [2] hoặc Kỹ năng [3]</span>
               ) : actionMode === 'MOVE' && !activeHero.hasMovedThisTurn ? (
                 movePreview ? (
                   <span className="text-sky-300 font-mono-num">
@@ -796,9 +838,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                     ? 'Click đồng đội để Hoán đổi vị trí & Hồi +2HP'
                     : activeHero.templateId === 'char_koichi'
                       ? 'Click ô tím để đặt Bom Bẫy chiến thuật'
-                      : activeHero.umbrellaPos
-                        ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
-                        : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
+                      : activeHero.templateId === 'char_omega'
+                        ? 'Click ô bất kỳ để Biến Đổi chế độ chiến đấu'
+                        : activeHero.umbrellaPos
+                          ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
+                          : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
                 </span>
               ) : !activeHero.hasActedThisTurn ? (
                 <span className="text-amber-200">Click mục tiêu hoặc ô vàng để tung kỹ năng</span>
@@ -813,10 +857,10 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                disabled={Boolean(activeHero.hasMovedThisTurn) || isImmobilizedActive}
+                disabled={Boolean(activeHero.hasMovedThisTurn) || isImmobilizedActive || isParalyzedActive}
                 onClick={() => onSelectActionMode('MOVE')}
                 className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
-                  activeHero.hasMovedThisTurn || isImmobilizedActive
+                  activeHero.hasMovedThisTurn || isImmobilizedActive || isParalyzedActive
                     ? 'cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500'
                     : actionMode === 'MOVE'
                       ? 'border-sky-300 bg-sky-500 text-slate-950'

@@ -145,6 +145,7 @@ function buildCombatHero(
     umbrellaPos: null,
     butterflyFirstStrikeDone: false,
     prayerTurnCount: 0,
+    omegaMode: 'DESTRUCTION',
     badgeId,
     badgeUsed: false,
     badgeConsumed: false,
@@ -573,6 +574,12 @@ export class EclipseTacticalEngine {
     if (speedBuff) {
       base += Math.max(1, Math.round(speedBuff.magnitude));
     }
+    if (hero.statuses.some((s) => s.type === 'MARCHING')) {
+      base += 1;
+    }
+    if (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE') {
+      base = Math.max(1, base - 1);
+    }
     const hasSlow = hero.statuses.some((s) => s.type === 'SLOW');
     return hasSlow ? Math.max(1, base - 1) : base;
   }
@@ -601,8 +608,16 @@ export class EclipseTacticalEngine {
     if (hero.statuses.some((s) => s.type === 'MOVE_SPEED_BUFF')) {
       moveSpd += 1.0;
     }
+    if (hero.statuses.some((s) => s.type === 'MARCHING')) {
+      moveSpd += 1.2;
+      atkSpd += 0.25;
+    }
     const slow = hero.statuses.find((s) => s.type === 'SLOW');
-    const mult = slow ? 1 - Math.min(0.5, slow.magnitude) : 1;
+    const paralyze = hero.statuses.find((s) => s.type === 'PARALYZE');
+    let mult = slow ? 1 - Math.min(0.5, slow.magnitude) : 1;
+    if (paralyze) {
+      mult *= 1 - Math.min(0.4, paralyze.magnitude || 0.35);
+    }
     return (moveSpd * 10 + atkSpd * 12) * mult;
   }
 
@@ -638,6 +653,19 @@ export class EclipseTacticalEngine {
     return 5;
   }
 
+  public getHeroSkillRangeTiles(hero: CombatHero, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): number {
+    if (hero.templateId === 'char_omega') {
+      if (slot === 'BASIC') {
+        return hero.omegaMode === 'DEFENSE' ? 3 : 1;
+      }
+      if (slot === 'SKILL_1') {
+        return 3;
+      }
+      return 99;
+    }
+    return this.getSkillRangeTiles(hero.templateId, slot);
+  }
+
   public getSkillRange(templateId: string, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): number {
     return this.getSkillRangeTiles(templateId, slot) * this.map.tileSize;
   }
@@ -652,7 +680,8 @@ export class EclipseTacticalEngine {
       templateId === 'char_alan' ||
       templateId === 'char_babara' ||
       templateId === 'char_caroline' ||
-      templateId === 'char_musa'
+      templateId === 'char_musa' ||
+      templateId === 'char_omega'
     ) {
       return 1;
     }
@@ -666,6 +695,9 @@ export class EclipseTacticalEngine {
   public getReachableTiles(heroId: string): ReachableTile[] {
     const hero = this.heroes.find((h) => h.id === heroId && h.state !== 'Defeated');
     if (!hero) return [];
+    if (hero.statuses.some((s) => s.type === 'IMMOBILIZED' || s.type === 'PARALYZE')) {
+      return [];
+    }
 
     const maxSteps = this.getEffectiveMoveTiles(hero);
     const start: GridCoord = { row: hero.gridRow, col: hero.gridCol };
@@ -740,7 +772,19 @@ export class EclipseTacticalEngine {
       return uc ? [uc] : [];
     }
 
-    const range = this.getSkillRangeTiles(hero.templateId, slot);
+    if (slot === 'PASSIVE' && hero.templateId === 'char_omega') {
+      const out: GridCoord[] = [];
+      for (let r = 0; r < BOARD_ROWS; r++) {
+        for (let c = 0; c < BOARD_COLS; c++) {
+          if (!this.map.obstacles.some((o) => o.row === r && o.col === c)) {
+            out.push({ row: r, col: c });
+          }
+        }
+      }
+      return out;
+    }
+
+    const range = this.getHeroSkillRangeTiles(hero, slot);
     const out: GridCoord[] = [];
     for (let r = 0; r < BOARD_ROWS; r++) {
       for (let c = 0; c < BOARD_COLS; c++) {
@@ -827,7 +871,7 @@ export class EclipseTacticalEngine {
       !this.isBattleActive ||
       !hero ||
       hero.hasMovedThisTurn ||
-      hero.statuses.some((s) => s.type === 'IMMOBILIZED')
+      hero.statuses.some((s) => s.type === 'IMMOBILIZED' || s.type === 'PARALYZE')
     ) {
       return null;
     }
@@ -961,14 +1005,15 @@ export class EclipseTacticalEngine {
           : { row: hero.gridRow, col: hero.gridCol };
 
     const aimWorld = gridToWorld(aimCell.row, aimCell.col);
-    const rangeTiles = this.getSkillRangeTiles(hero.templateId, slot);
+    const rangeTiles = this.getHeroSkillRangeTiles(hero, slot);
     const tileDist = gridDistance({ row: hero.gridRow, col: hero.gridCol }, aimCell);
 
     const isSelfOrTeamSkill =
       slot === 'SKILL_1' &&
       (hero.templateId === 'char_akachi' ||
         hero.templateId === 'char_angela' ||
-        hero.templateId === 'char_babara');
+        hero.templateId === 'char_babara' ||
+        (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE'));
 
     if (!isSelfOrTeamSkill && tileDist > rangeTiles) {
       return false;
@@ -1252,6 +1297,38 @@ export class EclipseTacticalEngine {
       }
     }
 
+    if (hero.templateId === 'char_omega') {
+      const nextMode: 'DESTRUCTION' | 'DEFENSE' = hero.omegaMode === 'DEFENSE' ? 'DESTRUCTION' : 'DEFENSE';
+      hero.omegaMode = nextMode;
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      const passiveKey =
+        nextMode === 'DEFENSE' ? 'OMEGA_TRANSFORM_DEFENSE' : 'OMEGA_TRANSFORM_DESTRUCTION';
+
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        colorHex: def.palette.primaryHex,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: `${pas.name}: ${nextMode === 'DEFENSE' ? 'Chế độ Phòng Thủ' : 'Chế độ Hủy Diệt'}`,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: hero.x, y: 0, z: hero.z },
+        vfxVariant: passiveKey,
+        colorHex: def.palette.primaryHex,
+        radius: 1.8,
+        durationSec: 0.72,
+      });
+      return true;
+    }
+
     return false;
   }
 
@@ -1318,8 +1395,24 @@ export class EclipseTacticalEngine {
 
     const target = this.pickAiPriorityTarget(hero, enemies, allies);
     hero.lockedTargetId = target.id;
-    const basicTiles = this.getSkillRangeTiles(hero.templateId, 'BASIC');
-    const s1Tiles = this.getSkillRangeTiles(hero.templateId, 'SKILL_1');
+
+    // Omega Active Passive: Biến Đổi between Destruction (close range / healthy) and Defense Turret (injured / ranged poke)
+    if (
+      hero.templateId === 'char_omega' &&
+      !hero.hasUsedPassiveThisTurn &&
+      (hero.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const distToTarget = gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: target.gridRow, col: target.gridCol });
+      const hpRatio = hero.currentHp / Math.max(1, hero.maxHp);
+      if (hero.omegaMode !== 'DEFENSE' && (hpRatio < 0.62 || (distToTarget >= 2 && distToTarget <= 3 && !hero.hasMovedThisTurn))) {
+        this.executeActivePassive(hero, {});
+      } else if (hero.omegaMode === 'DEFENSE' && hpRatio >= 0.75 && distToTarget <= 2 && (hero.skill1CooldownTurns ?? 0) <= 0) {
+        this.executeActivePassive(hero, {});
+      }
+    }
+
+    const basicTiles = this.getHeroSkillRangeTiles(hero, 'BASIC');
+    const s1Tiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
     const bestAttackTiles = Math.max(basicTiles, (hero.skill1CooldownTurns ?? 0) === 0 ? s1Tiles : basicTiles);
 
     // Active Arena Badge tactical decision for AI: Star Shift when low HP
@@ -1654,6 +1747,10 @@ export class EclipseTacticalEngine {
       }
     }
 
+    if (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE') {
+      vfxVariant = 'OMEGA_TURRET_SHOT';
+    }
+
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
       this.triggerMusaHarmonyPulse(hero, target);
     }
@@ -1917,6 +2014,207 @@ export class EclipseTacticalEngine {
         this.applyDamage(hero, victim, 2 * dmgU, 'PHYSICAL');
         break;
       }
+
+      case 'char_olivia': {
+        const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+        hero.skill1CooldownTurns = cd;
+        this.faceToward(hero, victim.x, victim.z);
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 1.6;
+        const roll = Math.min(2, Math.floor(this.rng() * 3));
+        vfxVariant =
+          roll === 0
+            ? 'OLIVIA_LUCKY_STUN'
+            : roll === 1
+              ? 'OLIVIA_LUCKY_PARALYZE'
+              : 'OLIVIA_LUCKY_SLOW';
+        this.applyDamage(hero, victim, 1 * dmgU, 'MAGIC');
+        if (victim.state !== 'Defeated') {
+          if (roll === 0) {
+            this.applyStatus(victim, {
+              type: 'STUN',
+              remainingSec: 1.5,
+              remainingTurns: 1,
+              magnitude: 1,
+              sourceId: hero.id,
+            });
+          } else if (roll === 1) {
+            this.applyStatus(victim, {
+              type: 'PARALYZE',
+              remainingSec: 2.0,
+              remainingTurns: 1,
+              magnitude: 0.35,
+              sourceId: hero.id,
+            });
+          } else {
+            this.applyStatus(victim, {
+              type: 'SLOW',
+              remainingSec: 2.5,
+              remainingTurns: 2,
+              magnitude: 0.3,
+              sourceId: hero.id,
+            });
+          }
+        }
+        break;
+      }
+
+      case 'char_raiven': {
+        const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+
+        hero.skill1CooldownTurns = cd;
+        secondaryPos = { x: hero.x, y: 0, z: hero.z };
+
+        // Enter Trạng thái Hành Quân (+speed) & trigger Nội tại Tập Trung (damage reduction + CC immunity)
+        hero.statuses = hero.statuses.filter((s) => s.type !== 'MARCHING' && s.type !== 'CC_IMMUNE');
+        this.applyStatus(hero, {
+          type: 'MARCHING',
+          remainingSec: 4.0,
+          remainingTurns: 2,
+          magnitude: 1,
+          sourceId: hero.id,
+        });
+        this.applyStatus(hero, {
+          type: 'CC_IMMUNE',
+          remainingSec: 4.0,
+          remainingTurns: 2,
+          magnitude: 1,
+          sourceId: hero.id,
+        });
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          passiveKey: 'RAIVEN_CONCENTRATION',
+          casterPos: { x: hero.x, y: 0, z: hero.z },
+          colorHex: 0x38bdf8,
+        });
+
+        if (gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: victim.gridRow, col: victim.gridCol }) > 1) {
+          this.dashHeroTowardTile(hero, victim.gridRow, victim.gridCol, rangeTiles);
+        }
+        this.faceToward(hero, victim.x, victim.z);
+
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 2.1;
+        vfxVariant = 'RAIVEN_JUDGEMENT';
+
+        // Nhát Chém Phán Quyết: 3 Sát thương chuẩn (xuyên qua mọi lớp giáp và lá chắn thông thường) + Choáng
+        this.applyDamage(hero, victim, 3 * dmgU, 'TRUE');
+        if (victim.state !== 'Defeated') {
+          this.applyStatus(victim, {
+            type: 'STUN',
+            remainingSec: 1.5,
+            remainingTurns: 1,
+            magnitude: 1,
+            sourceId: hero.id,
+          });
+        }
+        break;
+      }
+
+      case 'char_omega': {
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+
+        if (hero.omegaMode === 'DEFENSE') {
+          // Chế độ Phòng Thủ: Biến hình thành trụ súng thủ thành kiên cố (bắn 1 ST/lần), tăng vượt trội giáp & lá chắn
+          hero.skill1CooldownTurns = cd;
+          secondaryPos = { x: hero.x, y: 0, z: hero.z };
+          hero.statuses = hero.statuses.filter((s) => s.type !== 'OMEGA_DEFENSE');
+          this.applyStatus(hero, {
+            type: 'OMEGA_DEFENSE',
+            remainingSec: 4.5,
+            remainingTurns: 2,
+            magnitude: 0.45,
+            sourceId: hero.id,
+          });
+          this.applyStatus(hero, {
+            type: 'SHIELD',
+            remainingSec: 4.5,
+            remainingTurns: 2,
+            magnitude: 2 * shieldU,
+            sourceId: hero.id,
+          });
+          if (victim) {
+            this.faceToward(hero, victim.x, victim.z);
+            vfxX = victim.x;
+            vfxZ = victim.z;
+            this.applyDamage(hero, victim, 1 * dmgU, 'PHYSICAL');
+          } else {
+            vfxX = hero.x;
+            vfxZ = hero.z;
+          }
+          vfxRadius = 2.2;
+          vfxVariant = 'OMEGA_DEFENSE_TURRET';
+          break;
+        }
+
+        // Chế độ Hủy Diệt: Càn quét trực diện vào giao tranh, đánh hất tung (1 ST) & khống chế diện rộng
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+        hero.skill1CooldownTurns = cd;
+        secondaryPos = { x: hero.x, y: 0, z: hero.z };
+        if (gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: victim.gridRow, col: victim.gridCol }) > 1) {
+          this.dashHeroTowardTile(hero, victim.gridRow, victim.gridCol, rangeTiles);
+        }
+        this.faceToward(hero, victim.x, victim.z);
+
+        const impactCenter: GridCoord = { row: victim.gridRow, col: victim.gridCol };
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 2.4;
+        vfxVariant = 'OMEGA_DESTRUCTION_SLAM';
+
+        const aoeEnemies = this.getEnemiesInTileRadius(impactCenter.row, impactCenter.col, 1, hero.teamId);
+        if (!aoeEnemies.some((e) => e.id === victim.id)) {
+          aoeEnemies.unshift(victim);
+        }
+        for (const e of aoeEnemies) {
+          this.applyDamage(hero, e, 1 * dmgU, 'PHYSICAL');
+          if (e.state !== 'Defeated') {
+            this.knockbackHeroAwayFrom(hero, e);
+            this.applyStatus(e, {
+              type: 'STUN',
+              remainingSec: 1.5,
+              remainingTurns: 1,
+              magnitude: 1,
+              sourceId: hero.id,
+            });
+            this.applyStatus(e, {
+              type: 'SLOW',
+              remainingSec: 2.0,
+              remainingTurns: 2,
+              magnitude: 0.35,
+              sourceId: hero.id,
+            });
+          }
+        }
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -2010,12 +2308,23 @@ export class EclipseTacticalEngine {
     const charm = source.statuses.find((s) => s.type === 'CHARM_WEAKEN');
     let finalDmg = charm ? adjustedRaw * (1 - charm.magnitude) : adjustedRaw;
 
+    const isOmegaDefenseMode = target.templateId === 'char_omega' && target.omegaMode === 'DEFENSE';
+    const effectiveDef = isOmegaDefenseMode ? target.def * 2 : target.def;
+    const effectiveMdef = isOmegaDefenseMode ? target.mdef * 2 : target.mdef;
+
     if (damageType === 'PHYSICAL') {
-      finalDmg *= this.balance.combat.armorConstant / (this.balance.combat.armorConstant + target.def);
+      finalDmg *= this.balance.combat.armorConstant / (this.balance.combat.armorConstant + effectiveDef);
     } else if (damageType === 'MAGIC') {
-      finalDmg *= this.balance.combat.armorConstant / (this.balance.combat.armorConstant + target.mdef);
+      finalDmg *= this.balance.combat.armorConstant / (this.balance.combat.armorConstant + effectiveMdef);
     }
     finalDmg = Math.max(1, Math.round(finalDmg));
+
+    // Nội tại Tập Trung (Raiven) hoặc Trụ Súng Phòng Thủ (Omega): Miễn giảm sát thương
+    if (target.statuses.some((s) => s.type === 'MARCHING')) {
+      finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
+    } else if (target.statuses.some((s) => s.type === 'OMEGA_DEFENSE')) {
+      finalDmg = Math.max(1, Math.round(finalDmg * 0.55));
+    }
 
     let remaining = finalDmg;
     let blockedByShield = 0;
@@ -2420,6 +2729,21 @@ export class EclipseTacticalEngine {
   private healHero(source: CombatHero, target: CombatHero, amount: number): void {
     if (target.state === 'Defeated') return;
     let totalHeal = amount;
+    // Olivia Passive (Y Đức / Chăm sóc): +50% heal efficiency (min +1 HP) for allies while Olivia lives
+    const olivia =
+      totalHeal > 0
+        ? this.heroes.find(
+            (h) =>
+              h.teamId === target.teamId &&
+              h.state !== 'Defeated' &&
+              h.templateId === 'char_olivia' &&
+              h.id !== target.id
+          )
+        : undefined;
+    if (olivia) {
+      const yDucBonus = Math.max(1 * this.balance.scale.healPerUnit, Math.round(totalHeal * 0.5));
+      totalHeal += yDucBonus;
+    }
     // 04 Đóa Hoa Của Thiếu Nữ: +1 HP mỗi khi nhận hồi máu
     if (this.gameContext === 'ARENA' && target.badgeId === 'badge_doa_hoa_thieu_nu' && totalHeal > 0) {
       totalHeal += 1 * this.balance.scale.healPerUnit;
@@ -2430,16 +2754,27 @@ export class EclipseTacticalEngine {
     if (healed > 0) {
       source.healingDone += healed;
       this.emit({ type: 'HEAL_APPLIED', sourceId: source.id, targetId: target.id, amount: healed });
+      if (olivia) {
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: olivia.id,
+          templateId: olivia.templateId,
+          passiveKey: 'OLIVIA_MEDIC_CARE',
+          casterPos: { x: olivia.x, y: 0, z: olivia.z },
+          targetPos: { x: target.x, y: 0, z: target.z },
+          colorHex: 0x34d399,
+        });
+      }
     }
   }
 
   private applyStatus(target: CombatHero, status: StatusEffect): void {
     if (target.state === 'Defeated') return;
-    if (status.type === 'STUN' && target.statuses.some((s) => s.type === 'CC_IMMUNE')) return;
 
     const isArena = this.gameContext === 'ARENA';
     const isHardCc = status.type === 'STUN' || status.type === 'CHARM_WEAKEN';
-    const isNegativeCc = isHardCc || status.type === 'SLOW';
+    const isNegativeCc = isHardCc || status.type === 'SLOW' || status.type === 'PARALYZE';
+    if (isNegativeCc && target.statuses.some((s) => s.type === 'CC_IMMUNE')) return;
 
     // 07 Ngọc Băng Tinh Khiết: Miễn nhiễm 1 lần khống chế và tự tạo 1 lớp Giáp
     if (isArena && isHardCc && target.badgeId === 'badge_ngoc_bang' && !target.badgeConsumed) {

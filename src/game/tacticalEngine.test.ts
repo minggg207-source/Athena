@@ -205,7 +205,7 @@ test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on reca
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 12);
+  assert.equal(HERO_LIST.length, 15);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -992,6 +992,321 @@ test('Nahida: 14 HP Support, even-turn Cầu Nguyện Trước Ánh Sáng (+1 mo
   );
   assert.equal(akachi.maxHp - akachi.currentHp, 2);
 });
+
+test('Olivia Skill 1 (Đạn May Mắn) deals 1 MAGIC damage + rolls STUN / PARALYZE / SLOW & Passive (Y Đức) boosts ally heals by +50% (min +1 HP)', () => {
+  const outcomes: Array<{ roll: number; expected: 'STUN' | 'PARALYZE' | 'SLOW' }> = [
+    { roll: 0.1, expected: 'STUN' },
+    { roll: 0.5, expected: 'PARALYZE' },
+    { roll: 0.9, expected: 'SLOW' },
+  ];
+
+  for (const { roll, expected } of outcomes) {
+    const heroes = createTacticalHeroes(
+      'PLAYER_VS_AI',
+      ['char_olivia', 'char_ayumi', 'char_alan'],
+      ['char_akachi', 'char_angela', 'char_koichi']
+    );
+    const olivia = heroes[0];
+    const ayumi = heroes[1];
+    const alan = heroes[2];
+    const akachi = heroes[3];
+
+    const engine = new EclipseTacticalEngine(
+      'PLAYER_VS_AI',
+      heroes,
+      DEFAULT_BALANCE_CONFIG,
+      MAP_01_OUTSKIRTS,
+      () => roll,
+      true,
+      '3V3'
+    );
+    const passiveEvents: string[] = [];
+    engine.subscribe((ev) => {
+      if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+    });
+
+    olivia.gridRow = 1;
+    olivia.gridCol = 3;
+    akachi.gridRow = 1;
+    akachi.gridCol = 5;
+    akachi.currentHp = akachi.maxHp;
+    engine.activeHeroId = olivia.id;
+    olivia.hasActedThisTurn = false;
+    olivia.skill1CooldownTurns = 0;
+
+    assert.equal(
+      engine.executeActiveAction('SKILL_1', {
+        targetHeroId: akachi.id,
+        aimCell: { row: akachi.gridRow, col: akachi.gridCol },
+      }),
+      true
+    );
+    assert.equal(akachi.maxHp - akachi.currentHp, 1);
+    assert.equal(
+      akachi.statuses.some((s) => s.type === expected),
+      true,
+      `Expected ${expected} from roll ${roll}`
+    );
+
+    if (expected === 'PARALYZE') {
+      assert.equal(engine.getReachableTiles(akachi.id).length, 0, 'PARALYZE locks target movement');
+      engine.activeHeroId = akachi.id;
+      akachi.hasMovedThisTurn = false;
+      assert.equal(engine.moveActiveHeroToTile(1, 6), null);
+    }
+
+    // Verify Y Đức boosts ally healing by +50% (min +1 HP): Ayumi swap normally heals +2 HP -> becomes +3 HP
+    ayumi.gridRow = 1;
+    ayumi.gridCol = 1;
+    alan.gridRow = 1;
+    alan.gridCol = 2;
+    alan.currentHp = alan.maxHp - 6;
+    engine.activeHeroId = ayumi.id;
+    ayumi.hasUsedPassiveThisTurn = false;
+    ayumi.passiveIcdTurns = 0;
+    assert.equal(
+      engine.executeActiveAction('PASSIVE', {
+        targetHeroId: alan.id,
+      }),
+      true
+    );
+    assert.equal(alan.currentHp, alan.maxHp - 3, 'Ayumi +2 HP heal boosted by Y Đức (+50% = +1) -> +3 HP');
+    assert.equal(passiveEvents.includes('OLIVIA_MEDIC_CARE'), true);
+  }
+});
+
+test('Raiven: 15 HP Fighter/Tank, Nhát Chém Phán Quyết (dash + 3 TRUE dmg piercing shield + STUN), and Tập Trung during Hành Quân (damage reduction + full CC immunity)', () => {
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_raiven', 'char_ayumi', 'char_angela'],
+    ['char_nahida', 'char_olivia', 'char_captain']
+  );
+  const raiven = heroes[0];
+  const nahida = heroes[3];
+  const olivia = heroes[4];
+
+  assert.equal(raiven.maxHp, 15);
+  assert.equal(CHARACTER_DATABASE.char_raiven.weapon, 'GREATSWORD');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.1,
+    true,
+    '3V3'
+  );
+  const passiveEvents: string[] = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+  });
+
+  // Setup: Raiven at (0, 2), shielded Nahida at (0, 5) (3 tiles away along clear row 0)
+  raiven.gridRow = 0;
+  raiven.gridCol = 2;
+  nahida.gridRow = 0;
+  nahida.gridCol = 5;
+  nahida.currentHp = nahida.maxHp;
+  nahida.statuses.push({
+    type: 'SHIELD',
+    remainingSec: 3,
+    remainingTurns: 2,
+    magnitude: 3,
+    sourceId: nahida.id,
+  });
+
+  const baseMoveTiles = engine.getEffectiveMoveTiles(raiven);
+  engine.activeHeroId = raiven.id;
+  raiven.hasActedThisTurn = false;
+  raiven.skill1CooldownTurns = 0;
+
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: nahida.id,
+      aimCell: { row: nahida.gridRow, col: nahida.gridCol },
+    }),
+    true
+  );
+
+  // Dashed into melee adjacency (0, 4), dealt 3 TRUE dmg bypassing Nahida's 3-unit shield, and stunned Nahida
+  assert.equal(raiven.gridRow, 0);
+  assert.equal(raiven.gridCol, 4);
+  assert.equal(nahida.maxHp - nahida.currentHp, 3, '3 TRUE dmg must pierce standard SHIELD');
+  assert.equal(
+    nahida.statuses.find((s) => s.type === 'SHIELD')?.magnitude,
+    3,
+    'Standard SHIELD must remain unconsumed by TRUE damage'
+  );
+  assert.equal(nahida.state, 'Stunned');
+  assert.equal(passiveEvents.includes('RAIVEN_CONCENTRATION'), true);
+
+  // While Marching + Concentrated: +1 move tile, blocks all CC (STUN/SLOW/PARALYZE), and reduces incoming 3 ST damage
+  assert.equal(engine.getEffectiveMoveTiles(raiven), baseMoveTiles + 1);
+
+  olivia.gridRow = 0;
+  olivia.gridCol = 7;
+  engine.activeHeroId = olivia.id;
+  olivia.hasActedThisTurn = false;
+  olivia.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.notEqual(raiven.state, 'Stunned', 'Tập Trung CC_IMMUNE blocks incoming STUN');
+  assert.equal(
+    raiven.statuses.some((s) => s.type === 'STUN' || s.type === 'PARALYZE' || s.type === 'SLOW'),
+    false,
+    'Tập Trung CC_IMMUNE blocks STUN, PARALYZE, and SLOW during Hành Quân'
+  );
+
+  // Verify Tập Trung damage reduction against heavy burst (enemy Captain Overdrive 3 TRUE dmg -> reduced to 2)
+  const captain = heroes[5];
+  captain.gridRow = 1;
+  captain.gridCol = 4;
+  raiven.currentHp = raiven.maxHp;
+  heroes[1].state = 'Defeated'; // Prevent Captain near-ally penalty; irrelevant to TRUE dmg
+  heroes[2].state = 'Defeated';
+  // Trigger Captain Overdrive (1+2 fallen enemies -> wait: fallen allies on Captain's team = Team B!)
+  nahida.state = 'Defeated';
+  olivia.state = 'Defeated';
+  engine.activeHeroId = captain.id;
+  captain.hasActedThisTurn = false;
+  captain.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(raiven.maxHp - raiven.currentHp, 2, 'Tập Trung reduces incoming 3 ST burst to 2 ST while Marching');
+});
+
+test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE knockback/CC, and Defense Turret range + fortress soak', () => {
+  assert.equal(HERO_LIST.length, 15);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_omega', 'char_ayumi', 'char_angela'],
+    ['char_nahida', 'char_olivia', 'char_alan']
+  );
+  const omega = heroes[0];
+  const nahida = heroes[3];
+  const olivia = heroes[4];
+  const alan = heroes[5];
+
+  assert.equal(omega.maxHp, 15);
+  assert.equal(CHARACTER_DATABASE.char_omega.role, 'TANKER');
+  assert.equal(CHARACTER_DATABASE.char_omega.weapon, 'MECH_TRANSFORM');
+  assert.equal(omega.omegaMode, 'DESTRUCTION');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.1,
+    true,
+    '3V3'
+  );
+  const passiveEvents: string[] = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+  });
+
+  // 1. Destruction Mode: 1-tile basic melee, 3-tile Skill 1 AoE charge with knockback + STUN/SLOW (1 ST base)
+  assert.equal(engine.getHeroSkillRangeTiles(omega, 'BASIC'), 1);
+  omega.gridRow = 0;
+  omega.gridCol = 2;
+  nahida.gridRow = 0;
+  nahida.gridCol = 5;
+  olivia.gridRow = 1;
+  olivia.gridCol = 5;
+  alan.gridRow = 0;
+  alan.gridCol = 7;
+
+  engine.activeHeroId = omega.id;
+  omega.hasActedThisTurn = false;
+  omega.skill1CooldownTurns = 0;
+
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: nahida.id,
+      aimCell: { row: nahida.gridRow, col: nahida.gridCol },
+    }),
+    true
+  );
+
+  // Dashed to (0,4), struck both clustered enemies (1 ST scaled by armor), knocked back & stunned both
+  assert.equal(omega.gridRow, 0);
+  assert.equal(omega.gridCol, 4);
+  assert.ok(nahida.currentHp < nahida.maxHp, 'Destruction Slam damages primary target');
+  assert.ok(olivia.currentHp < olivia.maxHp, 'Destruction Slam deals AoE damage to adjacent enemy');
+  assert.equal(nahida.state, 'Stunned');
+  assert.equal(olivia.state, 'Stunned');
+  assert.ok(nahida.gridCol > 5 || nahida.gridRow > 0, 'Destruction Slam knocks back enemy away from Omega');
+
+  // 2. Transform via Biến Đổi (PASSIVE) into Defense Mode -> Turret Range 3, doubled DEF/MDEF, +2 SHIELD
+  const baseMove = engine.getEffectiveMoveTiles(omega);
+  engine.activeHeroId = omega.id;
+  omega.hasUsedPassiveThisTurn = false;
+  omega.passiveIcdTurns = 0;
+  omega.hasActedThisTurn = false;
+  omega.skill1CooldownTurns = 0;
+
+  assert.equal(engine.executeActiveAction('PASSIVE', {}), true);
+  assert.equal(omega.omegaMode, 'DEFENSE');
+  assert.equal(omega.hasActedThisTurn, false, 'Biến Đổi does not consume main turn action');
+  assert.equal(passiveEvents.includes('OMEGA_TRANSFORM_DEFENSE'), true);
+  assert.equal(engine.getHeroSkillRangeTiles(omega, 'BASIC'), 3, 'Defense Turret extends BASIC range to 3 tiles');
+  assert.equal(engine.getEffectiveMoveTiles(omega), Math.max(1, baseMove - 1));
+
+  // Reposition alan at distance 3 (0,7) and cast Skill 1 in Defense Mode (fortify + shoot 1 ST turret shot)
+  const alanHpBefore = alan.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: alan.id,
+      aimCell: { row: alan.gridRow, col: alan.gridCol },
+    }),
+    true
+  );
+  assert.ok(alan.currentHp < alanHpBefore, 'Defense Turret Skill 1 fires 1 ST railgun shot at distance 3');
+  assert.equal(omega.statuses.some((s) => s.type === 'OMEGA_DEFENSE'), true);
+  assert.ok(
+    omega.statuses.some((s) => s.type === 'SHIELD' && s.magnitude >= 2),
+    'Defense Turret Skill 1 grants defensive barrier shield'
+  );
+
+  // Verify superior damage mitigation in Defense Turret Mode against heavy attack (Alan 2 ST Skill 1 -> heavily absorbed)
+  alan.gridRow = 0;
+  alan.gridCol = 5;
+  engine.activeHeroId = alan.id;
+  alan.hasActedThisTurn = false;
+  alan.skill1CooldownTurns = 0;
+  const omegaHpBefore = omega.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: omega.id,
+      aimCell: { row: omega.gridRow, col: omega.gridCol },
+    }),
+    true
+  );
+  assert.equal(omega.currentHp, omegaHpBefore, 'Doubled DEF + OMEGA_DEFENSE + 2-unit SHIELD fully absorbs Alan burst');
+
+  // Toggle back to Destruction Mode cleanly
+  engine.activeHeroId = omega.id;
+  omega.hasUsedPassiveThisTurn = false;
+  omega.passiveIcdTurns = 0;
+  assert.equal(engine.executeActiveAction('PASSIVE', {}), true);
+  assert.equal(omega.omegaMode, 'DESTRUCTION');
+  assert.equal(passiveEvents.includes('OMEGA_TRANSFORM_DESTRUCTION'), true);
+});
+
+
+
 
 
 

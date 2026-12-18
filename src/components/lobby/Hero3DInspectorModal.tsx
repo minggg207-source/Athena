@@ -145,7 +145,7 @@ export const Hero3DInspectorModal: React.FC<Hero3DInspectorModalProps> = ({
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.78;
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
     const initialPreset = CAMERA_PRESETS.find((p) => p.id === 'threeQuarter')!;
@@ -162,13 +162,14 @@ export const Hero3DInspectorModal: React.FC<Hero3DInspectorModalProps> = ({
     controls.update();
 
     // Studio warm/cool 3-point lighting
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.72);
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.85);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xfff4d6, 1.72);
     keyLight.position.set(2.8, 4.6, 3.6);
     keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.radius = 2.4;
     keyLight.shadow.camera.near = 0.5;
     keyLight.shadow.camera.far = 14;
     keyLight.shadow.camera.left = -2.4;
@@ -178,7 +179,7 @@ export const Hero3DInspectorModal: React.FC<Hero3DInspectorModalProps> = ({
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.15);
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.25);
     rimLight.position.set(-3.2, 2.4, -3.4);
     scene.add(rimLight);
 
@@ -243,7 +244,17 @@ export const Hero3DInspectorModal: React.FC<Hero3DInspectorModalProps> = ({
 
       if (upgraded) {
         activeChibi = buildStylizedChibiHero(nextHeroId);
-        activeChibi.materials.setRimLight(0xbae6fd, 0.46);
+        activeChibi.bodyRoot.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const m = obj as THREE.Mesh;
+            const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+            if (!mat?.transparent) {
+              m.castShadow = true;
+              m.receiveShadow = true;
+            }
+          }
+        });
+        activeChibi.materials.setRimLight(0xbae6fd, 0.52);
         scene.add(activeChibi.bodyRoot);
 
         mixer = new THREE.AnimationMixer(activeChibi.bodyRoot);

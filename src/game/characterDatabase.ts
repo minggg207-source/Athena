@@ -506,6 +506,89 @@ export const SKILL_DATABASE: Record<string, SkillDefinition> = {
     description:
       'Khai hỏa đạn dược thuật gây 1 Sát thương (1 ST) và ngẫu nhiên gây 1 trong 3 hiệu ứng lên mục tiêu: Choáng, Tê liệt hoặc Làm chậm.',
   },
+
+  // === 14. RAIVEN ===
+  ba_raiven: {
+    id: 'ba_raiven',
+    name: 'Trọng Kiếm Chém',
+    slot: 'BASIC_ATTACK',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    rangeMeters: 2.3,
+    castTimeSec: 0.3,
+    cooldownSec: 0,
+    description: 'Vung trọng kiếm tấn công kẻ địch tầm gần gây 1 Sát thương (1 ST).',
+  },
+  pas_raiven: {
+    id: 'pas_raiven',
+    name: 'Tập Trung',
+    slot: 'PASSIVE',
+    damageType: 'NONE',
+    baseDamageUnits: 0,
+    rangeMeters: 0,
+    castTimeSec: 0,
+    cooldownSec: 0,
+    description:
+      'Khi tiến vào trạng thái hành quân, Raiven nhận được khả năng miễn giảm sát thương và miễn nhiễm khống chế.',
+  },
+  s1_raiven: {
+    id: 's1_raiven',
+    name: 'Nhát Chém Phán Quyết',
+    slot: 'SKILL_1',
+    damageType: 'TRUE',
+    baseDamageUnits: 3,
+    rangeMeters: 6.5,
+    castTimeSec: 0.35,
+    cooldownSec: 7.0,
+    cooldownTurns: 2,
+    crowdControl: 'STUN',
+    description:
+      'Nắm chặt thanh trọng kiếm tỏa khí tức áp đảo, bước vào trạng thái hành quân giúp tăng tốc độ di chuyển; khi lao tới mục tiêu sẽ bổ mạnh trọng kiếm xuống gây Choáng và 3 Sát thương chuẩn (3 ST — xuyên qua mọi lớp giáp và lá chắn thông thường).',
+  },
+
+  // === 15. OMEGA ===
+  ba_omega: {
+    id: 'ba_omega',
+    name: 'Pháo & Quyền Cơ Khí',
+    slot: 'BASIC_ATTACK',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    rangeMeters: 2.3,
+    castTimeSec: 0.28,
+    cooldownSec: 0,
+    description:
+      'Ở Chế độ Hủy Diệt vung quyền cơ khí cận chiến gây 1 ST; ở Chế độ Phòng Thủ khai hỏa pháo trụ tầm xa bắn 1 ST/lần.',
+  },
+  pas_omega: {
+    id: 'pas_omega',
+    name: 'Biến Đổi',
+    slot: 'PASSIVE',
+    isActivePassive: true,
+    damageType: 'NONE',
+    baseDamageUnits: 0,
+    rangeMeters: 0,
+    castTimeSec: 0.25,
+    cooldownSec: 0,
+    cooldownTurns: 0,
+    description:
+      'Có khả năng tái cấu trúc cơ thể để chuyển đổi qua lại giữa hai trạng thái: Chế độ Hủy Diệt (cơ động & càn quét giao tranh) và Chế độ Phòng Thủ (trụ súng thủ thành kiên cố, tăng vượt trội giáp phòng ngự).',
+  },
+  s1_omega: {
+    id: 's1_omega',
+    name: 'Linh Hoạt Chế Độ',
+    slot: 'SKILL_1',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    baseShieldUnits: 2,
+    rangeMeters: 6.5,
+    aoeRadiusMeters: 2.5,
+    castTimeSec: 0.35,
+    cooldownSec: 6.5,
+    cooldownTurns: 2,
+    crowdControl: 'KNOCKBACK',
+    description:
+      'Chế độ Hủy Diệt: Càn quét trực diện vào giao tranh, đánh hất tung (1 ST) và gây khống chế diện rộng lên kẻ địch. Chế độ Phòng Thủ: Biến hình thành trụ súng thủ thành kiên cố (bắn 1 ST/lần), tạo lá chắn và gia tăng vượt trội chỉ số phòng ngự để chống chịu sát thương.',
+  },
 };
 
 export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
@@ -714,7 +797,7 @@ export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
     bioVi: 'Nữ, y tá tận tâm làm việc tại Bệnh viện Thành phố Norman.',
     portraitUrl: '/assets/aistudio/Gemini_Generated_Image_29hv2c29hv2c29hv_e031436a.png',
     portraitBgLight: true,
-    portraitThumbPos: '50% 34%',
+    portraitThumbPos: '50% 38%',
     palette: {
       primaryHex: 0x34d399,
       outfitHex: 0xf8fafc,
@@ -733,6 +816,68 @@ export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
       attackRange: 6.5,
     },
     skillIds: { basicAttack: 'ba_olivia', passive: 'pas_olivia', skill1: 's1_olivia' },
+  },
+  char_raiven: {
+    id: 'char_raiven',
+    name: 'Raiven',
+    role: 'FIGHTER',
+    roleLabelVi: 'Đấu sĩ / Đỡ đòn',
+    weapon: 'GREATSWORD',
+    weaponLabelVi: 'Trọng kiếm lớn',
+    bioVi:
+      'Nam, 37 tuổi; người trực tiếp huấn luyện và điều hành Học viện Quân sự Hoàng gia tại Norman.',
+    portraitUrl: '/assets/aistudio/Gemini_Generated_Image_18685i18685i1868_f6618e10.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 34%',
+    palette: {
+      primaryHex: 0x38bdf8,
+      outfitHex: 0x1e2b40,
+      hairHex: 0x1f2937,
+      skinCss: '#f1c7a6',
+      eyeCss: '#6b4226',
+      lash: false,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('FIGHTER'),
+      def: 24,
+      mdef: 20,
+      moveSpeed: 4.1,
+      attackSpeed: 1.05,
+      attackRange: 2.3,
+    },
+    skillIds: { basicAttack: 'ba_raiven', passive: 'pas_raiven', skill1: 's1_raiven' },
+  },
+  char_omega: {
+    id: 'char_omega',
+    name: 'Omega',
+    role: 'TANKER',
+    roleLabelVi: 'Đỡ đòn / Đấu sĩ',
+    weapon: 'MECH_TRANSFORM',
+    weaponLabelVi: 'Cơ thể cơ khí biến hình đa năng',
+    bioVi:
+      'Thực thể máy móc (Robot tự động) được chế tạo tại Viện Khoa Học Cơ Khí Chế Tạo Norman.',
+    portraitUrl: '/assets/aistudio/Gemini_Generated_Image_qch1naqch1naqch1_b147ebba.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 34%',
+    palette: {
+      primaryHex: 0x38bdf8,
+      outfitHex: 0xf1f5f9,
+      hairHex: 0x334155,
+      skinCss: '#334155',
+      eyeCss: '#38bdf8',
+      lash: false,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('TANKER'),
+      def: 26,
+      mdef: 24,
+      moveSpeed: 4.1,
+      attackSpeed: 1.0,
+      attackRange: 2.3,
+    },
+    skillIds: { basicAttack: 'ba_omega', passive: 'pas_omega', skill1: 's1_omega' },
   },
 };
 

@@ -94,6 +94,15 @@ export class EclipseAudioEngine {
     this.tone(293.66, 196, 0.38, 'triangle', 0.08, 0.18);
   }
 
+  public playKnockout(streak = 1): void {
+    // Punchy mobile-arena KO impact + ascending chime
+    this.tone(155, 42, 0.24, 'sawtooth', 0.14, 0);
+    this.tone(320, 110, 0.16, 'triangle', 0.11, 0.02);
+    const root = streak >= 3 ? 659.25 : streak === 2 ? 587.33 : 523.25;
+    this.tone(root, root * 1.25, 0.18, 'triangle', 0.09, 0.06);
+    this.tone(root * 1.5, root * 2, 0.28, 'sine', 0.09, 0.13);
+  }
+
   public playUiClick(): void {
     this.tone(520, 680, 0.045, 'sine', 0.035);
   }

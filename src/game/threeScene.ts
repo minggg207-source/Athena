@@ -24,12 +24,7 @@ import {
 import { type ChibiAnimStateName } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 import type { ChibiMaterialSet } from './chibiMaterials';
-import {
-  createDragonSealTexture,
-  createFeatherGeometry,
-  createSacredHaloGroup,
-  SkillVfxManager,
-} from './skillVfx';
+import { SkillVfxManager } from './skillVfx';
 import type {
   BoardTrap,
   CombatEvent,
@@ -180,7 +175,6 @@ export class EclipseRenderer {
   private fireflyBasePos: Float32Array | null = null;
   private stoneFloorTex: THREE.CanvasTexture | null = null;
   private chessTileTex: THREE.CanvasTexture | null = null;
-  private dragonSealTex: THREE.CanvasTexture | null = null;
   private teamRingTexA: THREE.CanvasTexture | null = null;
   private teamRingTexB: THREE.CanvasTexture | null = null;
   private activeRingTex: THREE.CanvasTexture | null = null;
@@ -245,6 +239,7 @@ export class EclipseRenderer {
 
   private trauma = 0;
   private animTime = 0;
+  private hitStopTimer = 0;
   private disposed = false;
   private rafId = 0;
   private timerId = 0;
@@ -325,7 +320,7 @@ export class EclipseRenderer {
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.envRenderTarget = this.pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.72;
+    this.scene.environmentIntensity = 0.82;
 
     this.toonGradientMap = this.createToonGradient();
     this.shadowTexture = this.createContactShadowTexture();
@@ -772,9 +767,12 @@ export class EclipseRenderer {
         const vy = victim.y ?? 0;
         const primaryHex = CHARACTER_DATABASE[victim.templateId]?.palette.primaryHex ?? 0xf43f5e;
         this.skillVfx.spawnKnockoutCrackVfx({ x: victim.x, y: vy, z: victim.z }, primaryHex);
-        this.spawnRing(victim.x, victim.z, 0xf43f5e, 0.4, 2.8, 0.65);
-        this.spawnParticles(victim.x, vy + 0.8, victim.z, 0xf43f5e, 22, 5.2);
-        this.trauma = Math.min(1, this.trauma + 0.4);
+        this.spawnRing(victim.x, victim.z, 0xfbbf24, 0.45, 3.3, 0.72);
+        this.spawnRing(victim.x, victim.z, 0xf43f5e, 0.3, 2.6, 0.56);
+        this.spawnParticles(victim.x, vy + 0.9, victim.z, 0xfbbf24, 18, 5.8);
+        this.spawnParticles(victim.x, vy + 0.8, victim.z, 0xf43f5e, 24, 5.2);
+        this.hitStopTimer = 0.14;
+        this.trauma = Math.min(1, this.trauma + 0.52);
       }
     }
   }
@@ -902,12 +900,19 @@ export class EclipseRenderer {
     lightPathTiles: ReadonlyArray<LightPathTile> = [],
     starfallZones: ReadonlyArray<StarfallZone> = []
   ): void {
+    // Brief hit-stop slow-motion pulse on mobile-style knockout finisher
+    let effectiveDt = dtSec;
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dtSec);
+      effectiveDt = dtSec * 0.24;
+    }
+
     this.lobbyWorldGroup.visible = false;
     this.lobbyHeroSlot.visible = false;
     this.arenaGroup.visible = true;
-    this.animTime += dtSec;
-    this.updateArenaAtmosphere(dtSec);
-    this.skillVfx.update(dtSec);
+    this.animTime += effectiveDt;
+    this.updateArenaAtmosphere(effectiveDt);
+    this.skillVfx.update(effectiveDt);
 
     // 1. Update Hero Rigs & Smooth Tile-Path Movement + Expressive Kinematics
     for (let heroIdx = 0; heroIdx < heroes.length; heroIdx++) {
@@ -920,13 +925,14 @@ export class EclipseRenderer {
       let isMovingVisually = false;
 
       if (rig.moveTrack) {
-        rig.moveTrack.elapsed += dtSec;
+        rig.moveTrack.elapsed += effectiveDt;
         const pts = rig.moveTrack.waypoints;
         const t = Math.min(1, rig.moveTrack.elapsed / rig.moveTrack.duration);
         if (pts.length >= 2) {
           const scaled = t * (pts.length - 1);
           const segIdx = Math.min(pts.length - 2, Math.floor(scaled));
-          const localT = scaled - segIdx;
+          const rawT = scaled - segIdx;
+          const localT = rawT * rawT * (3 - 2 * rawT);
           const a = pts[segIdx];
           const b = pts[segIdx + 1];
           renderX = THREE.MathUtils.lerp(a.x, b.x, localT);
@@ -961,19 +967,6 @@ export class EclipseRenderer {
         rig.lockRing.visible = false;
         rig.shieldDome.visible = false;
         rig.shadowDisc.visible = false;
-        if (rig.angelHalo) rig.angelHalo.visible = false;
-        if (rig.angelGroundAura) rig.angelGroundAura.visible = false;
-        rig.angelFeathers?.forEach((f) => {
-          f.visible = false;
-        });
-        if (rig.alanSandAura) rig.alanSandAura.visible = false;
-        rig.alanEmbers?.forEach((e) => {
-          e.visible = false;
-        });
-        if (rig.stunCrown) rig.stunCrown.visible = false;
-        rig.sealOrbs.forEach((o) => {
-          o.visible = false;
-        });
         hideAllHeroSignatureExtras(rig);
         continue;
       }
@@ -998,7 +991,7 @@ export class EclipseRenderer {
       let diffYaw = targetYaw - rig.bodyPivot.rotation.y;
       while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
       while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
-      rig.bodyPivot.rotation.y += diffYaw * Math.min(1, dtSec * 14);
+      rig.bodyPivot.rotation.y += diffYaw * (1 - Math.exp(-16 * dtSec));
       rig.teamRing.rotation.y = rig.bodyPivot.rotation.y;
 
       if (rig.actionAnimTimer > 0) {
@@ -1021,7 +1014,8 @@ export class EclipseRenderer {
         rig.templateId === 'char_minhy' ||
         rig.templateId === 'char_musa' ||
         rig.templateId === 'char_captain' ||
-        rig.templateId === 'char_koichi';
+        rig.templateId === 'char_koichi' ||
+        rig.templateId === 'char_olivia';
 
       if (rig.chibiActions && rig.mixer) {
         rig.mixer.update(dtSec);
@@ -1189,73 +1183,30 @@ export class EclipseRenderer {
             rig.templateId === 'char_ayumi' ||
             rig.templateId === 'char_babara' ||
             rig.templateId === 'char_minhy';
+          const isOmegaTurret = rig.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE';
           rig.bodyPivot.position.y = isFloatHero
             ? (rig.templateId === 'char_ayumi' ? 0.24 : 0.18) + breath * 0.07
-            : isAlan || rig.templateId === 'char_akachi'
-              ? bounce * 0.07
-              : Math.max(0, breath) * 0.055;
-          rig.bodyPivot.rotation.x = isAlan ? 0.08 + sway * 0.03 : sway * 0.045;
-          rig.bodyPivot.rotation.z = sway * 0.04;
+            : isOmegaTurret
+              ? -0.18 + Math.max(0, breath) * 0.02
+              : isAlan || rig.templateId === 'char_akachi'
+                ? bounce * 0.07
+                : Math.max(0, breath) * 0.055;
+          rig.bodyPivot.rotation.x = isAlan
+            ? 0.08 + sway * 0.03
+            : isOmegaTurret
+              ? 0.16 + sway * 0.015
+              : sway * 0.045;
+          rig.bodyPivot.rotation.z = isOmegaTurret ? 0 : sway * 0.04;
           rig.bodyPivot.scale.setScalar(1);
         }
       }
 
-      // Angela wing flap, sacred halo spin & floating golden feathers
+      // Angela wing flap (attached directly to Angela's back)
       if (rig.wingL && rig.wingR) {
         const flapSpeed = isMovingVisually || isActionAnim ? 11.5 : 4.2;
         const flap = Math.sin(this.animTime * flapSpeed + phaseOffset);
         rig.wingL.rotation.y = 0.35 + flap * 0.32;
         rig.wingR.rotation.y = -0.35 - flap * 0.32;
-      }
-      if (rig.angelHalo) {
-        rig.angelHalo.visible = true;
-        rig.angelHalo.rotation.z += dtSec * 1.1;
-        rig.angelHalo.position.y = 1.38 + rig.bodyPivot.position.y;
-      }
-      if (rig.angelGroundAura) {
-        rig.angelGroundAura.visible = true;
-        rig.angelGroundAura.rotation.z += dtSec * 0.55;
-      }
-      if (rig.angelFeathers) {
-        rig.angelFeathers.forEach((f, idx) => {
-          f.visible = true;
-          const a = this.animTime * 1.45 + (idx * Math.PI * 2) / rig.angelFeathers!.length;
-          f.position.set(
-            Math.cos(a) * 0.88,
-            0.78 + Math.sin(this.animTime * 2.5 + idx * 1.3) * 0.28,
-            Math.sin(a) * 0.88
-          );
-          f.rotation.y = -a;
-          f.rotation.z = Math.sin(this.animTime * 3 + idx) * 0.3;
-        });
-      }
-
-      // Alan sand-and-fire ground aura & swirling golden embers
-      if (rig.alanSandAura) {
-        rig.alanSandAura.visible = true;
-        rig.alanSandAura.rotation.z -= dtSec * 1.35;
-        const sPulse = 0.96 + Math.sin(this.animTime * 5 + phaseOffset) * 0.08;
-        rig.alanSandAura.scale.setScalar(sPulse);
-      }
-      if (rig.alanEmbers) {
-        rig.alanEmbers.forEach((em, idx) => {
-          em.visible = true;
-          const cycle = (this.animTime * 1.2 + idx * 0.2) % 1;
-          const ang = this.animTime * 2.2 + (idx * Math.PI * 2) / rig.alanEmbers!.length;
-          const rad = 0.68 + Math.sin(cycle * Math.PI) * 0.26;
-          em.position.set(Math.cos(ang) * rad, 0.12 + cycle * 1.25, Math.sin(ang) * rad);
-          em.rotation.z += dtSec * 4;
-          em.scale.setScalar(Math.max(0.25, 1 - cycle * 0.7));
-        });
-      }
-
-      // Persistent Stunned golden halo rings & orbiting stars above head
-      if (rig.stunCrown) {
-        rig.stunCrown.visible = hero.state === 'Stunned';
-        if (rig.stunCrown.visible) {
-          rig.stunCrown.rotation.y += dtSec * 5.2;
-          rig.stunCrown.position.y = 2.02 + Math.sin(this.animTime * 6) * 0.06;
-        }
       }
 
       const shieldStatus = hero.statuses.find((s) => s.type === 'SHIELD');
@@ -1263,44 +1214,21 @@ export class EclipseRenderer {
       rig.shieldDome.visible = Boolean(shieldStatus || ccImmune);
       if (rig.shieldDome.visible) {
         const isGoldenAegis =
-          ccImmune ||
+          (ccImmune && hero.templateId !== 'char_raiven') ||
           Boolean(
             shieldStatus?.sourceId.includes('char_angela') ||
               shieldStatus?.sourceId.includes('char_akachi') ||
               shieldStatus?.sourceId.includes('char_nahida')
           );
         rig.shieldMat.color.setHex(isGoldenAegis ? 0xfde047 : 0x38bdf8);
-        rig.shieldDome.rotation.y += dtSec * 1.45;
-        rig.shieldDome.scale.setScalar(1 + Math.sin(this.animTime * 4.5) * 0.035);
+        rig.shieldDome.rotation.y += dtSec * 1.1;
       }
-
-      rig.sealOrbs.forEach((orb, idx) => {
-        orb.visible = idx < hero.dragonSeals;
-        if (orb.visible) {
-          const angle = this.animTime * 2.4 + (idx * Math.PI * 2) / 3;
-          orb.position.set(
-            Math.cos(angle) * 0.92,
-            1.28 + Math.sin(this.animTime * 3.8 + idx) * 0.1,
-            Math.sin(angle) * 0.92
-          );
-          orb.lookAt(this.camera.position.x - renderX, orb.position.y + 0.5, this.camera.position.z - renderZ);
-        }
-      });
-
-      rig.sakuraPetals.forEach((petal, idx) => {
-        petal.visible = idx < Math.min(3, hero.sakuraStacks);
-        if (petal.visible) {
-          const angle = -this.animTime * 2.6 + (idx * Math.PI * 2) / 3;
-          petal.position.set(Math.cos(angle) * 0.9, 1.2 + Math.cos(this.animTime * 3 + idx) * 0.1, Math.sin(angle) * 0.9);
-          petal.rotation.y += dtSec * 2;
-        }
-      });
 
       updateHeroSignatureVisuals({
         rig,
         hero,
         animTime: this.animTime,
-        dtSec,
+        dtSec: effectiveDt,
         phaseOffset,
         cameraPos: this.camera.position,
         isLobby: false,
@@ -1617,44 +1545,6 @@ export class EclipseRenderer {
           r.wingL.rotation.y = 0.35 + flap * 0.3;
           r.wingR.rotation.y = -0.35 - flap * 0.3;
         }
-        if (r.angelHalo) {
-          r.angelHalo.rotation.z += dtSec * 1.1;
-          r.angelHalo.position.y = 1.38 + r.bodyPivot.position.y;
-        }
-        if (r.angelGroundAura) {
-          r.angelGroundAura.rotation.z += dtSec * 0.55;
-        }
-        if (r.angelFeathers) {
-          r.angelFeathers.forEach((f, idx) => {
-            const a = this.animTime * 1.4 + (idx * Math.PI * 2) / r.angelFeathers!.length;
-            f.position.set(
-              Math.cos(a) * 0.88,
-              0.78 + Math.sin(this.animTime * 2.4 + idx * 1.3) * 0.28,
-              Math.sin(a) * 0.88
-            );
-            f.rotation.y = -a;
-          });
-        }
-        if (r.alanSandAura) {
-          r.alanSandAura.rotation.z -= dtSec * 1.25;
-        }
-        if (r.alanEmbers) {
-          r.alanEmbers.forEach((em, idx) => {
-            em.visible = true;
-            const cycle = (this.animTime * 1.15 + idx * 0.2) % 1;
-            const ang = this.animTime * 2.0 + (idx * Math.PI * 2) / r.alanEmbers!.length;
-            em.position.set(Math.cos(ang) * 0.72, 0.1 + cycle * 1.2, Math.sin(ang) * 0.72);
-            em.scale.setScalar(Math.max(0.25, 1 - cycle * 0.7));
-          });
-        }
-        if (isAlan) {
-          r.sealOrbs.forEach((orb, idx) => {
-            orb.visible = true;
-            const a = this.animTime * 2.1 + (idx * Math.PI * 2) / 3;
-            orb.position.set(Math.cos(a) * 0.92, 1.3 + Math.sin(this.animTime * 3.2 + idx) * 0.1, Math.sin(a) * 0.92);
-            orb.lookAt(this.camera.position);
-          });
-        }
         if (this.lobbyHeroDummy) {
           updateHeroSignatureVisuals({
             rig: r,
@@ -1739,7 +1629,6 @@ export class EclipseRenderer {
     this.stoneFloorTex?.dispose();
     this.chessTileTex?.dispose();
     this.cloudShadowTex?.dispose();
-    this.dragonSealTex?.dispose();
     this.teamRingTexA?.dispose();
     this.teamRingTexB?.dispose();
     this.activeRingTex?.dispose();
@@ -1796,27 +1685,28 @@ export class EclipseRenderer {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.28);
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.36);
     this.hemiLight = hemi;
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff3d0, 2.55);
+    const key = new THREE.DirectionalLight(0xfff4d6, 2.65);
     key.position.set(22, 32, 18);
     if (!this.isSoftwareGl) {
       key.castShadow = true;
-      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.radius = 2.4;
       key.shadow.camera.near = 4;
       key.shadow.camera.far = 110;
       key.shadow.camera.left = -32;
       key.shadow.camera.right = 32;
       key.shadow.camera.top = 24;
       key.shadow.camera.bottom = -24;
-      key.shadow.bias = -0.0008;
+      key.shadow.bias = -0.0005;
     }
     this.keyLight = key;
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x7dd3fc, 1.0);
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 1.12);
     rim.position.set(-18, 16, -20);
     this.rimLight = rim;
     this.scene.add(rim);
@@ -3305,6 +3195,16 @@ export class EclipseRenderer {
       }
     } else if (useStylizedChibi) {
       const chibi = buildStylizedChibiHero(hero.templateId);
+      chibi.bodyRoot.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+          if (!mat?.transparent) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+          }
+        }
+      });
       bodyPivot.add(chibi.bodyRoot);
       head = chibi.headMesh;
       wingL = chibi.joints.wingL;
@@ -3312,7 +3212,7 @@ export class EclipseRenderer {
       chibiMaterials = chibi.materials;
       chibiMaterials.setRimLight(
         this.arenaTimeOfDay === 'NIGHT' ? 0x7dd3fc : 0xe0f2fe,
-        this.arenaTimeOfDay === 'NIGHT' ? 0.66 : 0.48
+        this.arenaTimeOfDay === 'NIGHT' ? 0.68 : 0.52
       );
       chibiDispose = chibi.dispose;
 
@@ -3427,132 +3327,6 @@ export class EclipseRenderer {
       bodyPivot.add(armL, armR);
     }
 
-    // Angela angelic sacred halo, orbiting golden feathers & Con Đường Ánh Sáng ground aura
-    let angelHalo: THREE.Group | undefined;
-    let angelFeathers: THREE.Mesh[] | undefined;
-    let angelGroundAura: THREE.Mesh | undefined;
-    if (hero.templateId === 'char_angela') {
-      angelHalo = createSacredHaloGroup(0.75);
-      angelHalo.position.set(0, 1.38, -0.26);
-      bodyPivot.add(angelHalo);
-
-      const featherGeo = createFeatherGeometry();
-      const featherMat = new THREE.MeshBasicMaterial({
-        color: 0xfef08a,
-        transparent: true,
-        opacity: 0.9,
-        side: THREE.DoubleSide,
-      });
-      angelFeathers = [];
-      for (let i = 0; i < 4; i++) {
-        const f = new THREE.Mesh(featherGeo, featherMat);
-        f.scale.setScalar(0.65);
-        root.add(f);
-        angelFeathers.push(f);
-      }
-
-      angelGroundAura = new THREE.Mesh(
-        new THREE.RingGeometry(0.76, 0.96, 6),
-        new THREE.MeshBasicMaterial({
-          color: 0xfde047,
-          transparent: true,
-          opacity: 0.45,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-      );
-      angelGroundAura.rotation.x = -Math.PI / 2;
-      angelGroundAura.position.y = 0.056;
-      root.add(angelGroundAura);
-    }
-
-    // Alan Long Ấn runes, warm sand-and-fire ground aura, and swirling ember motes
-    const sealOrbs: THREE.Mesh[] = [];
-    let alanSandAura: THREE.Mesh | undefined;
-    let alanEmbers: THREE.Mesh[] | undefined;
-    if (hero.templateId === 'char_alan') {
-      if (!this.dragonSealTex) {
-        this.dragonSealTex = createDragonSealTexture();
-      }
-      const sealMat = new THREE.MeshBasicMaterial({
-        map: this.dragonSealTex,
-        transparent: true,
-        opacity: 0.95,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      const sealGeo = new THREE.PlaneGeometry(0.56, 0.56);
-      for (let i = 0; i < 3; i++) {
-        const orb = new THREE.Mesh(sealGeo, sealMat);
-        orb.visible = false;
-        root.add(orb);
-        sealOrbs.push(orb);
-      }
-
-      alanSandAura = new THREE.Mesh(
-        new THREE.RingGeometry(0.68, 0.92, 16),
-        new THREE.MeshBasicMaterial({
-          color: 0xf59e0b,
-          transparent: true,
-          opacity: 0.42,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-      );
-      alanSandAura.rotation.x = -Math.PI / 2;
-      alanSandAura.position.y = 0.056;
-      root.add(alanSandAura);
-
-      alanEmbers = [];
-      const emberGeo = new THREE.OctahedronGeometry(0.065, 0);
-      const emberMat = new THREE.MeshBasicMaterial({
-        color: 0xfef08a,
-        transparent: true,
-        opacity: 0.85,
-      });
-      for (let i = 0; i < 5; i++) {
-        const em = new THREE.Mesh(emberGeo, emberMat);
-        root.add(em);
-        alanEmbers.push(em);
-      }
-    }
-
-    // Persistent Stun Crown (whirling golden rings & stars when hero.state === 'Stunned')
-    const stunCrown = new THREE.Group();
-    stunCrown.position.y = 2.02;
-    stunCrown.visible = false;
-    const stunMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
-    const stunHaloA = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.022, 6, 20), stunMat);
-    stunHaloA.rotation.x = Math.PI / 2 + 0.18;
-    const stunHaloB = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.018, 6, 18), stunMat);
-    stunHaloB.rotation.x = Math.PI / 2 - 0.18;
-    stunCrown.add(stunHaloA, stunHaloB);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), stunMat);
-      star.position.set(Math.cos(a) * 0.46, 0.04, Math.sin(a) * 0.46);
-      stunCrown.add(star);
-    }
-    root.add(stunCrown);
-
-    const sakuraPetals: THREE.Mesh[] = [];
-    if (hero.templateId === 'char_minhy') {
-      const pGeo = new THREE.PlaneGeometry(0.28, 0.28);
-      const pMat = new THREE.MeshBasicMaterial({
-        map: this.heroAssets.sakuraFlowerTex,
-        transparent: true,
-        opacity: 0.95,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      for (let i = 0; i < 3; i++) {
-        const petal = new THREE.Mesh(pGeo, pMat);
-        petal.visible = false;
-        root.add(petal);
-        sakuraPetals.push(petal);
-      }
-    }
-
     const rig: HeroVisualRig = {
       templateId: hero.templateId,
       root,
@@ -3565,20 +3339,12 @@ export class EclipseRenderer {
       legR,
       wingL,
       wingR,
-      angelHalo,
-      angelFeathers,
-      angelGroundAura,
-      alanSandAura,
-      alanEmbers,
-      stunCrown,
       teamRing,
       activeRing,
       lockRing,
       shieldDome,
       shieldMat,
       shadowDisc,
-      sealOrbs,
-      sakuraPetals,
       hitFlashTimer: 0,
       actionAnimTimer: 0,
       actionAnimDuration: 0.65,
@@ -3595,7 +3361,7 @@ export class EclipseRenderer {
       activeClipName: useStylizedChibi ? 'Idle' : 'IDLE',
     };
 
-    // Attach remaining 8 hero signature weapons, orbitals, spells & status halos
+    // Attach physical weapon props & transformation shields (no orbiting effects)
     attachDetailedHeroWeaponAndExtras({
       hero,
       rig,
@@ -3616,9 +3382,9 @@ export class EclipseRenderer {
     if (!next) return;
     rig.activeClipName = nextState;
     if (prev && prev !== next) {
-      prev.fadeOut(0.14);
+      prev.fadeOut(0.18);
     }
-    next.reset().fadeIn(0.14).play();
+    next.reset().fadeIn(0.18).play();
   }
 
   private applySignatureIdlePose(rig: HeroVisualRig, breath: number, sway: number): void {
@@ -3684,6 +3450,27 @@ export class EclipseRenderer {
         rig.legR.rotation.x = 0.12 - breath * 0.04;
         rig.armR.rotation.set(-1.18 + breath * 0.05, -0.15, 0.22);
         rig.armL.rotation.set(-0.42 - breath * 0.08, 0.18, -0.28);
+        break;
+      case 'char_olivia':
+        // Agile medical dart blaster ready stance
+        rig.legL.rotation.x = 0.16;
+        rig.legR.rotation.x = -0.18;
+        rig.armR.rotation.set(-0.66 + breath * 0.05, -0.22, 0.22);
+        rig.armL.rotation.set(-0.54 + breath * 0.05, 0.36, -0.18);
+        break;
+      case 'char_raiven':
+        // Two-handed greatsword commander ready stance
+        rig.legL.rotation.x = 0.18;
+        rig.legR.rotation.x = -0.2;
+        rig.armR.rotation.set(-0.72 + breath * 0.05, -0.34, 0.24);
+        rig.armL.rotation.set(-0.56 + breath * 0.05, 0.44, -0.2);
+        break;
+      case 'char_omega':
+        // Armored mech combat guard with energy shield forearm raised & shoulder cannon leveled
+        rig.legL.rotation.x = 0.18;
+        rig.legR.rotation.x = -0.18;
+        rig.armR.rotation.set(-0.62 + breath * 0.04, -0.24, 0.24);
+        rig.armL.rotation.set(-0.32 + breath * 0.04, 0.16, -0.28);
         break;
       default: {
         const isAngela = rig.templateId === 'char_angela';

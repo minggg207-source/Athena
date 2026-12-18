@@ -75,3 +75,30 @@
 .eclipse-mote {
   animation: eclipseMoteFloat 6.5s ease-in-out infinite;
 }
+
+@keyframes eclipseKnockoutBanner {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.84);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0px) scale(1.04);
+  }
+  20% {
+    transform: translate(-50%, 0px) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(-50%, 0px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+  }
+}
+
+.eclipse-knockout-banner {
+  animation: eclipseKnockoutBanner 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+

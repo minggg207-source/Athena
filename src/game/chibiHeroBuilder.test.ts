@@ -5,8 +5,8 @@ import { HERO_LIST } from './characterDatabase';
 import { ALL_CHIBI_ANIMATION_STATES } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 
-test('All 12 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
-  assert.equal(HERO_LIST.length, 12);
+test('All 15 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
+  assert.equal(HERO_LIST.length, 15);
   for (const hero of HERO_LIST) {
     assert.equal(hasStylizedChibiUpgrade(hero.id), true, `${hero.id} should be upgraded`);
     const rig = buildStylizedChibiHero(hero.id);
@@ -27,6 +27,17 @@ test('All 12 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 Animat
 
       if (hero.id === 'char_angela') {
         assert.ok(rig.joints.wingL && rig.joints.wingR, 'Angela should expose articulated wings');
+      }
+      if (hero.id === 'char_olivia') {
+        assert.ok(rig.joints.hairTail, 'Olivia should expose chignon bun joint');
+        assert.ok(meshCount >= 40, `Olivia should have full medical outfit + blaster parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_raiven') {
+        assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Raiven should expose articulated commander cape joints');
+        assert.ok(meshCount >= 45, `Raiven should have commander coat, medals, pauldrons & greatsword parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_omega') {
+        assert.ok(meshCount >= 45, `Omega should have mecha armor, arc reactor, rail-cannon & thruster parts, got ${meshCount}`);
       }
     } finally {
       rig.dispose();

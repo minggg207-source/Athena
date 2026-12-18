@@ -452,7 +452,10 @@ export function createChibiFaceTexture(style: ChibiFaceStyle): THREE.CanvasTextu
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -498,8 +501,8 @@ function applyStylizedRimShader(
       .replace(
         '#include <opaque_fragment>',
         `vec3 chibiViewDir = normalize( vViewPosition );
-        float chibiRim = pow( 1.0 - clamp( dot( normal, chibiViewDir ), 0.0, 1.0 ), 2.65 );
-        float chibiTopMask = smoothstep( -0.35, 0.78, normal.y );
+        float chibiRim = pow( 1.0 - clamp( dot( normal, chibiViewDir ), 0.0, 1.0 ), 2.8 );
+        float chibiTopMask = smoothstep( -0.32, 0.82, normal.y );
         outgoingLight += uChibiRimColor * ( chibiRim * chibiTopMask * uChibiRimStrength );
         outgoingLight = mix( outgoingLight, vec3( 1.15, 1.02, 0.96 ), clamp( uChibiHitFlash, 0.0, 1.0 ) * 0.72 );
         #include <opaque_fragment>`
@@ -532,38 +535,38 @@ export function createChibiMaterialSet(opts: {
   // Soft matte skin with subtle warm subsurface sheen (zero plastic gloss)
   const skin = new THREE.MeshPhysicalMaterial({
     color: opts.skinCss,
-    roughness: 0.78,
+    roughness: 0.72,
     metalness: 0.0,
-    sheen: 0.24,
-    sheenRoughness: 0.85,
-    sheenColor: new THREE.Color(0xfca5a5),
+    sheen: 0.28,
+    sheenRoughness: 0.78,
+    sheenColor: new THREE.Color(0xffb4a2),
   });
-  applyStylizedRimShader(skin, rimShared, 0.75, baseRimStrength);
+  applyStylizedRimShader(skin, rimShared, 0.78, baseRimStrength);
 
   // Silky stylized anime hair with directional sheen & subtle strand micro-grooves
-  const hairSheenColor = new THREE.Color(mixHex(opts.hairHex, 0xffffff, 0.42));
+  const hairSheenColor = new THREE.Color(mixHex(opts.hairHex, 0xffffff, 0.48));
   const hair = new THREE.MeshPhysicalMaterial({
     color: opts.hairHex,
-    roughness: 0.48,
+    roughness: 0.42,
     metalness: 0.02,
-    sheen: 0.65,
-    sheenRoughness: 0.36,
+    sheen: 0.76,
+    sheenRoughness: 0.32,
     sheenColor: hairSheenColor,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.58,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.44,
     ...(micro ? { bumpMap: micro.hairBump, bumpScale: 0.008 } : {}),
   });
-  applyStylizedRimShader(hair, rimShared, 1.05, baseRimStrength);
+  applyStylizedRimShader(hair, rimShared, 1.08, baseRimStrength);
 
   const hairHighlight = new THREE.MeshPhysicalMaterial({
     color: shiftHex(opts.hairHex, 1.32),
-    roughness: 0.4,
+    roughness: 0.36,
     metalness: 0.04,
-    sheen: 0.78,
-    sheenRoughness: 0.28,
-    sheenColor: new THREE.Color(mixHex(opts.hairHex, 0xffffff, 0.6)),
-    clearcoat: 0.18,
-    clearcoatRoughness: 0.46,
+    sheen: 0.84,
+    sheenRoughness: 0.25,
+    sheenColor: new THREE.Color(mixHex(opts.hairHex, 0xffffff, 0.64)),
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.38,
     ...(micro ? { bumpMap: micro.hairBump, bumpScale: 0.006 } : {}),
   });
   applyStylizedRimShader(hairHighlight, rimShared, 1.15, baseRimStrength);
@@ -571,54 +574,54 @@ export function createChibiMaterialSet(opts: {
   // Woven matte cloth materials (tactile sheen, zero plastic specular)
   const outfitPrimary = new THREE.MeshPhysicalMaterial({
     color: opts.outfitPrimaryHex,
-    roughness: 0.84,
+    roughness: 0.8,
     metalness: 0.04,
-    sheen: 0.52,
-    sheenRoughness: 0.72,
-    sheenColor: new THREE.Color(mixHex(opts.outfitPrimaryHex, 0xe2e8f0, 0.35)),
+    sheen: 0.58,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color(mixHex(opts.outfitPrimaryHex, 0xe2e8f0, 0.38)),
     ...(micro ? { roughnessMap: micro.weaveRoughness } : {}),
   });
   applyStylizedRimShader(outfitPrimary, rimShared, 1.1, baseRimStrength);
 
   const outfitSecondary = new THREE.MeshPhysicalMaterial({
     color: opts.outfitSecondaryHex,
-    roughness: 0.78,
+    roughness: 0.74,
     metalness: 0.06,
-    sheen: 0.56,
-    sheenRoughness: 0.66,
-    sheenColor: new THREE.Color(mixHex(opts.outfitSecondaryHex, 0xffffff, 0.38)),
+    sheen: 0.6,
+    sheenRoughness: 0.62,
+    sheenColor: new THREE.Color(mixHex(opts.outfitSecondaryHex, 0xffffff, 0.4)),
     ...(micro ? { roughnessMap: micro.weaveRoughness } : {}),
   });
   applyStylizedRimShader(outfitSecondary, rimShared, 1.05, baseRimStrength);
 
   const whiteFabric = new THREE.MeshPhysicalMaterial({
     color: opts.whiteFabricHex ?? 0xf8fafc,
-    roughness: 0.8,
+    roughness: 0.76,
     metalness: 0.02,
-    sheen: 0.45,
-    sheenRoughness: 0.68,
+    sheen: 0.48,
+    sheenRoughness: 0.64,
     sheenColor: new THREE.Color(0xffffff),
     ...(micro ? { roughnessMap: micro.weaveRoughness } : {}),
   });
-  applyStylizedRimShader(whiteFabric, rimShared, 0.65, baseRimStrength);
+  applyStylizedRimShader(whiteFabric, rimShared, 0.68, baseRimStrength);
 
   const accentColor = new THREE.MeshPhysicalMaterial({
     color: opts.accentColorHex ?? opts.outfitSecondaryHex,
-    roughness: 0.66,
+    roughness: 0.62,
     metalness: 0.1,
-    sheen: 0.48,
-    sheenRoughness: 0.55,
-    sheenColor: new THREE.Color(mixHex(opts.accentColorHex ?? opts.outfitSecondaryHex, 0xffffff, 0.45)),
+    sheen: 0.52,
+    sheenRoughness: 0.52,
+    sheenColor: new THREE.Color(mixHex(opts.accentColorHex ?? opts.outfitSecondaryHex, 0xffffff, 0.48)),
   });
-  applyStylizedRimShader(accentColor, rimShared, 0.95, baseRimStrength);
+  applyStylizedRimShader(accentColor, rimShared, 0.96, baseRimStrength);
 
   // Supple semi-matte leather
   const leather = new THREE.MeshPhysicalMaterial({
     color: opts.leatherHex ?? 0x3f2417,
-    roughness: 0.54,
-    metalness: 0.1,
-    sheen: 0.16,
-    sheenRoughness: 0.52,
+    roughness: 0.5,
+    metalness: 0.12,
+    sheen: 0.18,
+    sheenRoughness: 0.48,
     sheenColor: new THREE.Color(0x94a3b8),
     ...(micro ? { roughnessMap: micro.leatherRoughness } : {}),
   });
@@ -627,21 +630,25 @@ export function createChibiMaterialSet(opts: {
   // Brushed anisotropic gold & steel metals
   const trimGold = new THREE.MeshPhysicalMaterial({
     color: opts.trimGoldHex ?? 0xfbbf24,
-    roughness: 0.25,
-    metalness: 0.88,
-    anisotropy: 0.55,
+    roughness: 0.22,
+    metalness: 0.9,
+    anisotropy: 0.68,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.25,
     ...(micro ? { roughnessMap: micro.metalRoughness } : {}),
   });
-  applyStylizedRimShader(trimGold, rimShared, 0.6, baseRimStrength);
+  applyStylizedRimShader(trimGold, rimShared, 0.62, baseRimStrength);
 
   const steel = new THREE.MeshPhysicalMaterial({
     color: 0xe2e8f0,
-    roughness: 0.23,
-    metalness: 0.9,
-    anisotropy: 0.65,
+    roughness: 0.2,
+    metalness: 0.92,
+    anisotropy: 0.72,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.22,
     ...(micro ? { roughnessMap: micro.metalRoughness } : {}),
   });
-  applyStylizedRimShader(steel, rimShared, 0.65, baseRimStrength);
+  applyStylizedRimShader(steel, rimShared, 0.68, baseRimStrength);
 
   const emissiveAccent = new THREE.MeshStandardMaterial({
     color: opts.emissiveHex,

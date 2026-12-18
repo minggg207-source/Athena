@@ -321,10 +321,10 @@ export function buildAyumiChibiBody(
   diamondClasp.position.set(0, 0.37, 0.21);
   torso.add(diamondClasp);
 
-  // Floating Sculpted Beveled 'R' Grimoire orbiting right side
+  // Sculpted Beveled 'R' Grimoire strapped neatly to right hip satchel
   const tomeGrp = new THREE.Group();
-  tomeGrp.position.set(0.42, 0.42, 0.14);
-  tomeGrp.rotation.set(0.28, -0.45, 0.18);
+  tomeGrp.position.set(0.24, -0.02, 0.06);
+  tomeGrp.rotation.set(0.12, -Math.PI / 2 + 0.18, 0.16);
   const coverShape = new THREE.Shape();
   coverShape.moveTo(-0.085, -0.11);
   coverShape.lineTo(0.085, -0.11);
@@ -347,7 +347,7 @@ export function buildAyumiChibiBody(
   const runeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), mats.emissiveAccent);
   runeGem.position.z = 0.032;
   tomeGrp.add(cover, spine, pages, runeGem);
-  torso.add(tomeGrp);
+  pelvis.add(tomeGrp);
 
   // Black Cat Head with 3D Cat Ears + Pointy Starry Witch Hat perched cleanly behind ears
   const { headGroup, faceMesh } = createChibiSculptedHead(mats, { cat: true });
@@ -1430,5 +1430,828 @@ export function buildNahidaChibiBody(
 
   return { headMesh: faceMesh };
 }
+
+// ============================================================================
+// 13. OLIVIA — Medical Support Nurse with Medical Dart Blaster & Nurse Cap
+// ============================================================================
+export function buildOliviaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const darkTightsMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2f2f,
+    roughness: 0.72,
+    metalness: 0.04,
+  });
+
+  // Mint pleated underskirt peeking out below crisp white overskirt with gold piping
+  const underSkirt = createFlaredSkirt(mats.outfitSecondary, mats.outfitSecondary, 0.19, 0.36, 0.34);
+  underSkirt.position.y = 0.06;
+  pelvis.add(underSkirt);
+
+  const overSkirt = createFlaredSkirt(mats.outfitPrimary, mats.trimGold, 0.195, 0.34, 0.27);
+  overSkirt.position.y = 0.085;
+  pelvis.add(overSkirt);
+
+  // Subtle front split trim stripes framing the mint underskirt reveal
+  for (const side of [-1, 1] as const) {
+    const frontPiping = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.24, 0.025), mats.trimGold);
+    frontPiping.position.set(side * 0.052, -0.05, 0.255);
+    frontPiping.rotation.set(-0.34, side * 0.14, side * -0.14);
+    pelvis.add(frontPiping);
+  }
+
+  // Brown leather waist belt + diagonal cross-strap + gold buckle
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.206, 0.214, 0.052, 18), mats.leather);
+  belt.position.y = 0.078;
+  pelvis.add(belt);
+
+  const crossStrap = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.018, 8, 20), mats.leather);
+  crossStrap.rotation.set(Math.PI / 2 - 0.24, 0.18, 0.15);
+  crossStrap.position.y = 0.035;
+  pelvis.add(crossStrap);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.052, 0.028), mats.trimGold);
+  buckle.position.set(0, 0.078, 0.215);
+  pelvis.add(buckle);
+
+  // Two brown leather side medical pouches + two glowing mint potion vials at front hips
+  for (const side of [-1, 1] as const) {
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.075), mats.leather);
+    pouch.position.set(side * 0.235, 0.025, 0.04);
+    pouch.rotation.z = side * -0.18;
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.036, 0.08), mats.leather);
+    flap.position.set(side * 0.238, 0.068, 0.042);
+    const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.024), mats.trimGold);
+    clasp.position.set(side * 0.242, 0.045, 0.082);
+    pelvis.add(pouch, flap, clasp);
+
+    const vial = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.088, 10), mats.emissiveAccent);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.018, 10), mats.trimGold);
+    collar.position.y = 0.042;
+    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.02, 8), mats.leather);
+    cork.position.y = 0.058;
+    vial.add(glass, collar, cork);
+    vial.position.set(side * 0.135, 0.025, 0.21);
+    vial.rotation.set(-0.22, 0, side * -0.14);
+    pelvis.add(vial);
+  }
+
+  // Contoured white nurse tunic + standing collar + mint cravat bow + gold double-breasted buttons
+  torso.add(createContouredTorso(mats.outfitPrimary, mats.skin, mats.trimGold, false));
+
+  const standingCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.118, 0.056, 14), mats.whiteFabric);
+  standingCollar.position.y = 0.455;
+  torso.add(standingCollar);
+
+  const cravatBow = createRibbonBow(mats.outfitSecondary, 0.56);
+  cravatBow.position.set(0, 0.39, 0.178);
+  torso.add(cravatBow);
+
+  const pinCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.016), mats.trimGold);
+  const pinCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.036, 0.016), mats.trimGold);
+  pinCrossH.position.set(0, 0.39, 0.205);
+  pinCrossV.position.set(0, 0.39, 0.205);
+  torso.add(pinCrossH, pinCrossV);
+
+  for (let i = 0; i < 4; i++) {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), mats.trimGold);
+    btn.position.set(0.052, 0.31 - i * 0.072, 0.175 - Math.abs(i - 1.5) * 0.008);
+    torso.add(btn);
+  }
+
+  // Gentle face + chestnut brown hair + low chignon bun + folded white & mint Nurse Cap
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 0.98, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  // Soft low chignon hair bun at nape
+  const bunPivot = new THREE.Group();
+  bunPivot.name = 'chibi_hairTail';
+  bunPivot.position.set(0, 0.23, -0.35);
+  const bunBall = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), mats.hair);
+  bunBall.scale.set(1.12, 0.92, 0.88);
+  const bunBand = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.016, 8, 16), mats.outfitSecondary);
+  bunBand.rotation.x = Math.PI / 2;
+  bunPivot.add(bunBall, bunBand);
+  headGroup.add(bunPivot);
+  joints.hairTail = bunPivot;
+
+  // Classic crisp white Nurse Cap with mint-green band & medical cross crest
+  const nurseCap = new THREE.Group();
+  nurseCap.position.set(0, 0.675, -0.02);
+  nurseCap.rotation.x = -0.14;
+
+  const capBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.12), mats.whiteFabric);
+  capBody.position.y = 0.04;
+  const capArch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.21, 0.11, 14, 1, false, -Math.PI * 0.5, Math.PI),
+    mats.whiteFabric
+  );
+  capArch.rotation.y = Math.PI;
+  capArch.scale.set(1, 1, 0.45);
+  capArch.position.y = 0.055;
+
+  const capMintTrim = new THREE.Mesh(new THREE.BoxGeometry(0.386, 0.028, 0.128), mats.outfitSecondary);
+  capMintTrim.position.y = 0.098;
+
+  const capCrossFrame = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.022), mats.trimGold);
+  capCrossFrame.position.set(0, 0.045, 0.064);
+  const capCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.02, 0.028), mats.outfitSecondary);
+  const capCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.058, 0.028), mats.outfitSecondary);
+  capCrossH.position.set(0, 0.045, 0.068);
+  capCrossV.position.set(0, 0.045, 0.068);
+  nurseCap.add(capBody, capArch, capMintTrim, capCrossFrame, capCrossH, capCrossV);
+  headGroup.add(nurseCap);
+
+  // Short puff sleeves with mint cuffs + bare forearms + short white cuffed gloves + Medical Dart Blaster
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), mats.outfitPrimary);
+    puff.scale.set(1.0, 1.12, 1.0);
+    puff.position.y = -0.04;
+    const sleeveCuff = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.014, 8, 14), mats.outfitSecondary);
+    sleeveCuff.rotation.x = Math.PI / 2;
+    sleeveCuff.position.y = -0.11;
+    const shoulderBadge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.048, 0.048), mats.outfitSecondary);
+    shoulderBadge.position.set(side * 0.08, -0.03, 0);
+    armGrp.add(puff, sleeveCuff, shoulderBadge);
+
+    const lowerUpperArm = createSculptedLimbSegment(0.052, 0.046, 0.12, mats.skin);
+    lowerUpperArm.position.y = -0.22;
+    armGrp.add(lowerUpperArm);
+
+    fGrp.add(createSculptedLimbSegment(0.048, 0.042, 0.11, mats.skin));
+    const gloveSleeve = createSculptedLimbSegment(0.048, 0.044, 0.095, mats.whiteFabric);
+    gloveSleeve.position.y = -0.2;
+    fGrp.add(gloveSleeve);
+
+    const gloveCuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.01, 6, 14), mats.trimGold);
+    gloveCuff.rotation.x = Math.PI / 2;
+    gloveCuff.position.y = -0.105;
+    fGrp.add(gloveCuff);
+
+    const hand = createSculptedHand(mats.whiteFabric, mats.trimGold, side, side === 1);
+    hand.position.y = -0.2;
+    fGrp.add(hand);
+
+    if (side === 1) {
+      // Sculpted Medical Dart Blaster matching Olivia's reference artwork
+      const blaster = new THREE.Group();
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.16, 0.075), mats.steel);
+      grip.position.set(0, -0.06, -0.02);
+      grip.rotation.x = 0.25;
+
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.11, 0.34), mats.whiteFabric);
+      receiver.position.set(0, 0.045, 0.12);
+
+      const frameRail = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.048, 0.28), mats.steel);
+      frameRail.position.set(0, 0.015, 0.11);
+
+      const vialTank = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.22, 12), mats.emissiveAccent);
+      vialTank.rotation.x = Math.PI / 2;
+      vialTank.position.set(0, 0.065, 0.15);
+
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.17, 10), mats.steel);
+      scope.rotation.x = Math.PI / 2;
+      scope.position.set(0, 0.135, 0.1);
+      const scopeRing = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 6, 12), mats.trimGold);
+      scopeRing.position.set(0, 0.135, 0.185);
+
+      const nozzleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.055, 10), mats.trimGold);
+      nozzleCollar.rotation.x = Math.PI / 2;
+      nozzleCollar.position.set(0, 0.055, 0.31);
+
+      const dartNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.24, 10), mats.emissiveAccent);
+      dartNeedle.rotation.x = Math.PI / 2;
+      dartNeedle.position.set(0, 0.055, 0.45);
+
+      blaster.add(grip, receiver, frameRail, vialTank, scope, scopeRing, nozzleCollar, dartNeedle);
+      blaster.position.set(0.02, -0.04, 0.05);
+      blaster.rotation.set(0.08, 0.04, 0);
+      hand.add(blaster);
+    }
+  }
+
+  // Dark sheer brown-charcoal tights + low-cut brown Mary-Jane loafers
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), darkTightsMat));
+    legGrp.add(createSculptedLimbSegment(0.072, 0.058, 0.24, darkTightsMat));
+    shinGrp.add(createSculptedLimbSegment(0.058, 0.048, 0.2, darkTightsMat));
+
+    const shoe = new THREE.Group();
+    shoe.position.y = -0.2;
+    const shoeBody = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), mats.leather);
+    shoeBody.scale.set(0.95, 0.65, 1.55);
+    shoeBody.position.set(0, -0.025, 0.036);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.024, 0.175), darkTightsMat);
+    sole.position.set(0, -0.055, 0.036);
+    const ankleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.009, 6, 12), mats.leather);
+    ankleStrap.rotation.x = Math.PI / 2;
+    ankleStrap.position.set(0, 0.015, 0.005);
+    shoe.add(shoeBody, sole, ankleStrap);
+    shinGrp.add(shoe);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// ============================================================================
+// 14. RAIVEN — Royal Military Academy Commander with Massive Greatsword
+// ============================================================================
+export function buildRaivenChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  // 1. Pelvis, Heavy Brown Leather Belt, Steel Buckle, Hip Pouch & Split Coat-tails
+  const hipTrousers = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.195, 0.215, 0.16, 16),
+    mats.outfitPrimary
+  );
+  hipTrousers.position.y = 0.04;
+  pelvis.add(hipTrousers);
+
+  const belt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.212, 0.218, 0.068, 18),
+    mats.leather
+  );
+  belt.position.y = 0.055;
+  pelvis.add(belt);
+
+  const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.068, 0.032), mats.steel);
+  beltBuckle.position.set(0, 0.055, 0.214);
+  const buckleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.034, 0.036), mats.trimGold);
+  buckleTrim.position.set(0, 0.055, 0.216);
+  pelvis.add(beltBuckle, buckleTrim);
+
+  // Right-hip leather commander pouch
+  const hipPouch = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.115, 0.068), mats.leather);
+  hipPouch.position.set(0.205, 0.0, 0.055);
+  hipPouch.rotation.z = -0.14;
+  const pouchFlap = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.046, 0.072), mats.leather);
+  pouchFlap.position.set(0.208, 0.036, 0.058);
+  pouchFlap.rotation.z = -0.14;
+  const pouchClasp = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.018), mats.trimGold);
+  pouchClap(pouchClasp);
+  function pouchClap(m: THREE.Mesh) {
+    m.position.set(0.218, 0.012, 0.088);
+  }
+  pelvis.add(hipPouch, pouchFlap, pouchClasp);
+
+  // Side Coat Tails (static hip flaps with gold border)
+  for (const side of [-1, 1] as const) {
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0, 0.06);
+    tailShape.lineTo(side * 0.14, 0.04);
+    tailShape.lineTo(side * 0.18, -0.26);
+    tailShape.lineTo(side * 0.05, -0.3);
+    tailShape.lineTo(0, -0.22);
+    tailShape.closePath();
+    const tailGeo = new THREE.ExtrudeGeometry(tailShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.005,
+      bevelSegments: 2,
+    });
+    const tailMesh = new THREE.Mesh(tailGeo, mats.outfitPrimary);
+    tailMesh.position.set(side * 0.12, 0.02, -0.08);
+    tailMesh.rotation.y = side * -0.52;
+    pelvis.add(tailMesh);
+  }
+
+  // 2. Broad Tailored Double-Breasted Military Commander Coat + Scarf + Medals + Cross-Belt
+  const torsoGrp = createContouredTorso(mats.outfitPrimary, mats.skin, mats.trimGold, false);
+  torso.add(torsoGrp);
+
+  // Slate-blue tactical inner vest V-panel + neck scarf
+  const vestV = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.19, 4), mats.outfitSecondary);
+  vestV.rotation.set(Math.PI, Math.PI / 4, 0);
+  vestV.scale.set(1.0, 1.0, 0.38);
+  vestV.position.set(0, 0.34, 0.178);
+  torso.add(vestV);
+
+  // High military standing collar piped in gold
+  const highCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.122, 0.136, 0.095, 14, 1, true, Math.PI * 0.18, Math.PI * 1.64),
+    mats.outfitPrimary
+  );
+  highCollar.rotation.y = Math.PI;
+  highCollar.position.set(0, 0.455, 0.005);
+  const collarGoldTop = new THREE.Mesh(new THREE.TorusGeometry(0.123, 0.011, 6, 16), mats.trimGold);
+  collarGoldTop.rotation.x = Math.PI / 2;
+  collarGoldTop.position.set(0, 0.5, 0.005);
+  const collarScarf = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.026, 8, 16), mats.outfitSecondary);
+  collarScarf.rotation.x = Math.PI / 2;
+  collarScarf.position.set(0, 0.43, 0.012);
+  torso.add(highCollar, collarGoldTop, collarScarf);
+
+  // Gold coat lapel trim & 2 columns of 3 brass military buttons
+  for (const side of [-1, 1] as const) {
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.28, 0.018), mats.trimGold);
+    lapel.position.set(side * 0.068, 0.25, 0.192);
+    lapel.rotation.z = side * -0.1;
+    torso.add(lapel);
+
+    for (let r = 0; r < 3; r++) {
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.014, 10), mats.trimGold);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(side * 0.048, 0.31 - r * 0.085, 0.198);
+      torso.add(btn);
+    }
+  }
+
+  // 3 Left-Chest Military Ribbon Medals (Crimson / Gold / Cobalt)
+  const medalColors = [0xdc2626, 0xf59e0b, 0x2563eb];
+  for (let i = 0; i < 3; i++) {
+    const ribbonBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, 0.018, 0.014),
+      new THREE.MeshStandardMaterial({ color: medalColors[i], roughness: 0.45, metalness: 0.2 })
+    );
+    ribbonBar.position.set(-0.085 + i * 0.028, 0.34, 0.194);
+    const medalDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.01, 10), mats.trimGold);
+    medalDisc.rotation.x = Math.PI / 2;
+    medalDisc.position.set(-0.085 + i * 0.028, 0.315, 0.195);
+    torso.add(ribbonBar, medalDisc);
+  }
+
+  // Diagonal brown leather cross-chest belt with golden shoulder brooch
+  const crossStrap = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.44, 0.022), mats.leather);
+  crossStrap.position.set(0.01, 0.24, 0.184);
+  crossStrap.rotation.z = -0.68;
+  const shoulderBrooch = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), mats.trimGold);
+  shoulderBrooch.scale.set(1, 1, 0.45);
+  shoulderBrooch.position.set(0.145, 0.37, 0.155);
+  torso.add(crossStrap, shoulderBrooch);
+
+  // Flowing Tattered Commander Back Cape (split cloakL / cloakR joints on upper back)
+  for (const side of [-1, 1] as const) {
+    const capePivot = new THREE.Group();
+    capePivot.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    capePivot.position.set(side * 0.06, 0.43, -0.155);
+
+    const capeShape = new THREE.Shape();
+    capeShape.moveTo(0, 0.02);
+    capeShape.lineTo(side * 0.26, -0.05);
+    capeShape.lineTo(side * 0.34, -0.62);
+    capeShape.lineTo(side * 0.2, -0.55);
+    capeShape.lineTo(side * 0.11, -0.68);
+    capeShape.lineTo(0, -0.58);
+    capeShape.closePath();
+
+    const capeGeo = new THREE.ExtrudeGeometry(capeShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.005,
+      bevelSegments: 2,
+    });
+    const capeMesh = new THREE.Mesh(capeGeo, mats.outfitPrimary);
+    capeMesh.rotation.x = 0.24;
+    capeMesh.rotation.y = side * -0.12;
+    capePivot.add(capeMesh);
+
+    // Subtle slate-grey inner lining accent
+    const innerRim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.024), mats.trimGold);
+    innerRim.position.set(side * 0.12, -0.03, -0.01);
+    innerRim.rotation.z = side * -0.22;
+    capePivot.add(innerRim);
+
+    torso.add(capePivot);
+    if (side === -1) joints.cloakL = capePivot;
+    else joints.cloakR = capePivot;
+  }
+
+  // 3. Sculpted Rugged Head + Dark Charcoal Hair with Silvered Temples
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.0, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  const silverTempleMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.55,
+    metalness: 0.12,
+  });
+
+  const raivenCrownSpikes: Array<[number, number, number, number, number, number, number]> = [
+    [0, 0.72, -0.04, 0.15, 0.25, 0, -0.45],
+    [-0.17, 0.67, -0.08, 0.13, 0.24, 0.42, -0.42],
+    [0.17, 0.67, -0.08, 0.13, 0.24, -0.42, -0.42],
+    [0, 0.52, -0.34, 0.17, 0.26, 0, -1.0],
+    [-0.22, 0.38, -0.33, 0.13, 0.24, 0.38, -1.12],
+    [0.22, 0.38, -0.33, 0.13, 0.24, -0.38, -1.12],
+  ];
+  for (const [sx, sy, sz, sw, sh, rz, rx] of raivenCrownSpikes) {
+    const sp = createCurvedHairSpike(sw, sh, sw * 0.95, -rz * 0.03, -0.06, mats.hair);
+    sp.position.set(sx, sy, sz);
+    sp.rotation.set(rx, 0, rz);
+    headGroup.add(sp);
+  }
+
+  // Silvered temple side-swept hair streaks matching Raiven's 37-year-old look
+  for (const side of [-1, 1] as const) {
+    const templeStreak = createCurvedHairSpike(0.085, 0.22, 0.08, side * 0.04, -0.05, silverTempleMat);
+    templeStreak.position.set(side * 0.315, 0.45, 0.04);
+    templeStreak.rotation.set(-0.35, side * 0.25, side * -0.72);
+    headGroup.add(templeStreak);
+  }
+
+  // 4. Heavy Steel & Gold Shoulder Pauldrons, Arm Gauntlets & Massive Cyan-Core Greatsword
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    // Curved steel shoulder pauldron with gold border
+    const pauldron = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      mats.steel
+    );
+    pauldron.scale.set(1.12, 0.92, 1.08);
+    pauldron.position.set(side * 0.015, 0.03, 0);
+    pauldron.rotation.z = side * -0.28;
+    const pauldronRim = new THREE.Mesh(new THREE.TorusGeometry(0.106, 0.014, 6, 16), mats.trimGold);
+    pauldronRim.rotation.x = Math.PI / 2;
+    pauldronRim.position.set(side * 0.015, 0.018, 0);
+    pauldronRim.rotation.y = side * -0.28;
+    armGrp.add(pauldron, pauldronRim);
+
+    // Winged gold academy crest on right pauldron
+    if (side === 1) {
+      const wingCrest = createFeatheredWing(mats.trimGold, mats.trimGold, 1);
+      wingCrest.scale.setScalar(0.14);
+      wingCrest.position.set(0.08, 0.05, 0.06);
+      wingCrest.rotation.set(0.2, 0.85, -0.35);
+      armGrp.add(wingCrest);
+    }
+
+    // Military coat sleeve upper arm
+    armGrp.add(createSculptedLimbSegment(0.072, 0.062, 0.22, mats.outfitPrimary));
+
+    // Heavy steel-and-gold forearm gauntlet
+    fGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), mats.steel));
+    fGrp.add(createSculptedLimbSegment(0.066, 0.056, 0.2, mats.steel));
+    const gauntletTrim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.011, 6, 14), mats.trimGold);
+    gauntletTrim.rotation.x = Math.PI / 2;
+    gauntletTrim.position.y = -0.17;
+    fGrp.add(gauntletTrim);
+
+    const gloveHand = createSculptedHand(mats.leather, mats.skin, side, side === 1);
+    gloveHand.position.y = -0.2;
+    fGrp.add(gloveHand);
+
+    // Massive Two-Handed Greatsword (Trọng kiếm lớn) in right hand
+    if (side === 1) {
+      const greatsword = new THREE.Group();
+
+      // Heavy pommel + long two-handed leather hilt
+      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), mats.trimGold);
+      pommel.position.y = -0.2;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.3, 10), mats.leather);
+      grip.position.y = -0.05;
+      const gripRing = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.008, 6, 12), mats.trimGold);
+      gripRing.rotation.x = Math.PI / 2;
+      gripRing.position.y = -0.05;
+
+      // Swept Golden Winged Crossguard + Cyan Focus Crystal Core
+      const guardShape = new THREE.Shape();
+      guardShape.moveTo(-0.2, 0.06);
+      guardShape.quadraticCurveTo(-0.09, 0.01, 0, 0.05);
+      guardShape.quadraticCurveTo(0.09, 0.01, 0.2, 0.06);
+      guardShape.quadraticCurveTo(0.14, 0.14, 0, 0.155);
+      guardShape.quadraticCurveTo(-0.14, 0.14, -0.2, 0.06);
+      const guardGeo = new THREE.ExtrudeGeometry(guardShape, {
+        depth: 0.054,
+        bevelEnabled: true,
+        bevelThickness: 0.009,
+        bevelSize: 0.008,
+        bevelSegments: 2,
+      });
+      guardGeo.center();
+      const guard = new THREE.Mesh(guardGeo, mats.trimGold);
+      guard.position.y = 0.115;
+
+      const coreGemFront = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 0), mats.emissiveAccent);
+      coreGemFront.scale.set(0.95, 1.35, 0.6);
+      coreGemFront.position.set(0, 0.12, 0.028);
+      const coreGemBack = coreGemFront.clone();
+      coreGemBack.position.z = -0.028;
+
+      // Broad Heavy Beveled Greatsword Blade
+      const bladeShape = new THREE.Shape();
+      bladeShape.moveTo(-0.095, 0.13);
+      bladeShape.lineTo(-0.105, 0.96);
+      bladeShape.lineTo(0, 1.28);
+      bladeShape.lineTo(0.105, 0.96);
+      bladeShape.lineTo(0.095, 0.13);
+      bladeShape.closePath();
+
+      const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+        depth: 0.032,
+        bevelEnabled: true,
+        bevelThickness: 0.01,
+        bevelSize: 0.008,
+        bevelSegments: 2,
+      });
+      bladeGeo.translate(0, 0, -0.016);
+      bladeGeo.rotateY(Math.PI / 2);
+      const blade = new THREE.Mesh(bladeGeo, mats.steel);
+
+      // Glowing cyan fuller channel down center of greatsword
+      const fullerGlow = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.84, 0.036), mats.emissiveAccent);
+      fullerGlow.position.y = 0.62;
+      const goldSpine = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.42, 0.052), mats.trimGold);
+      goldSpine.position.y = 0.34;
+
+      greatsword.add(pommel, grip, gripRing, guard, coreGemFront, coreGemBack, blade, fullerGlow, goldSpine);
+      greatsword.position.set(0.02, -0.04, 0.04);
+      greatsword.rotation.set(Math.PI * 0.54, 0.18, -0.2);
+      gloveHand.add(greatsword);
+    }
+  }
+
+  // 5. Charcoal Trousers + Thigh Straps + Steel-Gold Knee Pads & Shin Greaves + Brown Combat Boots
+  attachStandardLeg(legL, shinL, mats.outfitPrimary, mats.leather, mats.outfitSecondary, mats.trimGold, 0.2);
+  attachStandardLeg(legR, shinR, mats.outfitPrimary, mats.leather, mats.outfitSecondary, mats.trimGold, 0.2);
+
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    const thighStrap = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 6, 14), mats.leather);
+    thighStrap.rotation.x = Math.PI / 2;
+    thighStrap.position.y = -0.11;
+    legGrp.add(thighStrap);
+
+    const kneeArmor = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.065), mats.steel);
+    kneeArmor.position.set(0, 0.01, 0.045);
+    const kneeGold = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.024, 0.068), mats.trimGold);
+    kneeGold.position.set(0, 0.046, 0.046);
+    const shinGreave = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.15, 0.055), mats.steel);
+    shinGreave.position.set(0, -0.11, 0.045);
+    shinGrp.add(kneeArmor, kneeGold, shinGreave);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// ============================================================================
+// 15. OMEGA — Norman Mechanical Transforming Automaton (Mecha Armor & Rail-Cannon)
+// ============================================================================
+export function buildOmegaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  // 1. Armored Mechanical Pelvis, Hip Tassets & Gold Front Belt Emblem
+  const pelvisCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.185, 0.205, 0.16, 12),
+    mats.outfitSecondary
+  );
+  pelvisCore.position.y = 0.04;
+  pelvis.add(pelvisCore);
+
+  const waistBelt = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.068, 0.34), mats.outfitPrimary);
+  waistBelt.position.y = 0.06;
+  pelvis.add(waistBelt);
+
+  const codpiece = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.14), mats.outfitPrimary);
+  codpiece.position.set(0, 0.02, 0.145);
+  const codpieceGold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.045), mats.trimGold);
+  codpieceGold.position.set(0, 0.08, 0.195);
+  const codpieceCore = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.06, 0.025), mats.emissiveAccent);
+  codpieceCore.position.set(0, 0.015, 0.208);
+  pelvis.add(codpiece, codpieceGold, codpieceCore);
+
+  for (const side of [-1, 1] as const) {
+    const tasset = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.19, 0.26), mats.outfitPrimary);
+    tasset.position.set(side * 0.225, 0.0, 0.01);
+    tasset.rotation.z = side * -0.22;
+    const tassetGold = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.27), mats.trimGold);
+    tassetGold.position.set(side * 0.275, -0.01, 0.01);
+    tassetGold.rotation.z = side * -0.22;
+    const hipTrim = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.05, 0.05), mats.emissiveAccent);
+    hipTrim.position.set(side * 0.16, 0.06, 0.175);
+    pelvis.add(tasset, tassetGold, hipTrim);
+  }
+
+  // 2. Layered Titanium-White & Gunmetal Mech Torso + Central Cyan Arc Reactor + Jet Thruster Pack + Shoulder Rail-Cannon
+  const innerSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.135, 0.42, 12), mats.outfitSecondary);
+  innerSpine.position.y = 0.22;
+  torso.add(innerSpine);
+
+  const upperChest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.34), mats.outfitPrimary);
+  upperChest.position.set(0, 0.32, 0.01);
+  torso.add(upperChest);
+
+  // Angled chest armor plates framing the Arc Reactor
+  for (const side of [-1, 1] as const) {
+    const pecPlate = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.17, 0.09), mats.whiteFabric);
+    pecPlate.position.set(side * 0.125, 0.33, 0.16);
+    pecPlate.rotation.y = side * -0.22;
+    const pecGold = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.026, 0.096), mats.trimGold);
+    pecGold.position.set(side * 0.125, 0.415, 0.162);
+    pecGold.rotation.y = side * -0.22;
+    const ribVent = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.024, 0.04), mats.emissiveAccent);
+    ribVent.position.set(side * 0.13, 0.18, 0.145);
+    ribVent.rotation.z = side * 0.26;
+    torso.add(pecPlate, pecGold, ribVent);
+  }
+
+  // Collar yoke & glowing cyan Arc Reactor chest core
+  const collarYoke = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.032, 8, 16), mats.trimGold);
+  collarYoke.rotation.x = Math.PI / 2;
+  collarYoke.position.y = 0.455;
+  const reactorBezel = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.02, 10, 20), mats.trimGold);
+  reactorBezel.position.set(0, 0.31, 0.188);
+  const reactorSteelRing = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 20), mats.outfitSecondary);
+  reactorSteelRing.position.set(0, 0.31, 0.194);
+  const reactorCore = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 12), mats.emissiveAccent);
+  reactorCore.scale.set(1, 1, 0.48);
+  reactorCore.position.set(0, 0.31, 0.195);
+  torso.add(collarYoke, reactorBezel, reactorSteelRing, reactorCore);
+
+  // Twin Boost Jet Thruster Backpack (Chibi back thrusters)
+  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.16), mats.outfitSecondary);
+  backpack.position.set(0, 0.32, -0.2);
+  torso.add(backpack);
+  for (const side of [-1, 1] as const) {
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.08, 0.18, 10), mats.outfitPrimary);
+    pod.position.set(side * 0.12, 0.28, -0.26);
+    pod.rotation.x = 0.42;
+    const nozzleGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.04, 10), mats.emissiveAccent);
+    nozzleGlow.position.set(side * 0.12, 0.19, -0.3);
+    nozzleGlow.rotation.x = 0.42;
+    torso.add(pod, nozzleGlow);
+  }
+
+  // Right-Shoulder Heavy Rail-Cannon (Pháo trụ trên vai phải)
+  const shoulderCannon = new THREE.Group();
+  shoulderCannon.position.set(0.24, 0.46, -0.14);
+
+  const cannonMount = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.14), mats.outfitSecondary);
+  cannonMount.position.set(0, 0.04, -0.02);
+  const cannonReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.36), mats.outfitPrimary);
+  cannonReceiver.position.set(0, 0.13, 0.08);
+  const cannonGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.138, 0.04, 0.26), mats.trimGold);
+  cannonGoldTrim.position.set(0, 0.18, 0.08);
+  const cannonBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 0.42, 12), mats.outfitSecondary);
+  cannonBarrel.rotation.x = Math.PI / 2;
+  cannonBarrel.position.set(0, 0.135, 0.38);
+  const cannonJacket = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.11, 0.22), mats.whiteFabric);
+  cannonJacket.position.set(0, 0.135, 0.32);
+  const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.014, 8, 16), mats.emissiveAccent);
+  muzzleRing.position.set(0, 0.135, 0.59);
+  const muzzleCore = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), mats.emissiveAccent);
+  muzzleCore.position.set(0, 0.135, 0.575);
+  shoulderCannon.add(cannonMount, cannonReceiver, cannonGoldTrim, cannonBarrel, cannonJacket, muzzleRing, muzzleCore);
+  shoulderCannon.rotation.set(0.06, -0.08, -0.04);
+  torso.add(shoulderCannon);
+
+  // 3. Sculpted Mecha Helmet over Head (maintaining headMesh contract while concealing organic face)
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+
+  const helmetDome = new THREE.Mesh(new THREE.SphereGeometry(0.415, 22, 18), mats.outfitPrimary);
+  helmetDome.scale.set(1.03, 1.0, 1.04);
+  helmetDome.position.set(0, 0.34, 0);
+  headGroup.add(helmetDome);
+
+  // Recessed gunmetal mecha faceplate with glowing cyan twin optic visor slits & chin guard
+  const faceMask = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.29, 0.16), mats.outfitSecondary);
+  faceMask.position.set(0, 0.28, 0.34);
+  headGroup.add(faceMask);
+
+  const browRidge = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.11, 0.2), mats.whiteFabric);
+  browRidge.position.set(0, 0.45, 0.34);
+  const foreheadCrest = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.18), mats.outfitPrimary);
+  foreheadCrest.position.set(0, 0.54, 0.32);
+  const foreheadGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.056, 0), mats.emissiveAccent);
+  foreheadGem.scale.set(0.8, 1.25, 0.65);
+  foreheadGem.position.set(0, 0.5, 0.415);
+  const chinGuard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.18), mats.outfitPrimary);
+  chinGuard.position.set(0, 0.12, 0.36);
+  const chinGold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.045, 0.19), mats.trimGold);
+  chinGold.position.set(0, 0.11, 0.365);
+  headGroup.add(browRidge, foreheadCrest, foreheadGem, chinGuard, chinGold);
+
+  for (const side of [-1, 1] as const) {
+    // Glowing cyan angular optic visor eyes
+    const opticEye = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.048, 0.05), mats.emissiveAccent);
+    opticEye.position.set(side * 0.115, 0.32, 0.415);
+    opticEye.rotation.z = side * 0.16;
+
+    // Cheek ear pods + swept V-crest antennae
+    const earPod = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.09, 12), mats.outfitSecondary);
+    earPod.rotation.z = Math.PI / 2;
+    earPod.position.set(side * 0.41, 0.31, 0.04);
+    const earGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10), mats.emissiveAccent);
+    earGlow.rotation.z = Math.PI / 2;
+    earGlow.position.set(side * 0.415, 0.31, 0.04);
+
+    const antenna = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 6), mats.whiteFabric);
+    antenna.position.set(side * 0.38, 0.54, 0.08);
+    antenna.rotation.z = side * -0.22;
+    antenna.rotation.x = -0.18;
+    const antennaBase = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 0.08), mats.trimGold);
+    antennaBase.position.set(side * 0.37, 0.42, 0.06);
+    headGroup.add(opticEye, earPod, earGlow, antenna, antennaBase);
+  }
+
+  // 4. Heavy Shoulder Pauldrons with Cyan Cores, Gunmetal Pistons & Armored Mech Gauntlets
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    const pauldron = new THREE.Mesh(
+      new THREE.SphereGeometry(0.145, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      mats.outfitPrimary
+    );
+    pauldron.scale.set(1.16, 0.96, 1.12);
+    pauldron.position.set(side * 0.02, 0.02, 0);
+    pauldron.rotation.z = side * -0.32;
+
+    const pauldronTrim = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.018, 8, 16), mats.trimGold);
+    pauldronTrim.rotation.x = Math.PI / 2;
+    pauldronTrim.position.set(side * 0.02, 0.012, 0);
+    pauldronTrim.rotation.y = side * -0.32;
+
+    const shoulderCoreBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.04, 12), mats.trimGold);
+    shoulderCoreBezel.rotation.z = Math.PI / 2;
+    shoulderCoreBezel.position.set(side * 0.145, -0.005, 0.02);
+
+    const shoulderCore = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.05, 12), mats.emissiveAccent);
+    shoulderCore.rotation.z = Math.PI / 2;
+    shoulderCore.position.set(side * 0.15, -0.005, 0.02);
+
+    armGrp.add(pauldron, pauldronTrim, shoulderCoreBezel, shoulderCore);
+
+    // Gunmetal articulated bicep cylinder
+    armGrp.add(createSculptedLimbSegment(0.072, 0.062, 0.22, mats.outfitSecondary));
+
+    // White & gold armored mech gauntlet + forearm energy node
+    fGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), mats.outfitSecondary));
+    fGrp.add(createSculptedLimbSegment(0.078, 0.068, 0.2, mats.outfitPrimary));
+
+    const cuffGold = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), mats.trimGold);
+    cuffGold.rotation.x = Math.PI / 2;
+    cuffGold.position.y = -0.17;
+    const wristNode = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, 0.04), mats.emissiveAccent);
+    wristNode.position.set(side * 0.065, -0.1, 0.015);
+    fGrp.add(cuffGold, wristNode);
+
+    const mechFist = createSculptedHand(mats.outfitSecondary, mats.outfitPrimary, side, false);
+    mechFist.scale.setScalar(1.16);
+    mechFist.position.y = -0.2;
+    fGrp.add(mechFist);
+  }
+
+  // 5. Heavy Armored Mech Thighs, Gold-Trimmed Knees, Greaves & Wide Robotic Sabatons
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), mats.outfitSecondary));
+    legGrp.add(createSculptedLimbSegment(0.095, 0.08, 0.24, mats.outfitPrimary));
+
+    const thighVent = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.04), mats.emissiveAccent);
+    thighVent.position.set(0, -0.1, 0.082);
+    legGrp.add(thighVent);
+
+    const kneeGuard = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.105, 0.075), mats.outfitPrimary);
+    kneeGuard.position.set(0, 0.015, 0.055);
+    const kneeGold = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.028, 0.08), mats.trimGold);
+    kneeGold.position.set(0, 0.055, 0.056);
+
+    const shinArmor = createSculptedLimbSegment(0.082, 0.07, 0.21, mats.outfitPrimary);
+    const shinPlate = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.16, 0.068), mats.whiteFabric);
+    shinPlate.position.set(0, -0.1, 0.05);
+    const ankleNode = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.14, 10), mats.emissiveAccent);
+    ankleNode.rotation.z = Math.PI / 2;
+    ankleNode.position.set(0, -0.175, 0.01);
+
+    const mechBoot = createSculptedChibiBoot(mats.outfitSecondary, mats.leather, mats.steel, 0.12);
+    mechBoot.scale.set(1.12, 1.0, 1.14);
+    mechBoot.position.y = -0.04;
+    shinGrp.add(kneeGuard, kneeGold, shinArmor, shinPlate, ankleNode, mechBoot);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+
+
 
 

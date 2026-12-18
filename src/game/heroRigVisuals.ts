@@ -12,74 +12,28 @@ export interface HeroVisualRigRefs {
   legR: THREE.Mesh;
   wingL?: THREE.Group;
   wingR?: THREE.Group;
-  angelHalo?: THREE.Group;
-  angelFeathers?: THREE.Mesh[];
-  angelGroundAura?: THREE.Mesh;
-  alanSandAura?: THREE.Mesh;
-  alanEmbers?: THREE.Mesh[];
-  sealOrbs: THREE.Mesh[];
-  sakuraPetals: THREE.Mesh[];
-
-  // Akachi
-  akachiAuraRing?: THREE.Mesh;
-  akachiAuraMat?: THREE.MeshBasicMaterial;
-  akachiPebbles?: THREE.Mesh[];
-  akachiDangerFlames?: THREE.Mesh[];
 
   // Ayumi
   ayumiBroom?: THREE.Group;
-  ayumiBook?: THREE.Group;
-  ayumiPaws?: THREE.Mesh[];
-  ayumiStardust?: THREE.Mesh[];
 
   // Babara
   babaraBook?: THREE.Group;
-  babaraNotes?: THREE.Mesh[];
-  babaraCrosses?: THREE.Group[];
-  babaraRibbon?: THREE.Mesh;
-
-  // Butterfly
-  butterflyAura?: THREE.Mesh;
-  butterflies?: Array<{ grp: THREE.Group; wingL: THREE.Mesh; wingR: THREE.Mesh }>;
 
   // Captain
   captainFoldedPack?: THREE.Group;
   captainHandCannon?: THREE.Group;
-  captainHexOrbital?: THREE.Group;
   captainFrontShield?: THREE.Mesh;
-  captainTechAura?: THREE.Mesh;
-
-  // Caroline
-  carolineRibbon?: THREE.Mesh;
-  carolineRoses?: THREE.Mesh[];
-  carolineAfterimage?: THREE.Group;
-
-  // Koichi
-  koichiRadar?: THREE.Mesh;
-  koichiIdleTrap?: THREE.Group;
-  koichiAmmoShells?: THREE.Group[];
 
   // Minh Ý
   minhyParasolArmPivot?: THREE.Group;
-  minhySakuraCrest?: THREE.Mesh;
-  minhyTalismans?: THREE.Mesh[];
-  minhyGroundAura?: THREE.Mesh;
 
-  // Musa
-  musaClefHalo?: THREE.Mesh;
-  musaNotes?: THREE.Mesh[];
-  musaSonicRing?: THREE.Mesh;
+  // Raiven
+  raivenMarchShield?: THREE.Mesh;
 
-  // Nahida
-  nahidaGroundAura?: THREE.Mesh;
-  nahidaCrystals?: THREE.Mesh[];
-  nahidaFeathers?: THREE.Mesh[];
-
-  // Shared Status Overlays
-  stunCrown?: THREE.Group;
-  slowRing?: THREE.Mesh;
-  charmHalo?: THREE.Group;
-  evadeAfterimage?: THREE.Group;
+  // Omega
+  omegaArmShield?: THREE.Mesh;
+  omegaDefenseShieldL?: THREE.Mesh;
+  omegaDefenseShieldR?: THREE.Mesh;
 }
 
 export interface SharedHeroAssetBank {
@@ -99,6 +53,8 @@ export interface SharedHeroAssetBank {
   reticleTex: THREE.CanvasTexture;
   heartTex: THREE.CanvasTexture;
   flameAuraTex: THREE.CanvasTexture;
+  medCrossTex: THREE.CanvasTexture;
+  medReticleTex: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -543,6 +499,59 @@ export function createSharedHeroAssetBank(): SharedHeroAssetBank {
     return toTex(c, sharedTextures);
   })();
 
+  // 16. Mint Medical Cross (Olivia)
+  const medCrossTex = (() => {
+    const [c, ctx] = makeCanvas(128);
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 56);
+    g.addColorStop(0, 'rgba(110, 231, 183, 0.85)');
+    g.addColorStop(0.55, 'rgba(52, 211, 153, 0.3)');
+    g.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(64, 64, 56, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(50, 22);
+    ctx.lineTo(78, 22);
+    ctx.lineTo(78, 50);
+    ctx.lineTo(106, 50);
+    ctx.lineTo(106, 78);
+    ctx.lineTo(78, 78);
+    ctx.lineTo(78, 106);
+    ctx.lineTo(50, 106);
+    ctx.lineTo(50, 78);
+    ctx.lineTo(22, 78);
+    ctx.lineTo(22, 50);
+    ctx.lineTo(50, 50);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    return toTex(c, sharedTextures);
+  })();
+
+  // 17. Mint Medical Target Reticle (Olivia)
+  const medReticleTex = (() => {
+    const [c, ctx] = makeCanvas(128);
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(64, 64, 42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#d1fae5';
+    ctx.lineWidth = 3;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(64 + dx * 20, 64 + dy * 20);
+      ctx.lineTo(64 + dx * 54, 64 + dy * 54);
+      ctx.stroke();
+    }
+    return toTex(c, sharedTextures);
+  })();
+
   return {
     sharedTextures,
     pawTex,
@@ -560,6 +569,8 @@ export function createSharedHeroAssetBank(): SharedHeroAssetBank {
     reticleTex,
     heartTex,
     flameAuraTex,
+    medCrossTex,
+    medReticleTex,
     dispose: () => {
       for (const tex of sharedTextures) {
         tex.dispose();
@@ -846,158 +857,8 @@ export function attachDetailedHeroWeaponAndExtras(params: {
     }
   }
 
-  // 2. Signature Orbiting / Ground / Status Auras (works identically for both procedural & GLB heroes)
-  if (tid === 'char_akachi') {
-    const auraMat = new THREE.MeshBasicMaterial({
-      map: assets.flameAuraTex,
-      color: 0xfbbf24,
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
-    const aura = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), auraMat);
-    aura.rotation.x = -Math.PI / 2;
-    aura.position.y = 0.058;
-    root.add(aura);
-    rig.akachiAuraRing = aura;
-    rig.akachiAuraMat = auraMat;
-
-    const pebGeo = new THREE.DodecahedronGeometry(0.075, 0);
-    const pebMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
-    rig.akachiPebbles = [];
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(pebGeo, pebMat);
-      root.add(m);
-      rig.akachiPebbles.push(m);
-    }
-
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 });
-    const flameGeo = new THREE.ConeGeometry(0.09, 0.42, 5);
-    rig.akachiDangerFlames = [];
-    for (let i = 0; i < 5; i++) {
-      const f = new THREE.Mesh(flameGeo, flameMat);
-      f.visible = false;
-      root.add(f);
-      rig.akachiDangerFlames.push(f);
-    }
-  } else if (tid === 'char_ayumi') {
-    const book = createOpenBookGroup(assets.bookRTex, 0x6366f1);
-    root.add(book);
-    rig.ayumiBook = book;
-
-    const pawMat = new THREE.MeshBasicMaterial({
-      map: assets.pawTex,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    rig.ayumiPaws = [];
-    for (let i = 0; i < 3; i++) {
-      const paw = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), pawMat);
-      root.add(paw);
-      rig.ayumiPaws.push(paw);
-    }
-
-    const starMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85 });
-    rig.ayumiStardust = [];
-    for (let i = 0; i < 4; i++) {
-      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), starMat);
-      root.add(star);
-      rig.ayumiStardust.push(star);
-    }
-  } else if (tid === 'char_babara') {
-    const ribbon = new THREE.Mesh(
-      new THREE.TorusGeometry(1.02, 0.028, 6, 32, Math.PI * 1.45),
-      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.62 })
-    );
-    ribbon.rotation.x = Math.PI / 2 - 0.25;
-    ribbon.position.y = 0.84;
-    root.add(ribbon);
-    rig.babaraRibbon = ribbon;
-
-    const noteMat = new THREE.MeshBasicMaterial({
-      map: assets.noteTex,
-      transparent: true,
-      opacity: 0.82,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    rig.babaraNotes = [];
-    for (let i = 0; i < 4; i++) {
-      const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), noteMat);
-      root.add(nm);
-      rig.babaraNotes.push(nm);
-    }
-
-    rig.babaraCrosses = [];
-    for (let i = 0; i < 3; i++) {
-      const cross = createPlusSignGroup(0x4ade80, 0.86);
-      root.add(cross);
-      rig.babaraCrosses.push(cross);
-    }
-  } else if (tid === 'char_butterfly') {
-    const aura = new THREE.Mesh(
-      new THREE.RingGeometry(0.78, 1.02, 24),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.44,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      })
-    );
-    aura.rotation.x = -Math.PI / 2;
-    aura.position.y = 0.056;
-    root.add(aura);
-    rig.butterflyAura = aura;
-
-    const wingMat = new THREE.MeshBasicMaterial({
-      map: assets.butterflyWingTex,
-      transparent: true,
-      opacity: 0.88,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const wingGeo = new THREE.PlaneGeometry(0.22, 0.22);
-    rig.butterflies = [];
-    for (let i = 0; i < 4; i++) {
-      const bGrp = new THREE.Group();
-      const wL = new THREE.Mesh(wingGeo, wingMat);
-      wL.position.x = -0.1;
-      wL.rotation.y = Math.PI;
-      const wR = new THREE.Mesh(wingGeo, wingMat);
-      wR.position.x = 0.1;
-      bGrp.add(wL, wR);
-      root.add(bGrp);
-      rig.butterflies.push({ grp: bGrp, wingL: wL, wingR: wR });
-    }
-  } else if (tid === 'char_captain') {
-    const hexOrbital = new THREE.Group();
-    const panelMat = new THREE.MeshBasicMaterial({
-      map: assets.hexShieldTex,
-      transparent: true,
-      opacity: 0.44,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    for (let i = 0; i < 2; i++) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), panelMat);
-      const a = i * Math.PI;
-      p.position.set(Math.cos(a) * 1.14, 0.88, Math.sin(a) * 1.14);
-      p.lookAt(0, 0.88, 0);
-      hexOrbital.add(p);
-    }
-    root.add(hexOrbital);
-    rig.captainHexOrbital = hexOrbital;
-
+  // 2. Physical Combat Transformation Shields (body-attached only, zero orbiting props)
+  if (tid === 'char_captain') {
     const frontShield = new THREE.Mesh(
       new THREE.PlaneGeometry(1.28, 1.32),
       new THREE.MeshBasicMaterial({
@@ -1012,304 +873,66 @@ export function attachDetailedHeroWeaponAndExtras(params: {
     frontShield.visible = false;
     bodyPivot.add(frontShield);
     rig.captainFrontShield = frontShield;
-
-    const techAura = new THREE.Mesh(
-      new THREE.RingGeometry(0.76, 0.98, 6),
-      new THREE.MeshBasicMaterial({
-        color: 0x06b6d4,
-        transparent: true,
-        opacity: 0.48,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      })
-    );
-    techAura.rotation.x = -Math.PI / 2;
-    techAura.position.y = 0.056;
-    root.add(techAura);
-    rig.captainTechAura = techAura;
-  } else if (tid === 'char_caroline') {
-    const ribbon = new THREE.Mesh(
-      new THREE.TorusGeometry(0.98, 0.036, 6, 30, Math.PI * 1.55),
-      new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.64 })
-    );
-    ribbon.rotation.x = Math.PI / 2 - 0.3;
-    ribbon.position.y = 0.7;
-    root.add(ribbon);
-    rig.carolineRibbon = ribbon;
-
-    const petalMat = new THREE.MeshBasicMaterial({
-      map: assets.rosePetalTex,
-      transparent: true,
-      opacity: 0.86,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    rig.carolineRoses = [];
-    for (let i = 0; i < 6; i++) {
-      const pet = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), petalMat);
-      root.add(pet);
-      rig.carolineRoses.push(pet);
-    }
-  } else if (tid === 'char_koichi') {
-    const radar = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.38, 1.38),
-      new THREE.MeshBasicMaterial({
-        map: assets.radarArcTex,
-        transparent: true,
-        opacity: 0.54,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    radar.rotation.order = 'YXZ';
-    radar.position.set(0, 0.42, 0.56);
-    radar.rotation.y = -Math.PI / 2;
-    radar.rotation.x = -Math.PI / 2 + 0.36;
-    bodyPivot.add(radar);
-    rig.koichiRadar = radar;
-
-    const idleTrap = createBombTrapGroup(0.75);
-    idleTrap.position.set(-0.78, 0.02, 0.62);
-    root.add(idleTrap);
-    rig.koichiIdleTrap = idleTrap;
-
-    rig.koichiAmmoShells = [];
-    for (let i = 0; i < 3; i++) {
-      const shell = createAmmoShellGroup(0.85);
-      root.add(shell);
-      rig.koichiAmmoShells.push(shell);
-    }
-  } else if (tid === 'char_minhy') {
-    const crest = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, 0.42),
-      new THREE.MeshBasicMaterial({
-        map: assets.sakuraFlowerTex,
-        transparent: true,
-        opacity: 0.95,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    crest.position.set(-0.74, 1.48, 0.12);
-    root.add(crest);
-    rig.minhySakuraCrest = crest;
-
-    const ofudaMat = new THREE.MeshBasicMaterial({
-      map: assets.ofudaTex,
-      transparent: true,
-      opacity: 0.84,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    rig.minhyTalismans = [];
-    for (let i = 0; i < 4; i++) {
-      const ofuda = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.31), ofudaMat);
-      root.add(ofuda);
-      rig.minhyTalismans.push(ofuda);
-    }
-
-    const groundAura = new THREE.Mesh(
-      new THREE.RingGeometry(0.76, 0.98, 28),
-      new THREE.MeshBasicMaterial({
-        color: 0xf472b6,
-        transparent: true,
-        opacity: 0.4,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      })
-    );
-    groundAura.rotation.x = -Math.PI / 2;
-    groundAura.position.y = 0.056;
-    root.add(groundAura);
-    rig.minhyGroundAura = groundAura;
-  } else if (tid === 'char_musa') {
-    const clef = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.48, 0.48),
-      new THREE.MeshBasicMaterial({
-        map: assets.clefTex,
-        transparent: true,
-        opacity: 0.94,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    clef.position.set(0.76, 1.44, 0.1);
-    root.add(clef);
-    rig.musaClefHalo = clef;
-
-    const noteMat = new THREE.MeshBasicMaterial({
-      map: assets.noteTex,
-      transparent: true,
-      opacity: 0.86,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    rig.musaNotes = [];
-    for (let i = 0; i < 4; i++) {
-      const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), noteMat);
-      root.add(nm);
-      rig.musaNotes.push(nm);
-    }
-
-    const sonicRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.76, 0.98, 28),
+  } else if (tid === 'char_raiven') {
+    const marchShield = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 22, 16, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.2, Math.PI * 0.62),
       new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.3,
         side: THREE.DoubleSide,
         depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
       })
     );
-    sonicRing.rotation.x = -Math.PI / 2;
-    sonicRing.position.y = 0.056;
-    root.add(sonicRing);
-    rig.musaSonicRing = sonicRing;
-  } else if (tid === 'char_nahida') {
-    const sunRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.76, 1.0, 28),
-      new THREE.MeshBasicMaterial({
-        color: 0xfbbf24,
-        transparent: true,
-        opacity: 0.46,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      })
-    );
-    sunRing.rotation.x = -Math.PI / 2;
-    sunRing.position.y = 0.056;
-    root.add(sunRing);
-    rig.nahidaGroundAura = sunRing;
-
-    const crystalGeo = new THREE.OctahedronGeometry(0.11, 0);
-    const crystalMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0.88,
-    });
-    rig.nahidaCrystals = [];
-    for (let i = 0; i < 3; i++) {
-      const cr = new THREE.Mesh(crystalGeo, crystalMat);
-      cr.scale.set(0.65, 1.45, 0.65);
-      root.add(cr);
-      rig.nahidaCrystals.push(cr);
-    }
-
-    const featherShape = new THREE.Shape();
-    featherShape.moveTo(0, -0.14);
-    featherShape.quadraticCurveTo(0.06, 0, 0, 0.16);
-    featherShape.quadraticCurveTo(-0.06, 0, 0, -0.14);
-    const featherGeo = new THREE.ShapeGeometry(featherShape);
-    const featherMat = new THREE.MeshBasicMaterial({
-      color: 0xfde047,
+    marchShield.position.set(0, 0.95, 0.12);
+    marchShield.visible = false;
+    bodyPivot.add(marchShield);
+    rig.raivenMarchShield = marchShield;
+  } else if (tid === 'char_omega') {
+    const hexBarrierMat = new THREE.MeshBasicMaterial({
+      map: assets.hexShieldTex,
+      color: 0x7dd3fc,
       transparent: true,
       opacity: 0.86,
       side: THREE.DoubleSide,
+      depthWrite: false,
     });
-    rig.nahidaFeathers = [];
-    for (let i = 0; i < 3; i++) {
-      const ft = new THREE.Mesh(featherGeo, featherMat);
-      root.add(ft);
-      rig.nahidaFeathers.push(ft);
-    }
-  }
+    // Forearm holographic hexagonal shield (attached directly to forearm)
+    const armShield = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.88), hexBarrierMat);
+    armShield.position.set(0.46, 0.88, 0.42);
+    armShield.rotation.y = -0.38;
+    bodyPivot.add(armShield);
+    rig.omegaArmShield = armShield;
 
-  // 3. Universal Status Overlays (Slow Ring, Charm Halo, Evasion Ghost Mirage)
-  const slowRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.68, 0.84, 24),
-    new THREE.MeshBasicMaterial({
+    // Dual large fortified turret hex shields (Defense Mode)
+    const defMat = new THREE.MeshBasicMaterial({
+      map: assets.hexShieldTex,
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.9,
       side: THREE.DoubleSide,
       depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    })
-  );
-  slowRing.rotation.x = -Math.PI / 2;
-  slowRing.position.y = 0.088;
-  slowRing.visible = false;
-  root.add(slowRing);
-  rig.slowRing = slowRing;
-
-  const charmHalo = new THREE.Group();
-  charmHalo.position.y = 1.98;
-  charmHalo.visible = false;
-  const heartMat = new THREE.MeshBasicMaterial({
-    map: assets.heartTex,
-    transparent: true,
-    opacity: 0.92,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const h = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), heartMat);
-    h.position.set(Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52);
-    charmHalo.add(h);
+    });
+    const shieldL = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.1), defMat);
+    shieldL.position.set(-0.56, 0.72, 0.58);
+    shieldL.rotation.y = 0.28;
+    shieldL.visible = false;
+    const shieldR = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.1), defMat);
+    shieldR.position.set(0.56, 0.72, 0.58);
+    shieldR.rotation.y = -0.28;
+    shieldR.visible = false;
+    bodyPivot.add(shieldL, shieldR);
+    rig.omegaDefenseShieldL = shieldL;
+    rig.omegaDefenseShieldR = shieldR;
   }
-  root.add(charmHalo);
-  rig.charmHalo = charmHalo;
-
-  const evadeGhost = new THREE.Group();
-  const ghostMat = new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.24, depthWrite: false });
-  const ghostTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.72, 8), ghostMat);
-  ghostTorso.position.y = 0.86;
-  const ghostHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), ghostMat);
-  ghostHead.position.y = 1.44;
-  evadeGhost.add(ghostTorso, ghostHead);
-  evadeGhost.position.set(-0.8, 0, -0.26);
-  evadeGhost.visible = false;
-  root.add(evadeGhost);
-  rig.evadeAfterimage = evadeGhost;
 }
 
 export function hideAllHeroSignatureExtras(rig: HeroVisualRigRefs): void {
-  if (rig.akachiAuraRing) rig.akachiAuraRing.visible = false;
-  rig.akachiPebbles?.forEach((m) => (m.visible = false));
-  rig.akachiDangerFlames?.forEach((m) => (m.visible = false));
-  if (rig.ayumiBook) rig.ayumiBook.visible = false;
-  rig.ayumiPaws?.forEach((m) => (m.visible = false));
-  rig.ayumiStardust?.forEach((m) => (m.visible = false));
-  if (rig.babaraRibbon) rig.babaraRibbon.visible = false;
-  rig.babaraNotes?.forEach((m) => (m.visible = false));
-  rig.babaraCrosses?.forEach((m) => (m.visible = false));
-  if (rig.butterflyAura) rig.butterflyAura.visible = false;
-  rig.butterflies?.forEach((b) => (b.grp.visible = false));
-  if (rig.captainHexOrbital) rig.captainHexOrbital.visible = false;
   if (rig.captainFrontShield) rig.captainFrontShield.visible = false;
-  if (rig.captainTechAura) rig.captainTechAura.visible = false;
-  if (rig.carolineRibbon) rig.carolineRibbon.visible = false;
-  rig.carolineRoses?.forEach((m) => (m.visible = false));
-  if (rig.koichiRadar) rig.koichiRadar.visible = false;
-  if (rig.koichiIdleTrap) rig.koichiIdleTrap.visible = false;
-  rig.koichiAmmoShells?.forEach((m) => (m.visible = false));
-  if (rig.minhySakuraCrest) rig.minhySakuraCrest.visible = false;
-  rig.minhyTalismans?.forEach((m) => (m.visible = false));
-  if (rig.minhyGroundAura) rig.minhyGroundAura.visible = false;
-  if (rig.musaClefHalo) rig.musaClefHalo.visible = false;
-  rig.musaNotes?.forEach((m) => (m.visible = false));
-  if (rig.musaSonicRing) rig.musaSonicRing.visible = false;
-  if (rig.nahidaGroundAura) rig.nahidaGroundAura.visible = false;
-  rig.nahidaCrystals?.forEach((m) => (m.visible = false));
-  rig.nahidaFeathers?.forEach((m) => (m.visible = false));
-  if (rig.slowRing) rig.slowRing.visible = false;
-  if (rig.charmHalo) rig.charmHalo.visible = false;
-  if (rig.evadeAfterimage) rig.evadeAfterimage.visible = false;
+  if (rig.raivenMarchShield) rig.raivenMarchShield.visible = false;
+  if (rig.omegaArmShield) rig.omegaArmShield.visible = false;
+  if (rig.omegaDefenseShieldL) rig.omegaDefenseShieldL.visible = false;
+  if (rig.omegaDefenseShieldR) rig.omegaDefenseShieldR.visible = false;
 }
 
 export function updateHeroSignatureVisuals(params: {
@@ -1323,162 +946,27 @@ export function updateHeroSignatureVisuals(params: {
   isMoving: boolean;
   isAction: boolean;
 }): void {
-  const { rig, hero, animTime, dtSec, phaseOffset, cameraPos, isLobby, isMoving, isAction } = params;
+  const { rig, hero, animTime, phaseOffset, isLobby, isMoving, isAction } = params;
   const t = animTime + phaseOffset;
-  const camX = isLobby ? cameraPos.x : cameraPos.x - hero.x;
-  const camZ = isLobby ? cameraPos.z : cameraPos.z - hero.z;
 
-  // 1. Akachi Chi Aura + Floating Pebbles + <40% Danger Flames
-  if (rig.akachiAuraRing && rig.akachiAuraMat) {
-    rig.akachiAuraRing.visible = true;
-    rig.akachiAuraRing.rotation.z -= dtSec * 1.4;
-    const isDanger = !isLobby && hero.currentHp / Math.max(1, hero.maxHp) < 0.4;
-    rig.akachiAuraMat.color.setHex(isDanger ? 0xf97316 : 0xfbbf24);
-    rig.akachiAuraRing.scale.setScalar((isDanger ? 1.18 : 1.0) + Math.sin(t * 5.2) * 0.08);
-    rig.akachiDangerFlames?.forEach((f, idx) => {
-      f.visible = isDanger;
-      if (isDanger) {
-        const cyc = (animTime * 1.8 + idx * 0.2) % 1;
-        const a = t * 3.1 + (idx * Math.PI * 2) / rig.akachiDangerFlames!.length;
-        f.position.set(Math.cos(a) * 0.65, 0.25 + cyc * 1.25, Math.sin(a) * 0.65);
-        f.scale.setScalar(1.2 - cyc * 0.65);
-      }
-    });
-  }
-  rig.akachiPebbles?.forEach((m, idx) => {
-    m.visible = true;
-    const a = t * 1.6 + (idx * Math.PI * 2) / rig.akachiPebbles!.length;
-    m.position.set(Math.cos(a) * 0.88, 0.24 + Math.sin(t * 2.8 + idx) * 0.16, Math.sin(a) * 0.88);
-    m.rotation.x += dtSec * 1.5;
-    m.rotation.y += dtSec * 1.8;
-  });
-
-  // 2. Ayumi Flying Broom Pitch + Floating 'R' Spellbook + Cat Paws & Stardust
+  // 1. Ayumi Flying Broom Pitch (body pose)
   if (rig.ayumiBroom) {
     rig.ayumiBroom.rotation.x = isMoving ? 0.26 : Math.sin(t * 2.4) * 0.06;
     rig.ayumiBroom.rotation.z = Math.sin(t * 1.8) * 0.04;
   }
-  if (rig.ayumiBook) {
-    rig.ayumiBook.visible = true;
-    rig.ayumiBook.position.set(-0.78, 1.25 + Math.sin(t * 2.6) * 0.12, 0.36);
-    rig.ayumiBook.lookAt(camX, rig.ayumiBook.position.y + 0.15, camZ);
-  }
-  rig.ayumiPaws?.forEach((p, idx) => {
-    p.visible = true;
-    const a = t * 1.7 + (idx * Math.PI * 2) / rig.ayumiPaws!.length;
-    p.position.set(Math.cos(a) * 1.08, 0.82 + Math.sin(t * 3 + idx) * 0.22, Math.sin(a) * 1.08);
-    p.lookAt(camX, p.position.y, camZ);
-  });
-  rig.ayumiStardust?.forEach((s, idx) => {
-    s.visible = true;
-    const a = -t * 2.5 + (idx * Math.PI * 2) / rig.ayumiStardust!.length;
-    s.position.set(Math.cos(a) * 0.82, 1.25 + Math.cos(t * 2.7 + idx) * 0.26, Math.sin(a) * 0.82);
-    s.rotation.y += dtSec * 4;
-  });
 
-  // 3. Babara Musical Staff Ribbon + Notes + Healing Crosses
-  if (rig.babaraRibbon) {
-    rig.babaraRibbon.visible = true;
-    rig.babaraRibbon.rotation.z += dtSec * 1.3;
-  }
-  rig.babaraNotes?.forEach((n, idx) => {
-    n.visible = true;
-    const a = t * 1.65 + (idx * Math.PI * 2) / rig.babaraNotes!.length;
-    n.position.set(Math.cos(a) * 1.06, 0.74 + Math.sin(t * 2.5 + idx) * 0.28, Math.sin(a) * 1.06);
-    n.lookAt(camX, n.position.y, camZ);
-  });
-  rig.babaraCrosses?.forEach((c, idx) => {
-    c.visible = true;
-    const cyc = (animTime * 0.75 + idx * 0.33) % 1;
-    const a = t * 1.2 + idx * 2.1;
-    c.position.set(Math.cos(a) * 0.86, 0.45 + cyc * 1.25, Math.sin(a) * 0.86);
-    c.lookAt(camX, c.position.y, camZ);
-  });
-
-  // 4. Butterfly Ground Aura + 4 Fluttering Cyan Butterflies
-  if (rig.butterflyAura) {
-    rig.butterflyAura.visible = true;
-    rig.butterflyAura.rotation.z -= dtSec * 1.1;
-  }
-  rig.butterflies?.forEach((b, idx) => {
-    b.grp.visible = true;
-    const a = t * 2.2 + (idx * Math.PI * 2) / rig.butterflies!.length;
-    b.grp.position.set(Math.cos(a) * 1.06, 0.95 + Math.sin(t * 3.1 + idx) * 0.3, Math.sin(a) * 1.06);
-    b.grp.rotation.y = -a + Math.PI / 2;
-    const flap = Math.sin(animTime * 16 + idx * 1.7) * 0.58;
-    b.wingL.rotation.y = Math.PI - flap;
-    b.wingR.rotation.y = flap;
-  });
-
-  // 5. Captain Folded/Active Cannon + Orbiting Hex Shield + Front Barrier
+  // 2. Captain Folded/Active Cannon + Front Shield when shielded
   if (rig.captainFoldedPack && rig.captainHandCannon) {
     const useHandCannon = isAction && hero.state === 'Casting';
     rig.captainFoldedPack.visible = !useHandCannon;
     rig.captainHandCannon.visible = useHandCannon;
   }
-  if (rig.captainHexOrbital) {
-    rig.captainHexOrbital.visible = true;
-    rig.captainHexOrbital.rotation.y += dtSec * 1.15;
-  }
-  if (rig.captainTechAura) {
-    rig.captainTechAura.visible = true;
-    rig.captainTechAura.rotation.z += dtSec * 0.85;
-  }
   if (rig.captainFrontShield) {
     const hasShield = !isLobby && hero.statuses.some((s) => s.type === 'SHIELD');
     rig.captainFrontShield.visible = hasShield;
-    if (hasShield) {
-      rig.captainFrontShield.scale.setScalar(0.96 + Math.sin(t * 5) * 0.05);
-    }
   }
 
-  // 6. Caroline Swirling Pink Ribbon + Rose Petals
-  if (rig.carolineRibbon) {
-    rig.carolineRibbon.visible = true;
-    rig.carolineRibbon.rotation.z -= dtSec * 2.0;
-  }
-  rig.carolineRoses?.forEach((r, idx) => {
-    r.visible = true;
-    const a = t * 2.1 + (idx * Math.PI * 2) / rig.carolineRoses!.length;
-    r.position.set(Math.cos(a) * 1.02, 0.5 + ((idx % 3) * 0.34 + Math.sin(t * 2.8 + idx) * 0.14), Math.sin(a) * 1.02);
-    r.rotation.set(0.35, -a, Math.sin(t * 3 + idx) * 0.45);
-  });
-
-  // 7. Koichi Radar Sweep + Tactical Trap + Floating Golden Ammo Shells
-  if (rig.koichiRadar) {
-    rig.koichiRadar.visible = !isMoving;
-    rig.koichiRadar.rotation.z = Math.sin(t * 1.8) * 0.14;
-  }
-  if (rig.koichiIdleTrap) {
-    rig.koichiIdleTrap.visible = !isMoving;
-    rig.koichiIdleTrap.rotation.y += dtSec * 1.6;
-  }
-  rig.koichiAmmoShells?.forEach((s, idx) => {
-    const ammoCount = isLobby ? 3 : hero.sniperAmmo;
-    s.visible = idx < ammoCount;
-    if (s.visible) {
-      const a = t * 1.55 + (idx * Math.PI * 2) / 3;
-      s.position.set(Math.cos(a) * 0.86, 1.32 + Math.sin(t * 3.2 + idx) * 0.08, Math.sin(a) * 0.86);
-      s.rotation.y += dtSec * 2.2;
-    }
-  });
-
-  // 8. Minh Ý Sakura Crest + Rotating Ofuda Talismans + Shield Parasol Guard on EVASION_BUFF
-  if (rig.minhySakuraCrest) {
-    rig.minhySakuraCrest.visible = true;
-    rig.minhySakuraCrest.position.y = 1.48 + Math.sin(t * 2.3) * 0.1;
-    rig.minhySakuraCrest.lookAt(camX, rig.minhySakuraCrest.position.y, camZ);
-  }
-  rig.minhyTalismans?.forEach((ofuda, idx) => {
-    ofuda.visible = true;
-    const a = -t * 1.85 + (idx * Math.PI * 2) / rig.minhyTalismans!.length;
-    ofuda.position.set(Math.cos(a) * 1.06, 0.94 + Math.sin(t * 2.6 + idx) * 0.16, Math.sin(a) * 1.06);
-    ofuda.lookAt(camX, ofuda.position.y, camZ);
-  });
-  if (rig.minhyGroundAura) {
-    rig.minhyGroundAura.visible = true;
-    rig.minhyGroundAura.rotation.z -= dtSec * 0.9;
-  }
+  // 3. Minh Ý Parasol Guard Pose on Evasion
   if (rig.minhyParasolArmPivot) {
     const isBlocking = !isLobby && hero.statuses.some((s) => s.type === 'EVASION_BUFF');
     rig.minhyParasolArmPivot.rotation.set(
@@ -1488,65 +976,21 @@ export function updateHeroSignatureVisuals(params: {
     );
   }
 
-  // 8b. Musa Treble Clef Halo + Orbiting Golden Notes + Ultrasonic Ring
-  if (rig.musaClefHalo) {
-    rig.musaClefHalo.visible = true;
-    rig.musaClefHalo.position.y = 1.44 + Math.sin(t * 2.5) * 0.1;
-    rig.musaClefHalo.lookAt(camX, rig.musaClefHalo.position.y, camZ);
-  }
-  rig.musaNotes?.forEach((n, idx) => {
-    n.visible = true;
-    const a = t * 1.9 + (idx * Math.PI * 2) / rig.musaNotes!.length;
-    n.position.set(Math.cos(a) * 1.04, 0.8 + Math.sin(t * 2.8 + idx) * 0.24, Math.sin(a) * 1.04);
-    n.lookAt(camX, n.position.y, camZ);
-  });
-  if (rig.musaSonicRing) {
-    rig.musaSonicRing.visible = true;
-    rig.musaSonicRing.rotation.z += dtSec * 1.3;
-    const readyPulse = !isLobby && (hero.passiveIcdTurns ?? 0) <= 0 ? 1.04 + Math.sin(t * 4.5) * 0.07 : 0.96;
-    rig.musaSonicRing.scale.setScalar(readyPulse);
+  // 4. Raiven March Front Barrier (combat-only)
+  const isMarching =
+    !isLobby &&
+    hero.statuses.some((s) => s.type === 'MARCHING' || (hero.templateId === 'char_raiven' && s.type === 'CC_IMMUNE'));
+  if (rig.raivenMarchShield) {
+    rig.raivenMarchShield.visible = isMarching;
   }
 
-  // 8c. Nahida Golden Sun Ring + Orbiting Light Crystals & Feathers
-  if (rig.nahidaGroundAura) {
-    rig.nahidaGroundAura.visible = true;
-    rig.nahidaGroundAura.rotation.z -= dtSec * 0.95;
-    const isEvenReady = !isLobby && ((hero.prayerTurnCount ?? 0) % 2 === 0);
-    rig.nahidaGroundAura.scale.setScalar(isEvenReady ? 1.06 + Math.sin(t * 4.2) * 0.06 : 0.96);
+  // 5. Omega Adaptive Forearm / Defense Turret Shields (attached cleanly to body)
+  const isOmegaDefense = !isLobby && hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE';
+  if (rig.omegaArmShield) {
+    rig.omegaArmShield.visible = !isOmegaDefense;
   }
-  rig.nahidaCrystals?.forEach((cr, idx) => {
-    cr.visible = true;
-    const a = t * 1.45 + (idx * Math.PI * 2) / rig.nahidaCrystals!.length;
-    cr.position.set(Math.cos(a) * 1.02, 0.92 + Math.sin(t * 2.4 + idx * 1.6) * 0.2, Math.sin(a) * 1.02);
-    cr.rotation.y += dtSec * 2.4;
-  });
-  rig.nahidaFeathers?.forEach((ft, idx) => {
-    ft.visible = true;
-    const a = -t * 1.25 + (idx * Math.PI * 2) / rig.nahidaFeathers!.length + 0.9;
-    ft.position.set(Math.cos(a) * 0.88, 1.25 + Math.cos(t * 2.2 + idx * 1.4) * 0.24, Math.sin(a) * 0.88);
-    ft.rotation.set(0.25, -a, Math.sin(t * 2.8 + idx) * 0.35);
-  });
-
-  // 9. Persistent Status Overlays
-  if (rig.slowRing) {
-    const isSlow = !isLobby && hero.statuses.some((s) => s.type === 'SLOW');
-    rig.slowRing.visible = isSlow;
-    if (isSlow) rig.slowRing.rotation.z -= dtSec * 1.6;
-  }
-  if (rig.charmHalo) {
-    const isCharmed = !isLobby && hero.statuses.some((s) => s.type === 'CHARM_WEAKEN');
-    rig.charmHalo.visible = isCharmed;
-    if (isCharmed) {
-      rig.charmHalo.rotation.y += dtSec * 2.4;
-      rig.charmHalo.position.y = 1.98 + Math.sin(t * 4) * 0.08;
-      rig.charmHalo.children.forEach((child) => child.lookAt(camX, 2.0, camZ));
-    }
-  }
-  if (rig.evadeAfterimage) {
-    const hasEvasion = !isLobby && hero.statuses.some((s) => s.type === 'EVASION_BUFF');
-    rig.evadeAfterimage.visible = hasEvasion;
-    if (hasEvasion) {
-      rig.evadeAfterimage.position.x = -0.8 + Math.sin(t * 9) * 0.14;
-    }
+  if (rig.omegaDefenseShieldL && rig.omegaDefenseShieldR) {
+    rig.omegaDefenseShieldL.visible = isOmegaDefense;
+    rig.omegaDefenseShieldR.visible = isOmegaDefense;
   }
 }

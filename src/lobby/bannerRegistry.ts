@@ -25,7 +25,7 @@ export const LOBBY_BANNERS: LobbyBannerItem[] = [
   {
     id: 'banner_hero_showcase',
     kicker: 'BỘ SƯU TẬP TƯỚNG',
-    title: '13 Chiến Binh Nhật Thực · Hồ Sơ Độc Bản',
+    title: '15 Chiến Binh Nhật Thực · Hồ Sơ Độc Bản',
     description: 'Khám phá tạo hình mới nhất, kỹ năng chuẩn 3 phần và chọn tướng đại diện tại sảnh.',
     ctaLabel: 'Xem Tướng',
     target: 'HEROES',
