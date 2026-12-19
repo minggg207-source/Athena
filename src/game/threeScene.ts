@@ -690,6 +690,7 @@ export class EclipseRenderer {
         } else if (
           event.skillSlot === 'PASSIVE' &&
           (event.templateId === 'char_ayumi' ||
+            event.templateId === 'char_upmax' ||
             (event.templateId === 'char_minhy' &&
               (event.vfxVariant === 'MINHY_RECAST' || event.vfxVariant === 'MINHY_CHARM'))) &&
           Math.hypot(event.targetPos.x - event.casterPos.x, event.targetPos.z - event.casterPos.z) > 0.25
@@ -3396,7 +3397,8 @@ export class EclipseRenderer {
         rig.armL.rotation.set(-0.38 - breath * 0.08, 0.24, -0.32 - sway * 0.04);
         break;
       case 'char_akachi':
-        // JKD dual-fist raised guard
+      case 'char_sakura':
+        // Martial arts dual-fist raised guard
         rig.legL.rotation.x = 0.28;
         rig.legR.rotation.x = -0.28;
         rig.armR.rotation.set(-1.28 + breath * 0.1, -0.26, 0.18);
@@ -3471,6 +3473,34 @@ export class EclipseRenderer {
         rig.legR.rotation.x = -0.18;
         rig.armR.rotation.set(-0.62 + breath * 0.04, -0.24, 0.24);
         rig.armL.rotation.set(-0.32 + breath * 0.04, 0.16, -0.28);
+        break;
+      case 'char_skai':
+        // Agile dual-pistols ready stance
+        rig.legL.rotation.x = 0.16;
+        rig.legR.rotation.x = -0.18;
+        rig.armR.rotation.set(-0.78 + breath * 0.05, -0.22, 0.24);
+        rig.armL.rotation.set(-0.64 + breath * 0.05, 0.28, -0.28);
+        break;
+      case 'char_upmax':
+        // Inventor marksman ready stance with personal energy pistol & gauntlet
+        rig.legL.rotation.x = 0.14;
+        rig.legR.rotation.x = -0.16;
+        rig.armR.rotation.set(-0.74 + breath * 0.05, -0.2, 0.22);
+        rig.armL.rotation.set(-0.42 + breath * 0.05, 0.26, -0.34);
+        break;
+      case 'char_violet':
+        // Agile single-pistol assassin ready stance
+        rig.legL.rotation.x = 0.18;
+        rig.legR.rotation.x = -0.22;
+        rig.armR.rotation.set(-1.05 + breath * 0.04, -0.12, 0.16);
+        rig.armL.rotation.set(-0.36 + breath * 0.05, 0.34, -0.38);
+        break;
+      case 'char_windy':
+        // Light breeze floating wind-chime stance
+        rig.legL.rotation.x = -0.14;
+        rig.legR.rotation.x = 0.12;
+        rig.armL.rotation.set(-0.88 + breath * 0.06, 0.16, -0.36);
+        rig.armR.rotation.set(-0.52 + breath * 0.06, -0.22, 0.42);
         break;
       default: {
         const isAngela = rig.templateId === 'char_angela';

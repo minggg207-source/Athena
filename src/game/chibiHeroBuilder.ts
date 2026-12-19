@@ -36,6 +36,11 @@ import {
   buildOliviaChibiBody,
   buildRaivenChibiBody,
   buildOmegaChibiBody,
+  buildSkaiChibiBody,
+  buildUpmaxChibiBody,
+  buildVioletChibiBody,
+  buildWindyChibiBody,
+  buildSakuraChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -536,6 +541,56 @@ function getHeroMaterialConfig(templateId: string): {
         trimGoldHex: 0xd97706,
         expression: 'cool',
       };
+    case 'char_skai':
+      return {
+        outfitPrimaryHex: 0x1e3a6e,
+        outfitSecondaryHex: 0x1e293b,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x38bdf8,
+        leatherHex: 0x52341e,
+        trimGoldHex: 0xfbbf24,
+        expression: 'cheerful',
+      };
+    case 'char_upmax':
+      return {
+        outfitPrimaryHex: 0x263547,
+        outfitSecondaryHex: 0x292d38,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x06b6d4,
+        leatherHex: 0x6d4528,
+        trimGoldHex: 0xd99b26,
+        expression: 'cheerful',
+      };
+    case 'char_violet':
+      return {
+        outfitPrimaryHex: 0x1f1d2b,
+        outfitSecondaryHex: 0x6b21a8,
+        whiteFabricHex: 0xede9fe,
+        accentColorHex: 0xa855f7,
+        leatherHex: 0x18181b,
+        trimGoldHex: 0xcbd5e1,
+        expression: 'confident',
+      };
+    case 'char_windy':
+      return {
+        outfitPrimaryHex: 0x86c9a8,
+        outfitSecondaryHex: 0xd1fae5,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x34d399,
+        leatherHex: 0x7c5338,
+        trimGoldHex: 0xd9a84e,
+        expression: 'cheerful',
+      };
+    case 'char_sakura':
+      return {
+        outfitPrimaryHex: 0x262936,
+        outfitSecondaryHex: 0x9f2c3f,
+        whiteFabricHex: 0xe7dfd2,
+        accentColorHex: 0xfb7185,
+        leatherHex: 0x9f2c3f,
+        trimGoldHex: 0xd9a84e,
+        expression: 'fierce',
+      };
     default: // char_alan
       return {
         outfitPrimaryHex: 0x3b281d,
@@ -695,6 +750,21 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
       break;
     case 'char_omega':
       built = buildOmegaChibiBody(joints, mats);
+      break;
+    case 'char_skai':
+      built = buildSkaiChibiBody(joints, mats);
+      break;
+    case 'char_upmax':
+      built = buildUpmaxChibiBody(joints, mats);
+      break;
+    case 'char_violet':
+      built = buildVioletChibiBody(joints, mats);
+      break;
+    case 'char_windy':
+      built = buildWindyChibiBody(joints, mats);
+      break;
+    case 'char_sakura':
+      built = buildSakuraChibiBody(joints, mats);
       break;
     default:
       built = buildAlanChibiBody(joints, mats);

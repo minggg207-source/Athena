@@ -27,7 +27,21 @@ export interface PlayerProfile {
   matchesPlayed: number;
   wins: number;
   totalKills: number;
+  rankPoints: number;
+  rankedMatches: number;
+  rankedWins: number;
 }
+
+export interface RankTierInfo {
+  tierName: string;
+  shortLabel: string;
+  colorHex: string;
+  points: number;
+  nextTierAt: number | null;
+}
+
+export const RANKED_WIN_RP = 25;
+export const RANKED_LOSS_RP = 15;
 
 export const LOBBY_PROFILE_STORAGE_KEY = 'eclipse_lobby_profile_v1';
 
@@ -99,7 +113,33 @@ export function createDefaultProfile(): PlayerProfile {
     matchesPlayed: 0,
     wins: 0,
     totalKills: 0,
+    rankPoints: 1000,
+    rankedMatches: 0,
+    rankedWins: 0,
   };
+}
+
+export function computeRankTier(rankPoints: number): RankTierInfo {
+  const pts = Math.max(0, Math.round(rankPoints));
+  if (pts >= 2500) {
+    return { tierName: 'Thách Đấu', shortLabel: 'Thách Đấu', colorHex: '#F59E0B', points: pts, nextTierAt: null };
+  }
+  if (pts >= 2200) {
+    return { tierName: 'Cao Thủ', shortLabel: 'Cao Thủ', colorHex: '#FB7185', points: pts, nextTierAt: 2500 };
+  }
+  if (pts >= 1900) {
+    return { tierName: 'Kim Cương', shortLabel: 'Kim Cương', colorHex: '#C084FC', points: pts, nextTierAt: 2200 };
+  }
+  if (pts >= 1600) {
+    return { tierName: 'Bạch Kim', shortLabel: 'Bạch Kim', colorHex: '#38BDF8', points: pts, nextTierAt: 1900 };
+  }
+  if (pts >= 1300) {
+    return { tierName: 'Vàng', shortLabel: 'Vàng', colorHex: '#FACC15', points: pts, nextTierAt: 1600 };
+  }
+  if (pts >= 1000) {
+    return { tierName: 'Bạc', shortLabel: 'Bạc', colorHex: '#CBD5E1', points: pts, nextTierAt: 1300 };
+  }
+  return { tierName: 'Đồng', shortLabel: 'Đồng', colorHex: '#D97706', points: pts, nextTierAt: 1000 };
 }
 
 export function computePlayerProgression(profile: Pick<PlayerProfile, 'matchesPlayed' | 'wins'>): {
@@ -133,11 +173,17 @@ export function applyMatchOutcomeToProfile(
   if (outcome.format === 'TRAINING') {
     return profile;
   }
+  const isRanked = outcome.format === 'RANKED_3V3';
+  const prevRp = Number.isFinite(profile.rankPoints) ? Math.max(0, profile.rankPoints) : 1000;
+  const rpDelta = isRanked ? (outcome.didPlayerWin ? RANKED_WIN_RP : -RANKED_LOSS_RP) : 0;
   return {
     ...profile,
     matchesPlayed: profile.matchesPlayed + 1,
     wins: profile.wins + (outcome.didPlayerWin ? 1 : 0),
     totalKills: profile.totalKills + Math.max(0, Math.round(outcome.playerKills)),
+    rankPoints: Math.max(0, prevRp + rpDelta),
+    rankedMatches: (profile.rankedMatches ?? 0) + (isRanked ? 1 : 0),
+    rankedWins: (profile.rankedWins ?? 0) + (isRanked && outcome.didPlayerWin ? 1 : 0),
   };
 }
 
@@ -165,6 +211,9 @@ export function loadPlayerProfile(storage?: Pick<Storage, 'getItem'>): PlayerPro
       matchesPlayed: Number.isFinite(parsed.matchesPlayed) ? Math.max(0, Number(parsed.matchesPlayed)) : 0,
       wins: Number.isFinite(parsed.wins) ? Math.max(0, Number(parsed.wins)) : 0,
       totalKills: Number.isFinite(parsed.totalKills) ? Math.max(0, Number(parsed.totalKills)) : 0,
+      rankPoints: Number.isFinite(parsed.rankPoints) ? Math.max(0, Number(parsed.rankPoints)) : 1000,
+      rankedMatches: Number.isFinite(parsed.rankedMatches) ? Math.max(0, Number(parsed.rankedMatches)) : 0,
+      rankedWins: Number.isFinite(parsed.rankedWins) ? Math.max(0, Number(parsed.rankedWins)) : 0,
     };
   } catch {
     return fallback;

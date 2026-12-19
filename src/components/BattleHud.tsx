@@ -12,6 +12,7 @@ import {
   Play,
   RotateCcw,
   Shield,
+  Skull,
   Sparkles,
   Sun,
   Swords,
@@ -22,16 +23,18 @@ import { getArenaBadgeById } from '../game/badgeDatabase';
 import { CHARACTER_DATABASE, SKILL_DATABASE } from '../game/characterDatabase';
 import { formatGridLabel } from '../game/mapDatabase';
 import type { MovePreview, TurnOrderEntry } from '../game/tacticalEngine';
-import type {
-  CombatHero,
-  GameScreenState,
-  MapTimeOfDay,
-  MatchFormat,
-  TacticalActionMode,
-  TacticalMatchMode,
-  TacticalPhase,
-  TeamId,
+import {
+  isThreeVsThreeFormat,
+  type CombatHero,
+  type GameScreenState,
+  type MapTimeOfDay,
+  type MatchFormat,
+  type TacticalActionMode,
+  type TacticalMatchMode,
+  type TacticalPhase,
+  type TeamId,
 } from '../game/types';
+import { computeRankTier, RANKED_LOSS_RP, RANKED_WIN_RP } from '../lobby/playerProfile';
 
 export interface FloatingDamagePopup {
   id: number;
@@ -46,6 +49,17 @@ export interface CinematicBannerInfo {
   skillName: string;
   slot: 'BASIC' | 'SKILL_1' | 'PASSIVE';
   teamId: TeamId;
+}
+
+export interface KnockoutBannerInfo {
+  id: number;
+  killerName: string;
+  killerTemplateId: string;
+  killerTeamId: TeamId;
+  victimName: string;
+  victimTemplateId: string;
+  victimTeamId: TeamId;
+  streakCount: number;
 }
 
 export interface BattleHudProps {
@@ -65,6 +79,9 @@ export interface BattleHudProps {
   actionMode: TacticalActionMode;
   movePreview: MovePreview | null;
   cinematicBanner: CinematicBannerInfo | null;
+  knockoutBanner: KnockoutBannerInfo | null;
+  killFeed: KnockoutBannerInfo[];
+  playerRankPoints?: number;
   isBusyAnimating: boolean;
   tacticalHint: string | null;
   timeScale: number;
@@ -105,6 +122,9 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   actionMode,
   movePreview,
   cinematicBanner,
+  knockoutBanner,
+  killFeed,
+  playerRankPoints = 1000,
   isBusyAnimating,
   tacticalHint,
   timeScale,
@@ -167,7 +187,9 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             ? activeHero.omegaMode === 'DEFENSE'
               ? 'Chế độ Hủy Diệt [4]'
               : 'Chế độ Phòng Thủ [4]'
-            : `${pasDef?.name ?? 'Nội tại'} [4]`;
+            : activeHero?.templateId === 'char_upmax'
+              ? 'Nhảy Robot [4]'
+              : `${pasDef?.name ?? 'Nội tại'} [4]`;
   const isPlayerTurn =
     phase === 'COMBAT' &&
     mode === 'PLAYER_VS_AI' &&
@@ -199,11 +221,23 @@ export const BattleHud: React.FC<BattleHudProps> = ({
           const isSlowed = h.statuses.some((s) => s.type === 'SLOW');
           const isInvuln = h.statuses.some((s) => s.type === 'INVULNERABLE');
           const isImmob = h.statuses.some((s) => s.type === 'IMMOBILIZED');
-          const hasLifesteal = h.statuses.some((s) => s.type === 'LIFESTEAL_2X');
+          const hasLifesteal2x = h.statuses.some((s) => s.type === 'LIFESTEAL_2X');
+          const hasLifestealBuff = h.statuses.some((s) => s.type === 'LIFESTEAL_BUFF');
+          const hasLifesteal = hasLifesteal2x || hasLifestealBuff;
           const isMarching = h.statuses.some((s) => s.type === 'MARCHING');
           const isCcImmune = h.statuses.some((s) => s.type === 'CC_IMMUNE');
           const isOmegaDefense = h.templateId === 'char_omega' && h.omegaMode === 'DEFENSE';
           const isOmegaFortified = h.statuses.some((s) => s.type === 'OMEGA_DEFENSE');
+          const hasTailwind =
+            h.state !== 'Defeated' &&
+            heroes.some(
+              (ally) =>
+                ally.id !== h.id &&
+                ally.teamId === h.teamId &&
+                ally.state !== 'Defeated' &&
+                ally.templateId === 'char_windy' &&
+                Math.max(Math.abs(ally.gridRow - h.gridRow), Math.abs(ally.gridCol - h.gridCol)) <= 3
+            );
           const isActive = activeHero?.id === h.id;
           const isLocked = lockedTargetId === h.id;
 
@@ -232,9 +266,12 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   <div className="flex items-center gap-1 text-[9px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                     {isInvuln && <span className="text-amber-300">BẤT TỬ</span>}
                     {isImmob && <span className="text-orange-300">BẤT ĐỘNG</span>}
-                    {hasLifesteal && <span className="text-rose-300">HẤP HUYẾT 2×</span>}
+                    {hasLifesteal && (
+                      <span className="text-rose-300">{hasLifesteal2x ? 'HẤP HUYẾT 2×' : 'HÚT MÁU'}</span>
+                    )}
                     {isMarching && <span className="text-sky-300">HÀNH QUÂN</span>}
                     {!isMarching && isCcImmune && <span className="text-cyan-300">MIỄN CC</span>}
+                    {hasTailwind && <span className="text-emerald-300">GIÓ +1 TỐC</span>}
                     {(isOmegaDefense || isOmegaFortified) && (
                       <span className="text-cyan-300">TRỤ THỦ THÀNH</span>
                     )}
@@ -506,7 +543,18 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 } ${phase === 'DEPLOY' ? 'cursor-pointer' : 'cursor-default'}`}
               >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="truncate font-bold text-white">{h.name}</span>
+                  <span className="flex min-w-0 items-center gap-1 truncate font-bold text-white">
+                    <span className="truncate">{h.name}</span>
+                    {h.isPlayerControlled ? (
+                      <span className="shrink-0 rounded bg-amber-400/20 px-1 py-0.2 text-[9px] font-extrabold text-amber-300">
+                        Bạn
+                      </span>
+                    ) : mode === 'PLAYER_VS_AI' && isThreeVsThreeFormat(matchFormat) ? (
+                      <span className="shrink-0 rounded bg-slate-700/80 px-1 py-0.2 text-[9px] font-bold text-slate-300">
+                        AI
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="font-mono-num text-[10px] font-bold text-amber-300">
                     MOV {h.moveTiles}
                   </span>
@@ -648,7 +696,107 @@ export const BattleHud: React.FC<BattleHudProps> = ({
       {/* Deployment Phase Hint */}
       {phase === 'DEPLOY' && screenState === 'playing' && (
         <div className="mx-auto mt-2 w-fit max-w-[92vw] rounded-lg border border-sky-400/50 bg-slate-950/92 px-3.5 py-1 text-center text-[11px] sm:text-xs font-medium text-sky-200 shadow">
-          Nhấn vào tướng Đội A để chọn · Click ô xanh (cột 1–3) để đổi vị trí triển khai
+          {isThreeVsThreeFormat(matchFormat) && mode === 'PLAYER_VS_AI'
+            ? 'Nhấn vào tướng Đội A để đổi vị trí (cột 1–3) · Bạn điều khiển tướng đã chọn, 2 đồng đội do AI thông minh đảm nhiệm'
+            : 'Nhấn vào tướng Đội A để chọn · Click ô xanh (cột 1–3) để đổi vị trí triển khai'}
+        </div>
+      )}
+
+      {/* Mobile-Game Style Knockout Finisher Banner & Compact Kill Feed */}
+      {knockoutBanner && screenState === 'playing' && (
+        <div
+          key={knockoutBanner.id}
+          data-testid="knockout-banner"
+          className="eclipse-knockout-banner pointer-events-none fixed top-16 sm:top-20 left-1/2 z-20 -translate-x-1/2 w-[92vw] max-w-md"
+        >
+          <div
+            className={`relative overflow-hidden rounded-xl border-2 px-4 py-2.5 shadow-2xl ${
+              knockoutBanner.killerTeamId === 'TEAM_A'
+                ? 'border-amber-400 bg-gradient-to-r from-slate-950/96 via-sky-950/95 to-slate-950/96'
+                : 'border-rose-500 bg-gradient-to-r from-slate-950/96 via-rose-950/95 to-slate-950/96'
+            }`}
+          >
+            <div className="flex items-center justify-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em]">
+              <Skull
+                className={`h-3.5 w-3.5 ${
+                  knockoutBanner.killerTeamId === 'TEAM_A' ? 'text-amber-300' : 'text-rose-400'
+                }`}
+              />
+              <span
+                className={
+                  knockoutBanner.killerTeamId === 'TEAM_A' ? 'text-amber-300' : 'text-rose-300'
+                }
+              >
+                {knockoutBanner.streakCount >= 3
+                  ? 'TRIPLE KILL · QUÉT SẠCH!'
+                  : knockoutBanner.streakCount === 2
+                    ? 'DOUBLE KILL · HẠ GỤC KÉP!'
+                    : 'HẠ GỤC ĐỐI THỦ!'}
+              </span>
+              <Skull
+                className={`h-3.5 w-3.5 ${
+                  knockoutBanner.killerTeamId === 'TEAM_A' ? 'text-amber-300' : 'text-rose-400'
+                }`}
+              />
+            </div>
+
+            <div className="mt-1.5 flex items-center justify-center gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                {CHARACTER_DATABASE[knockoutBanner.killerTemplateId]?.portraitUrl && (
+                  <img
+                    src={CHARACTER_DATABASE[knockoutBanner.killerTemplateId]?.portraitUrl}
+                    alt={knockoutBanner.killerName}
+                    className="h-9 w-9 shrink-0 rounded-full border-2 border-amber-300 object-cover object-top"
+                  />
+                )}
+                <span
+                  className={`truncate font-display text-sm font-extrabold ${
+                    knockoutBanner.killerTeamId === 'TEAM_A' ? 'text-sky-200' : 'text-rose-300'
+                  }`}
+                >
+                  {knockoutBanner.killerName}
+                </span>
+              </div>
+
+              <Swords className="h-4 w-4 shrink-0 text-amber-400" />
+
+              <div className="flex items-center gap-2 min-w-0 opacity-85">
+                <span
+                  className={`truncate font-display text-sm font-bold line-through ${
+                    knockoutBanner.victimTeamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-300'
+                  }`}
+                >
+                  {knockoutBanner.victimName}
+                </span>
+                {CHARACTER_DATABASE[knockoutBanner.victimTemplateId]?.portraitUrl && (
+                  <img
+                    src={CHARACTER_DATABASE[knockoutBanner.victimTemplateId]?.portraitUrl}
+                    alt={knockoutBanner.victimName}
+                    className="h-8 w-8 shrink-0 rounded-full border border-slate-500 grayscale object-cover object-top"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {killFeed.length > 0 && screenState === 'playing' && !knockoutBanner && (
+        <div className="pointer-events-none fixed top-16 left-1/2 z-10 flex -translate-x-1/2 flex-wrap items-center justify-center gap-1.5">
+          {killFeed.map((kf) => (
+            <div
+              key={kf.id}
+              className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-950/88 px-2.5 py-0.5 text-[10px] font-bold shadow"
+            >
+              <span className={kf.killerTeamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-400'}>
+                {kf.killerName}
+              </span>
+              <Swords className="h-2.5 w-2.5 text-amber-400" />
+              <span className={kf.victimTeamId === 'TEAM_A' ? 'text-sky-300/75' : 'text-rose-400/75'}>
+                {kf.victimName}
+              </span>
+            </div>
+          ))}
         </div>
       )}
 
@@ -738,11 +886,15 @@ export const BattleHud: React.FC<BattleHudProps> = ({
         activeHero &&
         (!activeHero.isPlayerControlled || mode === 'AI_VS_AI') && (
           <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg border border-slate-700/90 bg-slate-950/92 px-4 py-1.5 text-xs font-semibold text-slate-200 shadow-lg">
-            {mode === 'AI_VS_AI' ? 'AI Tự Đấu · ' : 'Lượt Đối Thủ · '}
+            {mode === 'AI_VS_AI'
+              ? 'AI Tự Đấu · '
+              : activeHero.teamId === 'TEAM_A'
+                ? 'Đồng Đội AI · '
+                : 'Đối Thủ AI · '}
             <span className={activeHero.teamId === 'TEAM_A' ? 'text-sky-300' : 'text-rose-400'}>
               {activeHero.name}
             </span>{' '}
-            đang hành động...
+            đang tính toán chiến thuật...
           </div>
         )}
 
@@ -803,6 +955,37 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                     : 'Chế độ Hủy Diệt (Càn quét & Hất tung)'}
                 </span>
               )}
+              {activeHero.templateId === 'char_skai' && (
+                <span className="rounded border border-sky-400/70 bg-sky-950/75 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-sky-200">
+                  Mưa Đạn tiếp theo: {((activeHero.s1CastCount ?? 0) % 3) + 1} ST (Chuỗi {((activeHero.s1CastCount ?? 0) % 3) + 1}/3)
+                </span>
+              )}
+              {activeHero.templateId === 'char_upmax' && activeHero.upmaxTurretPos && (
+                <span className="rounded border border-cyan-400/70 bg-cyan-950/75 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-cyan-200">
+                  Xe Robot neo tại {formatGridLabel(activeHero.upmaxTurretPos.row, activeHero.upmaxTurretPos.col)}
+                </span>
+              )}
+              {activeHero.templateId === 'char_violet' && (
+                <span className="rounded border border-purple-400/70 bg-purple-950/75 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-purple-200">
+                  Bí Kíp tiếp theo: {((activeHero.s1CastCount ?? 0) % 3) + 1} ST (Chuỗi {((activeHero.s1CastCount ?? 0) % 3) + 1}/3)
+                </span>
+              )}
+              {activeHero.templateId === 'char_windy' && (
+                <span className="rounded border border-emerald-400/70 bg-emerald-950/75 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                  Thì Thầm Của Gió: ≤2 ô Đẩy lùi · ≥3 ô Kéo lại
+                </span>
+              )}
+              {activeHero.templateId === 'char_sakura' && (
+                <span className="rounded border border-rose-400/70 bg-rose-950/75 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-rose-200">
+                  Ý Chí Thép: +
+                  {(activeHero.maxHp - activeHero.currentHp) / Math.max(1, activeHero.maxHp) >= 0.55
+                    ? 2
+                    : (activeHero.maxHp - activeHero.currentHp) / Math.max(1, activeHero.maxHp) >= 0.25
+                      ? 1
+                      : 0}{' '}
+                  ST (Máu thấp tăng uy lực)
+                </span>
+              )}
               {activeBadge && (
                 <span
                   data-testid="active-hero-badge-tag"
@@ -840,9 +1023,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                       ? 'Click ô tím để đặt Bom Bẫy chiến thuật'
                       : activeHero.templateId === 'char_omega'
                         ? 'Click ô bất kỳ để Biến Đổi chế độ chiến đấu'
-                        : activeHero.umbrellaPos
-                          ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
-                          : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
+                        : activeHero.templateId === 'char_upmax'
+                          ? 'Click ô tím để Nhảy cơ động giữa 2 xe robot (+1 MOV, +40% Né)'
+                          : activeHero.umbrellaPos
+                            ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
+                            : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
                 </span>
               ) : !activeHero.hasActedThisTurn ? (
                 <span className="text-amber-200">Click mục tiêu hoặc ô vàng để tung kỹ năng</span>
@@ -995,8 +1180,24 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   ? 'Phòng Luyện Tập (Không tính điểm)'
                   : matchFormat === '1V1'
                     ? 'Quyết đấu 1v1'
-                    : 'Đấu trường 3v3'}
+                    : matchFormat === 'RANKED_3V3'
+                      ? 'Đấu Rank 3v3'
+                      : 'Đấu 3v3 Thường'}
               </p>
+              {screenState === 'gameover' && matchFormat === 'RANKED_3V3' && (() => {
+                const tier = computeRankTier(playerRankPoints);
+                const won = winnerTeam === 'TEAM_A';
+                return (
+                  <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-400/50 bg-slate-950 px-3 py-1 font-mono-num text-xs font-bold">
+                    <span style={{ color: tier.colorHex }}>Hạng {tier.tierName}</span>
+                    <span className="text-slate-400">·</span>
+                    <span className="text-white">{tier.points} RP</span>
+                    <span className={won ? 'text-emerald-300' : 'text-rose-400'}>
+                      ({won ? `+${RANKED_WIN_RP} RP` : `-${RANKED_LOSS_RP} RP`})
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* 6-Hero Stats Table */}

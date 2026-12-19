@@ -6,7 +6,7 @@ import cardAthenaArena from '../assets/images/mode_card_athena_arena_17973345666
 import cardWorldBoss from '../assets/images/mode_card_world_boss_1797334566887.jpg';
 import type { LobbyBackgroundId } from '../game/types';
 
-export const SPLASH_ARTWORK_URL = '/assets/aistudio/Gemini_Generated_Image_jewlhnjewlhnjewl_70bbeb70.png';
+export const SPLASH_ARTWORK_URL = '/assets/aistudio/Gemini_Generated_Image_jewlhnjewlhnjewl_70bbeb70.webp';
 
 export const LOBBY_BACKGROUND_IMAGES: Partial<Record<LobbyBackgroundId, string>> = {
   fantasy_city_day: bgCityDay,
@@ -17,6 +17,7 @@ export const LOBBY_BACKGROUND_IMAGES: Partial<Record<LobbyBackgroundId, string>>
 };
 
 export const MODE_CARD_ARTWORK = {
+  MODE_RANKED_3V3: cardAthenaArena,
   MODE_3V3: SPLASH_ARTWORK_URL,
   MODE_1V1: bgCityNight,
   MODE_TRAINING: bgRoyalCastle,

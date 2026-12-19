@@ -26,6 +26,8 @@ export interface LobbyScreenProps {
   onChangeMode: (mode: TacticalMatchMode) => void;
   teamA: [string, string, string];
   teamB: [string, string, string];
+  playerControlSlot: 0 | 1 | 2;
+  onChangePlayerControlSlot: (slot: 0 | 1 | 2) => void;
   onChangeTeamA: (next: [string, string, string]) => void;
   onChangeTeamB: (next: [string, string, string]) => void;
   duelHeroA: string;
@@ -56,6 +58,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onChangeMode,
   teamA,
   teamB,
+  playerControlSlot,
+  onChangePlayerControlSlot,
   onChangeTeamA,
   onChangeTeamB,
   duelHeroA,
@@ -79,7 +83,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onStartMatch,
 }) => {
   const [activeTab, setActiveTab] = useState<LobbyNavTab>('LOBBY');
-  const [selectedModeId, setSelectedModeId] = useState<LobbyModeId>('MODE_3V3');
+  const [selectedModeId, setSelectedModeId] = useState<LobbyModeId>('MODE_RANKED_3V3');
   const [matchPrep, setMatchPrep] = useState<{
     format: MatchFormat;
     intent: 'FIND_MATCH' | 'CREATE_ROOM';
@@ -146,7 +150,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   const handleBannerTarget = (target: LobbyBannerTarget) => {
     onPlayUiSound('confirm');
-    if (target === '3V3') {
+    if (target === 'RANKED_3V3') {
+      setMatchPrep({ format: 'RANKED_3V3', intent: 'FIND_MATCH' });
+    } else if (target === '3V3') {
       setMatchPrep({ format: '3V3', intent: 'FIND_MATCH' });
     } else if (target === '1V1') {
       setMatchPrep({ format: '1V1', intent: 'FIND_MATCH' });
@@ -246,7 +252,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               <LobbyModeGrid
                 selectedModeId={selectedModeId}
+                rankPoints={profile.rankPoints ?? 1000}
                 onHoverOrSelect={setSelectedModeId}
+                onStartRanked3v3Flow={(intent) => {
+                  onPlayUiSound('confirm');
+                  setMatchPrep({ format: 'RANKED_3V3', intent });
+                }}
                 onStart3v3Flow={(intent) => {
                   onPlayUiSound('confirm');
                   setMatchPrep({ format: '3V3', intent });
@@ -379,6 +390,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           mode={mode}
           teamA={teamA}
           teamB={teamB}
+          playerControlSlot={playerControlSlot}
+          rankPoints={profile.rankPoints ?? 1000}
           duelHeroA={duelHeroA}
           duelHeroB={duelHeroB}
           heroArenaBadges={profile.heroArenaBadges}
@@ -390,6 +403,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           onChangeMode={onChangeMode}
           onChangeTeamA={onChangeTeamA}
           onChangeTeamB={onChangeTeamB}
+          onChangePlayerControlSlot={onChangePlayerControlSlot}
           onChangeDuelHeroes={onChangeDuelHeroes}
           onChangeHeroArenaBadge={(heroId, badgeId) => {
             onPlayUiSound('click');

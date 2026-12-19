@@ -93,7 +93,8 @@ export function buildChibiAnimationClips(
     templateId === 'char_angela' ||
     templateId === 'char_ayumi' ||
     templateId === 'char_babara' ||
-    templateId === 'char_minhy';
+    templateId === 'char_minhy' ||
+    templateId === 'char_windy';
 
   const baseFloat = isFloater ? 0.14 : 0;
 
@@ -123,6 +124,7 @@ export function buildChibiAnimationClips(
           shinR: [0.22, 0, 0],
         };
       case 'char_akachi':
+      case 'char_sakura':
         return {
           torso: [0.08, -0.22, 0],
           armL: [-0.92, 0.24, -0.22],
@@ -277,6 +279,54 @@ export function buildChibiAnimationClips(
           shinL: [0.14, 0, 0],
           legR: [-0.16, -0.12, -0.08],
           shinR: [0.18, 0, 0],
+        };
+      case 'char_skai':
+        return {
+          torso: [0.04, -0.1, 0],
+          armL: [-0.64, 0.28, -0.28],
+          forearmL: [-0.72, 0, 0.14],
+          armR: [-0.78, -0.22, 0.24],
+          forearmR: [-0.62, 0, -0.14],
+          legL: [0.16, 0.1, 0.06],
+          shinL: [0.14, 0, 0],
+          legR: [-0.18, -0.1, -0.06],
+          shinR: [0.22, 0, 0],
+        };
+      case 'char_upmax':
+        return {
+          torso: [0.04, -0.08, 0],
+          armL: [-0.42, 0.26, -0.34],
+          forearmL: [-0.54, 0, 0.16],
+          armR: [-0.74, -0.2, 0.22],
+          forearmR: [-0.64, 0, -0.12],
+          legL: [0.14, 0.1, 0.08],
+          shinL: [0.14, 0, 0],
+          legR: [-0.16, -0.1, -0.08],
+          shinR: [0.18, 0, 0],
+        };
+      case 'char_violet':
+        return {
+          torso: [0.06, -0.16, 0],
+          armL: [-0.36, 0.34, -0.38],
+          forearmL: [-0.58, 0, 0.16],
+          armR: [-1.05, -0.12, 0.16],
+          forearmR: [-0.38, 0, -0.08],
+          legL: [0.18, 0.12, 0.08],
+          shinL: [0.16, 0, 0],
+          legR: [-0.22, -0.12, -0.08],
+          shinR: [0.24, 0, 0],
+        };
+      case 'char_windy':
+        return {
+          torso: [-0.04, 0.1, 0],
+          armL: [-0.88, 0.16, -0.36],
+          forearmL: [-0.74, 0, 0.16],
+          armR: [-0.52, -0.22, 0.42],
+          forearmR: [-0.54, 0, -0.14],
+          legL: [-0.14, 0.06, 0.06],
+          shinL: [0.28, 0, 0],
+          legR: [0.12, -0.06, -0.06],
+          shinR: [0.32, 0, 0],
         };
       default: // char_angela
         return {
@@ -473,7 +523,10 @@ export function buildChibiAnimationClips(
     templateId === 'char_minhy' ||
     templateId === 'char_musa' ||
     templateId === 'char_captain' ||
-    templateId === 'char_olivia';
+    templateId === 'char_olivia' ||
+    templateId === 'char_upmax' ||
+    templateId === 'char_violet' ||
+    templateId === 'char_windy';
 
   const basicTracks: THREE.KeyframeTrack[] = [
     pTrack('chibi_pelvis', [0, 0.16, 0.32, 0.6], [
@@ -624,8 +677,8 @@ export function buildChibiAnimationClips(
         ]),
       ];
     }
-    if (templateId === 'char_akachi') {
-      // Akachi: Rapid JKD flurry -> high crescent kick -> heavy ground impact
+    if (templateId === 'char_akachi' || templateId === 'char_sakura') {
+      // Rapid martial flurry -> high crescent kick -> heavy ground impact
       return [
         pTrack('chibi_pelvis', [0, 0.25, 0.55, 0.8, 1.0], [
           [px, py, pz],
@@ -654,6 +707,13 @@ export function buildChibiAnimationClips(
           [-0.8, 0, 0.45],
           [-1.65, 0.12, 0.05],
           st.armR,
+        ]),
+        qTrack('chibi_legL', [0, 0.25, 0.55, 0.8, 1.0], [
+          st.legL,
+          [0.15, 0.1, 0.08],
+          [0.35, 0.12, 0.1],
+          [-0.28, 0.06, 0.08],
+          st.legL,
         ]),
         qTrack('chibi_legR', [0, 0.25, 0.55, 0.8, 1.0], [
           st.legR,
@@ -768,6 +828,194 @@ export function buildChibiAnimationClips(
           [0.38, 0, -0.1],
           [-0.3, 0, -0.12],
           [0.36, 0, -0.12],
+          st.legR,
+        ]),
+      ];
+    }
+    if (templateId === 'char_skai') {
+      // Skai: Acrobatic backflip tumble -> airborne twin-pistol barrage -> stylish landing
+      return [
+        pTrack('chibi_pelvis', [0, 0.18, 0.42, 0.72, 1.0], [
+          [px, py, pz],
+          [px, py + 0.34, pz - 0.1],
+          [px, py + 0.42, pz + 0.08],
+          [px, py - 0.05, pz + 0.1],
+          [px, py, pz],
+        ]),
+        qTrack('chibi_torso', [0, 0.22, 0.45, 0.72, 1.0], [
+          st.torso,
+          [-0.95, 0.35, -0.25],
+          [0.35, -0.25, 0.12],
+          [0.18, 0.08, 0],
+          st.torso,
+        ]),
+        qTrack('chibi_armL', [0, 0.22, 0.45, 0.72, 1.0], [
+          st.armL,
+          [-1.35, 0.42, -0.42],
+          [-1.15, 0.15, -0.22],
+          [-0.85, 0.25, -0.28],
+          st.armL,
+        ]),
+        qTrack('chibi_armR', [0, 0.22, 0.45, 0.72, 1.0], [
+          st.armR,
+          [-1.25, -0.35, 0.38],
+          [-1.32, -0.12, 0.18],
+          [-0.92, -0.22, 0.24],
+          st.armR,
+        ]),
+        qTrack('chibi_legL', [0, 0.22, 0.45, 0.72, 1.0], [
+          st.legL,
+          [-0.75, 0, 0.14],
+          [0.32, 0, 0.08],
+          [-0.25, 0, 0.08],
+          st.legL,
+        ]),
+        qTrack('chibi_legR', [0, 0.22, 0.45, 0.72, 1.0], [
+          st.legR,
+          [-0.65, 0, -0.14],
+          [-0.45, 0, -0.1],
+          [0.24, 0, -0.08],
+          st.legR,
+        ]),
+      ];
+    }
+    if (templateId === 'char_upmax') {
+      // Upmax: Deploy turret hand command -> agile leap + personal blaster follow-up shot
+      return [
+        pTrack('chibi_pelvis', [0, 0.2, 0.48, 0.74, 1.0], [
+          [px, py, pz],
+          [px, py - 0.08, pz - 0.05],
+          [px, py + 0.26, pz + 0.12],
+          [px, py - 0.04, pz + 0.08],
+          [px, py, pz],
+        ]),
+        qTrack('chibi_torso', [0, 0.2, 0.48, 0.74, 1.0], [
+          st.torso,
+          [0.18, 0.25, 0],
+          [-0.14, -0.24, 0],
+          [0.2, 0.1, 0],
+          st.torso,
+        ]),
+        qTrack('chibi_armL', [0, 0.2, 0.48, 0.74, 1.0], [
+          st.armL,
+          [-1.15, 0.35, -0.45],
+          [-0.55, 0.2, -0.32],
+          [-0.65, 0.25, -0.3],
+          st.armL,
+        ]),
+        qTrack('chibi_armR', [0, 0.2, 0.48, 0.74, 1.0], [
+          st.armR,
+          [-0.95, -0.25, 0.32],
+          [-1.48, -0.08, 0.14],
+          [-1.18, -0.14, 0.2],
+          st.armR,
+        ]),
+        qTrack('chibi_legL', [0, 0.2, 0.48, 0.74, 1.0], [
+          st.legL,
+          [-0.36, 0, 0.1],
+          [0.24, 0, 0.1],
+          [-0.2, 0, 0.08],
+          st.legL,
+        ]),
+        qTrack('chibi_legR', [0, 0.2, 0.48, 0.74, 1.0], [
+          st.legR,
+          [0.26, 0, -0.1],
+          [-0.34, 0, -0.1],
+          [0.18, 0, -0.08],
+          st.legR,
+        ]),
+      ];
+    }
+    if (templateId === 'char_violet') {
+      // Violet: Acrobatic tumble-evade -> crisp single-pistol follow-through shot -> poised landing
+      return [
+        pTrack('chibi_pelvis', [0, 0.2, 0.44, 0.72, 1.0], [
+          [px, py, pz],
+          [px, py + 0.36, pz - 0.1],
+          [px, py + 0.3, pz + 0.08],
+          [px, py - 0.06, pz + 0.08],
+          [px, py, pz],
+        ]),
+        qTrack('chibi_torso', [0, 0.22, 0.46, 0.72, 1.0], [
+          st.torso,
+          [-0.85, -0.4, 0.22],
+          [0.26, -0.18, -0.08],
+          [0.14, -0.12, 0],
+          st.torso,
+        ]),
+        qTrack('chibi_armL', [0, 0.22, 0.46, 0.72, 1.0], [
+          st.armL,
+          [-0.78, 0.42, -0.62],
+          [-0.58, 0.3, -0.48],
+          [-0.42, 0.32, -0.4],
+          st.armL,
+        ]),
+        qTrack('chibi_armR', [0, 0.22, 0.46, 0.72, 1.0], [
+          st.armR,
+          [-1.32, -0.25, 0.3],
+          [-1.56, -0.05, 0.08],
+          [-1.18, -0.12, 0.14],
+          st.armR,
+        ]),
+        qTrack('chibi_legL', [0, 0.22, 0.46, 0.72, 1.0], [
+          st.legL,
+          [-0.78, 0, 0.14],
+          [0.34, 0, 0.1],
+          [-0.2, 0, 0.08],
+          st.legL,
+        ]),
+        qTrack('chibi_legR', [0, 0.22, 0.46, 0.72, 1.0], [
+          st.legR,
+          [-0.68, 0, -0.14],
+          [-0.44, 0, -0.1],
+          [0.22, 0, -0.08],
+          st.legR,
+        ]),
+      ];
+    }
+    if (templateId === 'char_windy') {
+      // Windy: Lift wind chime bell high -> sweep right hand releasing natural mint gale
+      return [
+        pTrack('chibi_pelvis', [0, 0.25, 0.55, 0.82, 1.0], [
+          [px, py + baseFloat, pz],
+          [px, py + baseFloat + 0.18, pz - 0.06],
+          [px, py + baseFloat + 0.12, pz + 0.1],
+          [px, py + baseFloat + 0.04, pz + 0.04],
+          [px, py + baseFloat, pz],
+        ]),
+        qTrack('chibi_torso', [0, 0.25, 0.55, 0.82, 1.0], [
+          st.torso,
+          [-0.14, -0.22, 0.06],
+          [0.22, 0.28, -0.06],
+          [0.06, 0.1, 0],
+          st.torso,
+        ]),
+        qTrack('chibi_armL', [0, 0.25, 0.55, 0.82, 1.0], [
+          st.armL,
+          [-1.58, 0.2, -0.45],
+          [-1.32, 0.18, -0.38],
+          [-0.96, 0.16, -0.36],
+          st.armL,
+        ]),
+        qTrack('chibi_armR', [0, 0.25, 0.55, 0.82, 1.0], [
+          st.armR,
+          [-0.95, -0.5, 0.65],
+          [-1.28, 0.22, 0.24],
+          [-0.72, -0.1, 0.36],
+          st.armR,
+        ]),
+        qTrack('chibi_legL', [0, 0.25, 0.55, 0.82, 1.0], [
+          st.legL,
+          [-0.32, 0.06, 0.08],
+          [0.14, 0.04, 0.06],
+          [-0.18, 0.06, 0.06],
+          st.legL,
+        ]),
+        qTrack('chibi_legR', [0, 0.25, 0.55, 0.82, 1.0], [
+          st.legR,
+          [0.24, -0.06, -0.08],
+          [-0.28, -0.04, -0.06],
+          [0.16, -0.06, -0.06],
           st.legR,
         ]),
       ];

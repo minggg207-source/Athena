@@ -1,4 +1,4 @@
-export type LobbyBannerTarget = '3V3' | '1V1' | 'TRAINING' | 'HEROES' | 'WORLDS';
+export type LobbyBannerTarget = 'RANKED_3V3' | '3V3' | '1V1' | 'TRAINING' | 'HEROES' | 'WORLDS';
 
 export interface LobbyBannerItem {
   id: string;
@@ -13,10 +13,20 @@ export interface LobbyBannerItem {
 
 export const LOBBY_BANNERS: LobbyBannerItem[] = [
   {
+    id: 'banner_ranked_3v3',
+    kicker: 'MÙA GIẢI XẾP HẠNG',
+    title: 'Đấu Rank 3v3 · Leo Hạng Chiến Thuật 4×10',
+    description: 'Điều khiển 1 tướng chủ lực, phối hợp cùng 2 đồng đội AI thông minh đối đầu 3 AI đối thủ.',
+    ctaLabel: 'Đấu Rank 3v3',
+    target: 'RANKED_3V3',
+    accentHex: '#F97316',
+    artKey: 'MODE_3V3',
+  },
+  {
     id: 'banner_3v3_season',
     kicker: 'CHẾ ĐỘ CHỦ ĐẠO',
-    title: 'Đấu Trường Chiến Thuật 3v3 · Bàn Cờ 4×10',
-    description: 'Chọn 1 trong 4 bản đồ 4×10 Ngày/Đêm, triển khai đội hình 3 tướng và làm chủ địa hình chiến lược.',
+    title: 'Đấu Trường 3v3 Thường · Bàn Cờ 4×10',
+    description: 'Cơ chế chuẩn 3v3 với đồng đội AI thông minh và 4 bản đồ 4×10 Ngày/Đêm.',
     ctaLabel: 'Vào Đấu 3v3',
     target: '3V3',
     accentHex: '#FACC15',

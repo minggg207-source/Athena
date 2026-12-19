@@ -2,7 +2,7 @@ import React from 'react';
 import { Bell, Image as ImageIcon, Settings, Users, Volume2, VolumeX } from 'lucide-react';
 import { CHARACTER_DATABASE, HERO_LIST } from '../../game/characterDatabase';
 import { LOBBY_BACKGROUNDS } from '../../lobby/backgroundRegistry';
-import { computePlayerProgression, type PlayerProfile } from '../../lobby/playerProfile';
+import { computePlayerProgression, computeRankTier, type PlayerProfile } from '../../lobby/playerProfile';
 
 export interface LobbyTopBarProps {
   profile: PlayerProfile;
@@ -27,6 +27,7 @@ export const LobbyTopBar: React.FC<LobbyTopBarProps> = ({
 }) => {
   const repHero = CHARACTER_DATABASE[profile.representativeHeroId] ?? HERO_LIST[0];
   const prog = computePlayerProgression(profile);
+  const rankTier = computeRankTier(profile.rankPoints ?? 1000);
   const bgTheme = LOBBY_BACKGROUNDS[profile.backgroundId] ?? LOBBY_BACKGROUNDS.fantasy_city_day;
 
   return (
@@ -63,7 +64,10 @@ export const LobbyTopBar: React.FC<LobbyTopBarProps> = ({
               </span>
             </div>
             <div className="text-[11px] text-slate-300 truncate">
-              {prog.title} · <span className="text-sky-300 font-mono-num">{HERO_LIST.length}/{HERO_LIST.length} Tướng</span>
+              <span className="font-bold" style={{ color: rankTier.colorHex }}>
+                {rankTier.tierName} ({rankTier.points} RP)
+              </span>{' '}
+              · <span className="text-sky-300 font-mono-num">{HERO_LIST.length}/{HERO_LIST.length} Tướng</span>
             </div>
           </div>
         </button>

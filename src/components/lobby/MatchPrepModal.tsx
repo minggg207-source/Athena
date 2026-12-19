@@ -3,8 +3,14 @@ import { Award, Clock, Copy, MapPin, Moon, Play, Shuffle, Sparkles, Sun, Swords,
 import { ARENA_BADGE_CATALOG, getArenaBadgeById } from '../../game/badgeDatabase';
 import { CHARACTER_DATABASE, HERO_LIST, SKILL_DATABASE } from '../../game/characterDatabase';
 import { BATTLE_MAPS, resolveMapTimeOfDay } from '../../game/mapDatabase';
-import type { ArenaBadgeId, MapTimePreference, MatchFormat, TacticalMatchMode } from '../../game/types';
-import type { SquadFormationPreset } from '../../lobby/playerProfile';
+import {
+  isThreeVsThreeFormat,
+  type ArenaBadgeId,
+  type MapTimePreference,
+  type MatchFormat,
+  type TacticalMatchMode,
+} from '../../game/types';
+import { computeRankTier, type SquadFormationPreset } from '../../lobby/playerProfile';
 
 export interface MatchPrepModalProps {
   format: MatchFormat;
@@ -12,6 +18,8 @@ export interface MatchPrepModalProps {
   mode: TacticalMatchMode;
   teamA: [string, string, string];
   teamB: [string, string, string];
+  playerControlSlot: 0 | 1 | 2;
+  rankPoints?: number;
   duelHeroA: string;
   duelHeroB: string;
   heroArenaBadges: Record<string, ArenaBadgeId | null>;
@@ -23,6 +31,7 @@ export interface MatchPrepModalProps {
   onChangeMode: (next: TacticalMatchMode) => void;
   onChangeTeamA: (next: [string, string, string]) => void;
   onChangeTeamB: (next: [string, string, string]) => void;
+  onChangePlayerControlSlot: (slot: 0 | 1 | 2) => void;
   onChangeDuelHeroes: (heroA: string, heroB: string) => void;
   onChangeHeroArenaBadge: (heroId: string, badgeId: ArenaBadgeId | null) => void;
   onChangeTeamBBadge: (index: 0 | 1 | 2, badgeId: ArenaBadgeId | null) => void;
@@ -41,6 +50,8 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
   mode,
   teamA,
   teamB,
+  playerControlSlot,
+  rankPoints = 1000,
   duelHeroA,
   duelHeroB,
   heroArenaBadges,
@@ -52,6 +63,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
   onChangeMode,
   onChangeTeamA,
   onChangeTeamB,
+  onChangePlayerControlSlot,
   onChangeDuelHeroes,
   onChangeHeroArenaBadge,
   onChangeTeamBBadge,
@@ -61,35 +73,37 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
   onLaunchMatch,
   onClose,
 }) => {
-  const [activeSlot, setActiveSlot] = useState<ActiveSlot>({ team: 'A', index: 0 });
+  const [activeSlot, setActiveSlot] = useState<ActiveSlot>({ team: 'A', index: playerControlSlot });
   const [duelTargetSide, setDuelTargetSide] = useState<'A' | 'B'>('A');
   const [roomCode] = useState(() => `ECL-${Math.floor(1000 + Math.random() * 9000)}`);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  const inspectedHeroId =
-    format === '3V3'
-      ? activeSlot.team === 'A'
-        ? teamA[activeSlot.index]
-        : teamB[activeSlot.index]
-      : duelTargetSide === 'A'
-        ? duelHeroA
-        : duelHeroB;
+  const is3v3 = isThreeVsThreeFormat(format);
+  const isRanked = format === 'RANKED_3V3';
+  const rankTier = computeRankTier(rankPoints);
+
+  const inspectedHeroId = is3v3
+    ? activeSlot.team === 'A'
+      ? teamA[activeSlot.index]
+      : teamB[activeSlot.index]
+    : duelTargetSide === 'A'
+      ? duelHeroA
+      : duelHeroB;
   const inspectedHero = CHARACTER_DATABASE[inspectedHeroId] ?? HERO_LIST[0];
   const inspectedPassive = SKILL_DATABASE[inspectedHero.skillIds.passive];
   const inspectedSkill = SKILL_DATABASE[inspectedHero.skillIds.skill1];
 
-  const inspectedBadgeId: ArenaBadgeId | null =
-    format === '3V3'
-      ? activeSlot.team === 'A'
-        ? (heroArenaBadges[inspectedHero.id] ?? null)
-        : (teamBBadges[activeSlot.index] ?? null)
-      : duelTargetSide === 'A'
-        ? (heroArenaBadges[inspectedHero.id] ?? null)
-        : duelBadgeB;
+  const inspectedBadgeId: ArenaBadgeId | null = is3v3
+    ? activeSlot.team === 'A'
+      ? (heroArenaBadges[inspectedHero.id] ?? null)
+      : (teamBBadges[activeSlot.index] ?? null)
+    : duelTargetSide === 'A'
+      ? (heroArenaBadges[inspectedHero.id] ?? null)
+      : duelBadgeB;
   const inspectedBadge = getArenaBadgeById(inspectedBadgeId);
 
   const handleSetCurrentSlotBadge = (badgeId: ArenaBadgeId | null) => {
-    if (format === '3V3') {
+    if (is3v3) {
       if (activeSlot.team === 'A') {
         onChangeHeroArenaBadge(inspectedHero.id, badgeId);
       } else {
@@ -103,7 +117,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
   };
 
   const handleAssignHero = (heroId: string) => {
-    if (format !== '3V3') {
+    if (!is3v3) {
       if (duelTargetSide === 'A') {
         onChangeDuelHeroes(heroId, duelHeroB);
       } else {
@@ -133,7 +147,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
 
   const handleRandomize = () => {
     const pool = [...HERO_LIST].sort(() => Math.random() - 0.5);
-    if (format === '3V3') {
+    if (is3v3) {
       onChangeTeamA([pool[0].id, pool[1].id, pool[2].id]);
       onChangeTeamB([pool[3].id, pool[4].id, pool[5].id]);
     } else {
@@ -148,15 +162,19 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
   };
 
   const titleText =
-    format === '3V3'
+    format === 'RANKED_3V3'
       ? intent === 'CREATE_ROOM'
-        ? 'Tạo Phòng Đấu 3v3 · Bàn Cờ 4×10'
-        : 'Tìm Trận Đấu 3v3 · Bàn Cờ 4×10'
-      : format === '1V1'
+        ? 'Phòng Đấu Rank 3v3 · Bàn Cờ 4×10'
+        : 'Đấu Rank 3v3 · Xếp Hạng 4×10'
+      : format === '3V3'
         ? intent === 'CREATE_ROOM'
-          ? 'Tạo Phòng Đấu 1v1 · Bàn Cờ 4×10'
-          : 'Tìm Trận Đấu 1v1 · Bàn Cờ 4×10'
-        : 'Phòng Luyện Tập Tự Do · Bàn Cờ 4×10';
+          ? 'Tạo Phòng Đấu 3v3 Thường · Bàn Cờ 4×10'
+          : 'Tìm Trận 3v3 Thường · Bàn Cờ 4×10'
+        : format === '1V1'
+          ? intent === 'CREATE_ROOM'
+            ? 'Tạo Phòng Đấu 1v1 · Bàn Cờ 4×10'
+            : 'Tìm Trận Đấu 1v1 · Bàn Cờ 4×10'
+          : 'Phòng Luyện Tập Tự Do · Bàn Cờ 4×10';
 
   const resolvedRealtimeLabel =
     resolveMapTimeOfDay('REALTIME') === 'DAY' ? 'Ban Ngày' : 'Ban Đêm';
@@ -176,12 +194,14 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/80 pb-3">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+            <div className={`text-[11px] font-bold uppercase tracking-wider ${isRanked ? 'text-orange-300' : 'text-amber-300'}`}>
               {format === 'TRAINING'
                 ? 'Không tính vào thống kê trận đấu'
-                : intent === 'CREATE_ROOM'
-                  ? 'Phòng đấu riêng'
-                  : 'Ghép trận chiến thuật'}
+                : isRanked
+                  ? `Xếp hạng hiện tại: ${rankTier.tierName} (${rankTier.points} RP) · Thắng +25 / Thua -15`
+                  : intent === 'CREATE_ROOM'
+                    ? 'Phòng đấu riêng · Không tính điểm Rank'
+                    : 'Đấu 3v3 Thường · Cùng cơ chế Rank 3v3'}
             </div>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
               {titleText}
@@ -201,7 +221,11 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
               </button>
             )}
 
-            {format !== 'TRAINING' && (
+            {isRanked ? (
+              <div className="rounded-lg border border-orange-400/60 bg-orange-950/50 px-3 py-1.5 text-xs font-bold text-orange-200">
+                1 Tướng Điều Khiển + 2 AI vs 3 AI
+              </div>
+            ) : format !== 'TRAINING' ? (
               <div
                 role="radiogroup"
                 aria-label="Chế độ điều khiển"
@@ -218,7 +242,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  Người vs AI
+                  {is3v3 ? '1 Tướng + 2 AI' : 'Người vs AI'}
                 </button>
                 <button
                   type="button"
@@ -234,7 +258,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                   AI Tự Đấu
                 </button>
               </div>
-            )}
+            ) : null}
 
             <button
               type="button"
@@ -253,7 +277,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
           <div className="lg:col-span-5 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-sky-300">
-                {format === '3V3' ? 'Đội hình 3v3' : format === '1V1' ? 'Cặp đấu 1v1' : 'Tướng tập luyện'}
+                {is3v3 ? 'Đội hình 3v3' : format === '1V1' ? 'Cặp đấu 1v1' : 'Tướng tập luyện'}
               </span>
               <button
                 type="button"
@@ -265,7 +289,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
               </button>
             </div>
 
-            {format === '3V3' ? (
+            {is3v3 ? (
               <>
                 {formations.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -283,19 +307,31 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                 )}
 
                 <div>
-                  <div className="mb-1 text-[11px] font-bold text-sky-400">ĐỘI A (PHE TA)</div>
+                  <div className="mb-1 flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-sky-400">ĐỘI A (PHE TA · BẠN CHỌN 1 TƯỚNG)</span>
+                    <span className="text-slate-400">2 tướng còn lại do AI điều phối</span>
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
                     {teamA.map((heroId, idx) => {
                       const h = CHARACTER_DATABASE[heroId] ?? HERO_LIST[0];
                       const sel = activeSlot.team === 'A' && activeSlot.index === idx;
+                      const isMainPilot = (isRanked || mode === 'PLAYER_VS_AI') && playerControlSlot === idx;
                       const slotBadge = getArenaBadgeById(heroArenaBadges[h.id]);
                       return (
-                        <button
+                        <div
                           key={`A_${idx}`}
-                          type="button"
-                          onClick={() => setActiveSlot({ team: 'A', index: idx as 0 | 1 | 2 })}
-                          className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-lg border-2 text-left ${
-                            sel ? 'border-sky-400 ring-2 ring-sky-400/40' : 'border-slate-700 hover:border-sky-400/70'
+                          onClick={() => {
+                            setActiveSlot({ team: 'A', index: idx as 0 | 1 | 2 });
+                            if (isRanked || mode === 'PLAYER_VS_AI') {
+                              onChangePlayerControlSlot(idx as 0 | 1 | 2);
+                            }
+                          }}
+                          className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-all ${
+                            sel
+                              ? 'border-sky-400 ring-2 ring-sky-400/40'
+                              : isMainPilot
+                                ? 'border-amber-400/80'
+                                : 'border-slate-700 hover:border-sky-400/70'
                           }`}
                         >
                           {h.portraitUrl && (
@@ -306,9 +342,18 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                               style={{ objectPosition: h.portraitThumbPos ?? '50% 30%' }}
                             />
                           )}
+                          <div
+                            className={`absolute inset-x-0 top-0 flex items-center justify-between px-1.5 py-0.5 text-[9px] font-extrabold ${
+                              isMainPilot
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-slate-950/90 text-sky-300'
+                            }`}
+                          >
+                            <span>{isMainPilot ? 'BẠN ĐIỀU KHIỂN' : 'ĐỒNG ĐỘI AI'}</span>
+                          </div>
                           {slotBadge && (
                             <div
-                              className="absolute inset-x-0 top-0 truncate bg-slate-950/90 px-1.5 py-0.5 text-[9px] font-bold"
+                              className="absolute inset-x-0 top-4 truncate bg-slate-950/88 px-1.5 py-0.5 text-[9px] font-bold"
                               style={{ color: slotBadge.accentHex }}
                             >
                               #{slotBadge.orderNumber} {slotBadge.shortTag}
@@ -318,14 +363,17 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                             <div className="truncate text-xs font-extrabold text-white">{h.name}</div>
                             <div className="truncate text-[10px] text-sky-300">{h.roleLabelVi}</div>
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
                 </div>
 
                 <div>
-                  <div className="mb-1 text-[11px] font-bold text-rose-400">ĐỘI B (ĐỐI THỦ)</div>
+                  <div className="mb-1 flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-rose-400">ĐỘI B (ĐỐI THỦ AI)</span>
+                    <span className="text-slate-400">3 AI chiến thuật</span>
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
                     {teamB.map((heroId, idx) => {
                       const h = CHARACTER_DATABASE[heroId] ?? HERO_LIST[0];
@@ -491,7 +539,7 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                 <span>
                   Đang chọn cho:{' '}
                   <strong className="text-amber-300">
-                    {format === '3V3'
+                    {is3v3
                       ? `Đội ${activeSlot.team} #${activeSlot.index + 1}`
                       : duelTargetSide === 'A'
                         ? 'Phe Ta'
@@ -650,7 +698,9 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                     ? 'bg-emerald-400 hover:bg-emerald-300'
                     : format === '1V1'
                       ? 'bg-sky-400 hover:bg-sky-300'
-                      : 'bg-amber-400 hover:bg-amber-300'
+                      : isRanked
+                        ? 'bg-orange-400 hover:bg-orange-300'
+                        : 'bg-amber-400 hover:bg-amber-300'
                 }`}
               >
                 {format === 'TRAINING' ? (
@@ -663,10 +713,15 @@ export const MatchPrepModal: React.FC<MatchPrepModalProps> = ({
                     <Play className="h-4 w-4" />
                     BẮT ĐẦU 1V1
                   </>
+                ) : isRanked ? (
+                  <>
+                    <Swords className="h-4 w-4" />
+                    BẮT ĐẦU RANK 3V3
+                  </>
                 ) : (
                   <>
                     <Swords className="h-4 w-4" />
-                    BẮT ĐẦU CHIẾN ĐẤU 3V3
+                    BẮT ĐẦU 3V3 THƯỜNG
                   </>
                 )}
               </button>

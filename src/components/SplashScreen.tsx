@@ -10,7 +10,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
     <main className="fixed inset-0 z-30 flex flex-col justify-end overflow-hidden bg-slate-950 select-none">
       {/* Full-bleed Waiting Screen Key Art */}
       <img
-        src="/assets/aistudio/Gemini_Generated_Image_jewlhnjewlhnjewl_70bbeb70.png"
+        src="/assets/aistudio/Gemini_Generated_Image_jewlhnjewlhnjewl_70bbeb70.webp"
         alt="Đấu trường chiến thuật 3v3"
         className="absolute inset-0 h-full w-full object-cover object-center sm:object-left"
         draggable={false}

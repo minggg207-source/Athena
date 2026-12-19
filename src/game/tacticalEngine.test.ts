@@ -23,7 +23,10 @@ import { LOBBY_MODES } from '../lobby/modeRegistry';
 import {
   applyMatchOutcomeToProfile,
   computePlayerProgression,
+  computeRankTier,
   createDefaultProfile,
+  RANKED_LOSS_RP,
+  RANKED_WIN_RP,
 } from '../lobby/playerProfile';
 
 test('4x10 Chessboard geometry maps A1..D10 coordinates symmetrically and blocks B4/C7 on Citadel Plaza', () => {
@@ -205,7 +208,7 @@ test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on reca
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 15);
+  assert.equal(HERO_LIST.length, 20);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -331,14 +334,16 @@ test('1V1 and TRAINING formats work on 4x10 board and training never affects pla
   assert.ok(computePlayerProgression(after3v3).winRatePct === 100);
 });
 
-test('Lobby background and mode registries cover multi-world themes and 5 modes', () => {
+test('Lobby background and mode registries cover multi-world themes and 6 modes including Ranked 3v3', () => {
   assert.ok(LOBBY_BACKGROUND_LIST.length >= 6);
   assert.ok(LOBBY_BACKGROUND_LIST.some((b) => b.renderKind === '2D_PAINTED'));
   assert.ok(LOBBY_BACKGROUND_LIST.some((b) => b.renderKind === '3D_WORLD'));
 
-  assert.equal(LOBBY_MODES.length, 5);
-  assert.equal(LOBBY_MODES.filter((m) => m.status === 'ACTIVE').length, 3);
+  assert.equal(LOBBY_MODES.length, 6);
+  assert.equal(LOBBY_MODES.filter((m) => m.status === 'ACTIVE').length, 4);
   assert.equal(LOBBY_MODES.filter((m) => m.status === 'COMING_SOON').length, 2);
+  assert.ok(LOBBY_MODES.some((m) => m.id === 'MODE_RANKED_3V3' && m.status === 'ACTIVE'));
+  assert.ok(LOBBY_MODES.some((m) => m.id === 'MODE_3V3' && m.status === 'ACTIVE'));
 });
 
 test('Angela signature Skill 1 + Retribution passive and all 10 hero skills emit VFX metadata', () => {
@@ -861,7 +866,7 @@ test('Musa: 13 HP Mage, Hòa Âm 2 ST + knockback, and Khúc Hát Sao Trời 2 S
   assert.equal(akachi.maxHp - akachi.currentHp, 3); // 1 ST Basic + 2 ST Hòa Âm
   assert.equal(akachi.gridCol, 6); // knocked back 1 tile away from col 5 -> 6
   assert.ok(events.includes('MUSA_HARMONY'));
-  assert.equal(musa.passiveIcdTurns, 2);
+  assert.equal(musa.passiveIcdTurns, 1);
 
   // 2. Khúc Hát Sao Trời: 3-wave 2 ST/wave AOE (Wave 1 on cast, Wave 2 & Wave 3 on Musa next 2 turns)
   akachi.currentHp = 15;
@@ -1187,7 +1192,7 @@ test('Raiven: 15 HP Fighter/Tank, Nhát Chém Phán Quyết (dash + 3 TRUE dmg p
 });
 
 test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE knockback/CC, and Defense Turret range + fortress soak', () => {
-  assert.equal(HERO_LIST.length, 15);
+  assert.equal(HERO_LIST.length, 20);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_omega', 'char_ayumi', 'char_angela'],
@@ -1304,6 +1309,736 @@ test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE
   assert.equal(omega.omegaMode, 'DESTRUCTION');
   assert.equal(passiveEvents.includes('OMEGA_TRANSFORM_DESTRUCTION'), true);
 });
+
+test('3v3 Normal & Ranked 3v3 enforce 1 player-controlled hero + 5 AI and update Ranked RP cleanly', () => {
+  for (const format of ['3V3', 'RANKED_3V3'] as const) {
+    for (const slot of [0, 1, 2] as const) {
+      const heroes = createModeHeroes(
+        format,
+        'PLAYER_VS_AI',
+        ['char_alan', 'char_angela', 'char_captain'],
+        ['char_akachi', 'char_ayumi', 'char_koichi'],
+        DEFAULT_BALANCE_CONFIG,
+        MAP_01_OUTSKIRTS,
+        undefined,
+        'ARENA',
+        slot
+      );
+      assert.equal(heroes.length, 6);
+      const controlled = heroes.filter((h) => h.isPlayerControlled);
+      const teamAAi = heroes.filter((h) => h.teamId === 'TEAM_A' && !h.isPlayerControlled);
+      const teamBAi = heroes.filter((h) => h.teamId === 'TEAM_B' && !h.isPlayerControlled);
+      assert.equal(controlled.length, 1, `${format} slot ${slot} must have exactly 1 controlled hero`);
+      assert.equal(teamAAi.length, 2, `${format} slot ${slot} must have 2 AI allies`);
+      assert.equal(teamBAi.length, 3, `${format} slot ${slot} must have 3 AI enemies`);
+      assert.equal(controlled[0].id, heroes[slot].id);
+
+      const engine = new EclipseTacticalEngine(
+        'PLAYER_VS_AI',
+        heroes,
+        DEFAULT_BALANCE_CONFIG,
+        MAP_01_OUTSKIRTS,
+        Math.random,
+        false,
+        format,
+        'ARENA'
+      );
+      assert.equal(engine.activeHeroId, heroes[slot].id, 'Deploy focus starts on player-controlled hero');
+    }
+  }
+
+  // Ranked 3v3 RP progression vs Normal 3v3 vs Training
+  const base = createDefaultProfile();
+  assert.equal(base.rankPoints, 1000);
+  assert.equal(computeRankTier(base.rankPoints).tierName, 'Bạc');
+
+  const wonRanked = applyMatchOutcomeToProfile(base, {
+    format: 'RANKED_3V3',
+    didPlayerWin: true,
+    playerKills: 3,
+  });
+  assert.equal(wonRanked.rankPoints, 1000 + RANKED_WIN_RP);
+  assert.equal(wonRanked.rankedMatches, 1);
+  assert.equal(wonRanked.rankedWins, 1);
+
+  const lostRanked = applyMatchOutcomeToProfile(wonRanked, {
+    format: 'RANKED_3V3',
+    didPlayerWin: false,
+    playerKills: 1,
+  });
+  assert.equal(lostRanked.rankPoints, 1000 + RANKED_WIN_RP - RANKED_LOSS_RP);
+  assert.equal(lostRanked.rankedMatches, 2);
+  assert.equal(lostRanked.rankedWins, 1);
+
+  const normal3v3 = applyMatchOutcomeToProfile(lostRanked, {
+    format: '3V3',
+    didPlayerWin: true,
+    playerKills: 2,
+  });
+  assert.equal(normal3v3.rankPoints, lostRanked.rankPoints, 'Normal 3v3 should not alter Ranked RP');
+  assert.equal(normal3v3.rankedMatches, 2);
+
+  const zeroFloor = applyMatchOutcomeToProfile(
+    { ...base, rankPoints: 5 },
+    { format: 'RANKED_3V3', didPlayerWin: false, playerKills: 0 }
+  );
+  assert.equal(zeroFloor.rankPoints, 0);
+});
+
+test('Smart AI prioritizes lethal finish over healthy tank and performs support heal/shield triage', () => {
+  // Scenario 1: Ranged AI (Koichi) prioritizes 1-HP killable enemy carry over healthy adjacent enemy tank
+  const heroes = createTacticalHeroes(
+    'AI_VS_AI',
+    ['char_koichi', 'char_alan', 'char_angela'],
+    ['char_captain', 'char_olivia', 'char_raiven']
+  );
+  const koichi = heroes[0];
+  const healthyTank = heroes[3]; // Team B Captain (tank)
+  const lowHpMage = heroes[4]; // Team B Olivia (low HP)
+  const farEnemy = heroes[5];
+
+  koichi.gridRow = 1;
+  koichi.gridCol = 2;
+  healthyTank.gridRow = 1;
+  healthyTank.gridCol = 4;
+  healthyTank.currentHp = healthyTank.maxHp;
+
+  lowHpMage.gridRow = 0;
+  lowHpMage.gridCol = 5;
+  lowHpMage.currentHp = 1;
+
+  farEnemy.gridRow = 3;
+  farEnemy.gridCol = 9;
+
+  const engine = new EclipseTacticalEngine(
+    'AI_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.1,
+    true,
+    'RANKED_3V3'
+  );
+  engine.activeHeroId = koichi.id;
+  koichi.hasMovedThisTurn = false;
+  koichi.hasActedThisTurn = false;
+  koichi.skill1CooldownTurns = 0;
+
+  const res = engine.executeAiTurn();
+  assert.notEqual(res.actionSlot, 'NONE');
+  assert.equal(lowHpMage.state, 'Defeated', 'Smart AI Koichi secures lethal kill on 1-HP Olivia');
+  assert.equal(healthyTank.currentHp, healthyTank.maxHp, 'Did not waste shot on full-HP tank');
+
+  // Scenario 2: Ally Angela AI prioritizes shielding critically injured teammate
+  const angela = heroes[2];
+  const injuredAlan = heroes[1];
+  injuredAlan.currentHp = 3;
+  injuredAlan.statuses = [];
+  angela.gridRow = 2;
+  angela.gridCol = 1;
+  injuredAlan.gridRow = 2;
+  injuredAlan.gridCol = 3;
+
+  engine.activeHeroId = angela.id;
+  angela.hasMovedThisTurn = false;
+  angela.hasActedThisTurn = false;
+  angela.skill1CooldownTurns = 0;
+  const angelaRes = engine.executeAiTurn();
+  assert.equal(angelaRes.actionSlot, 'SKILL_1');
+  assert.ok(
+    injuredAlan.statuses.some((s) => s.type === 'SHIELD' && s.magnitude >= 2),
+    'Smart AI Angela shields injured ally'
+  );
+});
+
+test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mưa Đạn Nhào Lộn 1->2->3->1 cycle + tumble evade', () => {
+  assert.equal(HERO_LIST.length, 20);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_skai', 'char_ayumi', 'char_angela'],
+    ['char_raiven', 'char_olivia', 'char_nahida']
+  );
+  const skai = heroes[0];
+  const raiven = heroes[3];
+  const olivia = heroes[4];
+
+  assert.equal(skai.maxHp, 13);
+  assert.equal(CHARACTER_DATABASE.char_skai.role, 'MARKSMAN');
+  assert.equal(CHARACTER_DATABASE.char_skai.weapon, 'DUAL_PISTOLS');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const passiveEvents: string[] = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+  });
+
+  // Zero out target armor so raw 1->2->3->1 damage units round cleanly to 1, 2, 3, 1
+  raiven.def = 0;
+  raiven.mdef = 0;
+  raiven.maxHp = 30;
+  raiven.currentHp = 30;
+  olivia.gridRow = 3;
+  olivia.gridCol = 9;
+  heroes[5].gridRow = 3;
+  heroes[5].gridCol = 8;
+
+  // 1. Run-and-Gun Passive: move within 3 tiles of Raiven -> fires automatic 1 ST snap shot + +15 actionGauge
+  skai.gridRow = 0;
+  skai.gridCol = 1;
+  raiven.gridRow = 0;
+  raiven.gridCol = 5;
+  engine.activeHeroId = skai.id;
+  skai.hasMovedThisTurn = false;
+  skai.hasActedThisTurn = false;
+  skai.actionGauge = 0;
+
+  assert.ok(engine.moveActiveHeroToTile(0, 2));
+  assert.equal(passiveEvents.includes('SKAI_RUN_AND_GUN'), true, 'Moving in range triggers Bắn Đôi Linh Hoạt');
+  assert.equal(raiven.currentHp, 29, 'Run-and-Gun deals 1 ST snap shot on move');
+  assert.equal(skai.actionGauge, 15, 'Run-and-Gun grants +15 actionGauge');
+  assert.equal(skai.hasActedThisTurn, false, 'Run-and-Gun preserves main turn action');
+
+  // 2. Skill 1 (Mưa Đạn Nhào Lộn): verify 1 -> 2 -> 3 -> 1 physical damage loop + EVASION_BUFF + melee tumble-away
+  const expectedDamages = [1, 2, 3, 1];
+  for (let i = 0; i < expectedDamages.length; i++) {
+    const exp = expectedDamages[i];
+    if (i === 0) {
+      // Place Raiven adjacent at (0, 3) to verify acrobatic tumble-away onto a safer tile
+      raiven.gridRow = 0;
+      raiven.gridCol = 3;
+    } else {
+      raiven.gridRow = 0;
+      raiven.gridCol = Math.min(9, skai.gridCol + 2);
+    }
+    engine.activeHeroId = skai.id;
+    skai.hasActedThisTurn = false;
+    skai.skill1CooldownTurns = 0;
+    const hpBefore: number = raiven.currentHp;
+
+    assert.equal(
+      engine.executeActiveAction('SKILL_1', {
+        targetHeroId: raiven.id,
+        aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+      }),
+      true
+    );
+    assert.equal(hpBefore - raiven.currentHp, exp, `Skill 1 cast #${i + 1} must deal ${exp} ST`);
+    assert.equal(
+      skai.statuses.some((s) => s.type === 'EVASION_BUFF' && s.magnitude >= 0.4),
+      true,
+      'Mưa Đạn Nhào Lộn grants +40% evasion buff'
+    );
+    if (i === 0) {
+      const distAfter = Math.max(Math.abs(skai.gridRow - raiven.gridRow), Math.abs(skai.gridCol - raiven.gridCol));
+      assert.ok(distAfter >= 2, 'Acrobatic tumble moves Skai out of adjacent melee range');
+    }
+  }
+});
+
+test('Upmax: 13 HP Marksman/Tech-Mage, Thiên Tài agile robot leap passive, and Công Nghệ Tân Tiến 2 ST turret + 1 ST personal shot', () => {
+  assert.equal(HERO_LIST.length, 20);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_upmax', 'char_ayumi', 'char_angela'],
+    ['char_raiven', 'char_olivia', 'char_nahida']
+  );
+  const upmax = heroes[0];
+  const raiven = heroes[3];
+  const olivia = heroes[4];
+
+  assert.equal(upmax.maxHp, 13);
+  assert.equal(CHARACTER_DATABASE.char_upmax.role, 'MARKSMAN');
+  assert.equal(CHARACTER_DATABASE.char_upmax.weapon, 'TECH_MECH_BIKES');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const passiveEvents: string[] = [];
+  const damageEvents: Array<{ amount: number; damageType: string }> = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+    if (ev.type === 'DAMAGE_APPLIED') damageEvents.push({ amount: ev.amount, damageType: ev.damageType });
+  });
+
+  raiven.def = 0;
+  raiven.mdef = 0;
+  raiven.maxHp = 30;
+  raiven.currentHp = 30;
+  olivia.gridRow = 3;
+  olivia.gridCol = 9;
+  heroes[5].gridRow = 3;
+  heroes[5].gridCol = 8;
+
+  // 1. Thiên Tài (Active Passive): leap to free tile within 3 tiles, grant +1 MOV & +40% Evasion, keep turn action
+  upmax.gridRow = 0;
+  upmax.gridCol = 0;
+  raiven.gridRow = 0;
+  raiven.gridCol = 6;
+  engine.activeHeroId = upmax.id;
+  upmax.hasMovedThisTurn = false;
+  upmax.hasActedThisTurn = false;
+  upmax.hasUsedPassiveThisTurn = false;
+
+  assert.equal(engine.hasActivePassive('char_upmax'), true);
+  assert.equal(
+    engine.executeActiveAction('PASSIVE', { aimCell: { row: 0, col: 3 } }),
+    true
+  );
+  assert.equal(upmax.gridRow, 0);
+  assert.equal(upmax.gridCol, 3);
+  assert.deepEqual(upmax.upmaxTurretPos, { row: 0, col: 0 });
+  assert.equal(passiveEvents.includes('UPMAX_GENIUS_LEAP'), true);
+  assert.equal(upmax.hasActedThisTurn, false, 'Thiên Tài preserves main attack/skill action');
+  assert.equal(upmax.statuses.some((s) => s.type === 'MOVE_SPEED_BUFF'), true);
+  assert.equal(upmax.statuses.some((s) => s.type === 'EVASION_BUFF' && s.magnitude >= 0.4), true);
+
+  // 2. Công Nghệ Tân Tiến (Skill 1): 2 ST MAGIC turret fire + 1 ST PHYSICAL personal follow-up = 3 ST total
+  const hpBefore = raiven.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(hpBefore - raiven.currentHp, 3, 'Skill 1 deals 2 ST turret MAGIC + 1 ST personal PHYSICAL');
+  assert.deepEqual(
+    damageEvents.slice(-2),
+    [
+      { amount: 2, damageType: 'MAGIC' },
+      { amount: 1, damageType: 'PHYSICAL' },
+    ],
+    'Upmax turret deals 2 MAGIC then personal pistol deals 1 PHYSICAL follow-up'
+  );
+});
+
+test('Skill Cooldown Balance: Skai Skill 1 is every turn (0 CD), former CD-2 skills become CD-1, former CD-3 skills become CD-2', () => {
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_skai', 'char_raiven', 'char_angela'],
+    ['char_captain', 'char_musa', 'char_koichi']
+  );
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+
+  // 1. Verify exact cooldown turns across all adjusted skills
+  assert.equal(engine.getSkillCooldownTurns('char_skai', 'SKILL_1'), 0);
+  assert.equal(engine.getSkillCooldownTurns('char_minhy', 'SKILL_1'), 0);
+  assert.equal(engine.getSkillCooldownTurns('char_omega', 'PASSIVE'), 0);
+
+  const cd1Skill1Heroes = [
+    'char_akachi',
+    'char_alan',
+    'char_ayumi',
+    'char_butterfly',
+    'char_koichi',
+    'char_nahida',
+    'char_olivia',
+    'char_raiven',
+    'char_omega',
+    'char_upmax',
+  ];
+  for (const id of cd1Skill1Heroes) {
+    assert.equal(engine.getSkillCooldownTurns(id, 'SKILL_1'), 1, `${id} Skill 1 must be 1 turn CD`);
+  }
+  for (const id of ['char_koichi', 'char_minhy', 'char_musa', 'char_upmax']) {
+    assert.equal(engine.getSkillCooldownTurns(id, 'PASSIVE'), 1, `${id} Passive must be 1 turn CD`);
+  }
+
+  const cd2Skill1Heroes = ['char_angela', 'char_babara', 'char_captain', 'char_caroline', 'char_musa'];
+  for (const id of cd2Skill1Heroes) {
+    assert.equal(engine.getSkillCooldownTurns(id, 'SKILL_1'), 2, `${id} Skill 1 must be 2 turns CD`);
+  }
+  assert.equal(engine.getSkillCooldownTurns('char_ayumi', 'PASSIVE'), 2);
+
+  // 2. Combat verification: Skai casts Skill 1 every personal turn without cooldown lock
+  const skai = heroes[0];
+  const raiven = heroes[1];
+  const angela = heroes[2];
+  const captain = heroes[3];
+  captain.maxHp = 40;
+  captain.currentHp = 40;
+  skai.gridRow = 0;
+  skai.gridCol = 2;
+  raiven.gridRow = 1;
+  raiven.gridCol = 4;
+  captain.gridRow = 0;
+  captain.gridCol = 5;
+
+  engine.activeHeroId = skai.id;
+  skai.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: captain.id,
+      aimCell: { row: captain.gridRow, col: captain.gridCol },
+    }),
+    true
+  );
+  assert.equal(skai.skill1CooldownTurns, 0);
+  engine.endActiveTurn();
+  assert.equal(skai.skill1CooldownTurns, 0, 'Skai Skill 1 stays ready (0 CD) after turn ends');
+
+  // 3. Raiven (CD 1): Turn 1 cast -> Turn 2 blocked with CD 1 -> Turn 3 ready (CD 0)
+  engine.activeHeroId = raiven.id;
+  raiven.hasActedThisTurn = false;
+  raiven.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: captain.id,
+      aimCell: { row: captain.gridRow, col: captain.gridCol },
+    }),
+    true
+  );
+  assert.equal(raiven.skill1CooldownTurns, 1);
+  engine.endActiveTurn();
+  assert.equal(raiven.skill1CooldownTurns, 1, 'CD 1 skill remains on 1-turn cooldown for Raiven next turn');
+
+  // Simulate Raiven Turn 2 (cannot cast Skill 1), then end Turn 2 -> becomes 0
+  engine.activeHeroId = raiven.id;
+  raiven.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: captain.id,
+      aimCell: { row: captain.gridRow, col: captain.gridCol },
+    }),
+    false,
+    'Raiven Skill 1 must be blocked while on 1-turn CD'
+  );
+  engine.endActiveTurn();
+  assert.equal(raiven.skill1CooldownTurns, 0, 'Raiven Skill 1 becomes ready after 1 turn of cooldown');
+
+  // 4. Angela (CD 2): Turn 1 cast -> Turn 2 has CD 2 -> Turn 3 has CD 1 -> Turn 4 ready (CD 0)
+  engine.activeHeroId = angela.id;
+  angela.hasActedThisTurn = false;
+  angela.skill1CooldownTurns = 0;
+  assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: raiven.id }), true);
+  assert.equal(angela.skill1CooldownTurns, 2);
+  engine.endActiveTurn();
+  assert.equal(angela.skill1CooldownTurns, 2);
+
+  engine.activeHeroId = angela.id;
+  angela.hasActedThisTurn = false;
+  assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: raiven.id }), false);
+  engine.endActiveTurn();
+  assert.equal(angela.skill1CooldownTurns, 1);
+
+  engine.activeHeroId = angela.id;
+  angela.hasActedThisTurn = false;
+  assert.equal(engine.executeActiveAction('SKILL_1', { targetHeroId: raiven.id }), false);
+  engine.endActiveTurn();
+  assert.equal(angela.skill1CooldownTurns, 0, 'Angela Skill 1 becomes ready after 2 turns of cooldown');
+});
+
+test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) + tumble evasion, and Súng Dây / Truy Kích grapple & lifesteal on kill', () => {
+  assert.equal(HERO_LIST.length, 20);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_violet', 'char_ayumi', 'char_angela'],
+    ['char_raiven', 'char_olivia', 'char_nahida']
+  );
+  const violet = heroes[0];
+  const raiven = heroes[3];
+  const olivia = heroes[4];
+  const nahida = heroes[5];
+
+  assert.equal(violet.maxHp, 14);
+  assert.equal(CHARACTER_DATABASE.char_violet.role, 'ASSASSIN');
+  assert.equal(CHARACTER_DATABASE.char_violet.weapon, 'SINGLE_PISTOL');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  assert.equal(engine.getSkillCooldownTurns('char_violet', 'SKILL_1'), 0);
+
+  const passiveEvents: string[] = [];
+  engine.subscribe((ev) => {
+    if (ev.type === 'PASSIVE_TRIGGERED') passiveEvents.push(ev.passiveKey);
+  });
+
+  raiven.def = 0;
+  raiven.mdef = 0;
+  raiven.maxHp = 30;
+  raiven.currentHp = 30;
+  olivia.def = 0;
+  olivia.mdef = 0;
+  olivia.gridRow = 0;
+  olivia.gridCol = 2;
+  nahida.gridRow = 0;
+  nahida.gridCol = 7;
+
+  // 1. Bí Kíp Luyện Súng cycles 1 -> 2 -> 3 -> 1 ST, grants +40% evasion, tumbles back if enemy is adjacent
+  violet.gridRow = 1;
+  violet.gridCol = 1;
+  raiven.gridRow = 1;
+  raiven.gridCol = 2;
+  olivia.gridRow = 4;
+  olivia.gridCol = 9;
+  const expected = [1, 2, 3, 1];
+  for (let i = 0; i < expected.length; i++) {
+    engine.activeHeroId = violet.id;
+    violet.hasActedThisTurn = false;
+    violet.skill1CooldownTurns = 0;
+    const hpBefore = raiven.currentHp;
+    assert.equal(
+      engine.executeActiveAction('SKILL_1', {
+        targetHeroId: raiven.id,
+        aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+      }),
+      true
+    );
+    assert.equal(hpBefore - raiven.currentHp, expected[i], `Violet Skill 1 cast #${i + 1} deals ${expected[i]} ST`);
+    assert.equal(
+      violet.statuses.some((s) => s.type === 'EVASION_BUFF' && s.magnitude >= 0.4),
+      true,
+      'Bí Kíp Luyện Súng grants +40% evasion buff'
+    );
+    if (i === 0) {
+      const distAfter = Math.max(Math.abs(violet.gridRow - raiven.gridRow), Math.abs(violet.gridCol - raiven.gridCol));
+      assert.ok(distAfter >= 2, 'Tumble-evade moves Violet out of adjacent melee range');
+    }
+  }
+
+  // 2. Súng Dây / Truy Kích: on kill, dash toward next living enemy & gain LIFESTEAL_BUFF healing Violet on next attack
+  violet.currentHp = 8;
+  violet.gridRow = 0;
+  violet.gridCol = 0;
+  olivia.gridRow = 0;
+  olivia.gridCol = 2;
+  olivia.currentHp = 1;
+  nahida.def = 0;
+  nahida.mdef = 0;
+  nahida.gridRow = 0;
+  nahida.gridCol = 6;
+  raiven.gridRow = 5;
+  raiven.gridCol = 9;
+  violet.s1CastCount = 1; // next cast is 2 ST
+
+  engine.activeHeroId = violet.id;
+  violet.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: olivia.id,
+      aimCell: { row: olivia.gridRow, col: olivia.gridCol },
+    }),
+    true
+  );
+  assert.equal(olivia.state, 'Defeated');
+  assert.equal(passiveEvents.includes('VIOLET_GRAPPLE_PURSUIT'), true);
+  assert.ok(violet.gridCol > 0, 'Violet grapples closer to the next nearest living enemy after kill');
+  assert.equal(violet.statuses.some((s) => s.type === 'LIFESTEAL_BUFF'), true);
+
+  // Follow-up attack heals Violet equal to damage dealt via LIFESTEAL_BUFF
+  const hpBeforeLs = violet.currentHp;
+  engine.activeHeroId = violet.id;
+  violet.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: nahida.id,
+      aimCell: { row: nahida.gridRow, col: nahida.gridCol },
+    }),
+    true
+  );
+  assert.equal(violet.currentHp - hpBeforeLs, 2, 'LIFESTEAL_BUFF heals Violet equal to 2 ST dealt');
+});
+
+test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), and Thì Thầm Của Gió (push <=2 tiles, pull >=3 tiles + 1 ST MAGIC)', () => {
+  assert.equal(HERO_LIST.length, 20);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_windy', 'char_ayumi', 'char_angela'],
+    ['char_raiven', 'char_olivia', 'char_nahida']
+  );
+  const windy = heroes[0];
+  const ayumi = heroes[1];
+  const angela = heroes[2];
+  const raiven = heroes[3];
+
+  assert.equal(windy.maxHp, 14);
+  assert.equal(CHARACTER_DATABASE.char_windy.role, 'SUPPORT');
+  assert.equal(CHARACTER_DATABASE.char_windy.weapon, 'WIND_CHIME');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  assert.equal(engine.getSkillCooldownTurns('char_windy', 'SKILL_1'), 1);
+
+  // 1. Gió Thuận Hòa: ally within 3 tiles gets +1 move tile; far ally does not
+  windy.gridRow = 1;
+  windy.gridCol = 1;
+  ayumi.gridRow = 1;
+  ayumi.gridCol = 3; // dist 2 <= 3
+  angela.gridRow = 1;
+  angela.gridCol = 8; // dist 7 > 3
+  const baseAyumiMove = 3;
+  assert.equal(engine.isReceivingWindyTailwind(ayumi), true);
+  assert.equal(engine.isReceivingWindyTailwind(angela), false);
+  assert.equal(engine.getEffectiveMoveTiles(ayumi), baseAyumiMove + 1);
+  assert.equal(engine.getEffectiveMoveTiles(angela), baseAyumiMove);
+
+  // 2. Thì Thầm Của Gió: enemy at dist 2 -> pushes away 1 tile & deals 1 ST MAGIC
+  raiven.def = 0;
+  raiven.mdef = 0;
+  raiven.maxHp = 20;
+  raiven.currentHp = 20;
+  windy.gridRow = 1;
+  windy.gridCol = 2;
+  raiven.gridRow = 1;
+  raiven.gridCol = 4; // dist 2 -> push away
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+  ayumi.gridRow = 3;
+  ayumi.gridCol = 0;
+
+  engine.activeHeroId = windy.id;
+  windy.hasActedThisTurn = false;
+  windy.skill1CooldownTurns = 0;
+  const hpBeforePush = raiven.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(hpBeforePush - raiven.currentHp, 1, 'Thì Thầm Của Gió deals 1 ST MAGIC');
+  assert.equal(raiven.gridCol, 5, 'Enemy at distance 2 is pushed away 1 tile');
+
+  // 3. Thì Thầm Của Gió: enemy at dist 3 -> pulls closer 1 tile & deals 1 ST MAGIC
+  engine.activeHeroId = windy.id;
+  windy.hasActedThisTurn = false;
+  windy.skill1CooldownTurns = 0;
+  const hpBeforePull = raiven.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(hpBeforePull - raiven.currentHp, 1, 'Thì Thầm Của Gió deals 1 ST MAGIC on pull');
+  assert.equal(raiven.gridCol, 4, 'Enemy at distance 3 is pulled closer 1 tile');
+});
+
+test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cước Liên Hoàn (3 ST AoE + STUN)', () => {
+  assert.equal(HERO_LIST.length, 20);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_sakura', 'char_akachi', 'char_windy'],
+    ['char_raiven', 'char_olivia', 'char_nahida']
+  );
+  const sakura = heroes[0];
+  const raiven = heroes[3];
+
+  assert.equal(sakura.maxHp, 15);
+  assert.equal(CHARACTER_DATABASE.char_sakura.role, 'FIGHTER');
+  assert.equal(CHARACTER_DATABASE.char_sakura.weapon, 'FIST');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  assert.equal(engine.getSkillCooldownTurns('char_sakura', 'SKILL_1'), 1);
+
+  sakura.gridRow = 1;
+  sakura.gridCol = 3;
+  raiven.gridRow = 1;
+  raiven.gridCol = 4; // adjacent melee
+  raiven.def = 0;
+  raiven.mdef = 0;
+  raiven.maxHp = 30;
+  raiven.currentHp = 30;
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+
+  // 1. Basic attack at full HP = 1 ST
+  engine.activeHeroId = sakura.id;
+  sakura.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(30 - raiven.currentHp, 1, 'Full HP Sakura basic attack deals 1 ST');
+
+  // 2. Injured (>=55% missing HP) triggers Ý Chí Thép (+2 ST) -> basic = 3 ST
+  sakura.currentHp = 6; // missing 9/15 = 60% >= 55%
+  sakura.hasActedThisTurn = false;
+  engine.activeHeroId = sakura.id;
+  const hpBefore = raiven.currentHp;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(hpBefore - raiven.currentHp, 3, 'Wounded Sakura basic attack deals 1 + 2 = 3 ST');
+
+  // 3. Skill 1 (Quyền Cước Liên Hoàn): 3 + 2 (Ý Chí Thép) = 5 ST + STUN
+  sakura.hasActedThisTurn = false;
+  sakura.skill1CooldownTurns = 0;
+  engine.activeHeroId = sakura.id;
+  const hpBeforeS1 = raiven.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(hpBeforeS1 - raiven.currentHp, 5, 'Wounded Sakura Skill 1 deals 3 + 2 = 5 ST');
+  assert.equal(
+    raiven.statuses.some((s) => s.type === 'STUN'),
+    true,
+    'Sakura Skill 1 applies STUN'
+  );
+});
+
+
 
 
 

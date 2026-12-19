@@ -549,6 +549,36 @@ export class SkillVfxManager {
       return;
     }
 
+    // Skai Basic Attack (Xả Đạn Súng Đôi): twin staggered amber/cyan pistol tracer bolts & muzzle sparks
+    if (templateId === 'char_skai') {
+      this.spawnSkaiDualShotVfx(casterPos, targetPos, 2);
+      return;
+    }
+
+    // Upmax Basic Attack (Đạn Công Nghệ): crisp cyan energy bolt from compact personal pistol
+    if (templateId === 'char_upmax') {
+      this.spawnSkaiDualShotVfx(casterPos, targetPos, 1);
+      return;
+    }
+
+    // Violet Basic Attack (Đạn Hoa Hồng): sleek purple-pink single-pistol tracer shot
+    if (templateId === 'char_violet') {
+      this.spawnVioletPistolShotVfx(casterPos, targetPos, 1);
+      return;
+    }
+
+    // Windy Basic Attack (Lưỡi Gió): curved mint-green wind blade crescent
+    if (templateId === 'char_windy') {
+      this.spawnWindyWindBladeVfx(casterPos, targetPos);
+      return;
+    }
+
+    // Sakura Basic Attack (Quyền Cước Tốc Độ): rose-gold fist shockwave + fluttering sakura petals
+    if (templateId === 'char_sakura') {
+      this.spawnSakuraFistStrikeVfx(casterPos, targetPos);
+      return;
+    }
+
     const isMelee =
       templateId === 'char_akachi' ||
       templateId === 'char_alan' ||
@@ -710,6 +740,21 @@ export class SkillVfxManager {
           this.spawnOmegaDestructionSlamVfx(secondaryPos ?? casterPos, targetPos, radius);
         }
         return;
+      case 'char_skai':
+        this.spawnSkaiTumbleBarrageVfx(secondaryPos ?? casterPos, casterPos, targetPos, vfxVariant);
+        return;
+      case 'char_upmax':
+        this.spawnUpmaxTurretBarrageVfx(secondaryPos ?? casterPos, targetPos);
+        return;
+      case 'char_violet':
+        this.spawnVioletBarrageVfx(secondaryPos ?? casterPos, casterPos, targetPos, vfxVariant);
+        return;
+      case 'char_windy':
+        this.spawnWindyGaleVfx(casterPos, targetPos, vfxVariant === 'WINDY_GALE_PULL');
+        return;
+      case 'char_sakura':
+        this.spawnSakuraSkill1Vfx(casterPos, targetPos);
+        return;
       default: {
         // Fallback radial burst
         const mat = new THREE.MeshBasicMaterial({
@@ -795,6 +840,10 @@ export class SkillVfxManager {
     }
     if (templateId === 'char_omega') {
       this.spawnOmegaTransformVfx(casterPos, vfxVariant === 'OMEGA_TRANSFORM_DEFENSE');
+      return;
+    }
+    if (templateId === 'char_upmax') {
+      this.spawnUpmaxGeniusLeapVfx(casterPos, targetPos);
       return;
     }
 
@@ -1013,6 +1062,38 @@ export class SkillVfxManager {
 
     if (passiveKey === 'OMEGA_TRANSFORM_DEFENSE' || passiveKey === 'OMEGA_TRANSFORM_DESTRUCTION') {
       this.spawnOmegaTransformVfx(casterPos, passiveKey === 'OMEGA_TRANSFORM_DEFENSE');
+      return;
+    }
+
+    if (passiveKey === 'SKAI_RUN_AND_GUN') {
+      const grp = new THREE.Group();
+      const windMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const windRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.85, 22), windMat);
+      windRing.rotation.x = -Math.PI / 2;
+      windRing.position.set(casterPos.x, 0.1, casterPos.z);
+      grp.add(windRing);
+      this.pushVfx(
+        0.48,
+        (t) => {
+          windRing.scale.setScalar(0.75 + t * 1.6);
+          windMat.opacity = (1 - t) * 0.85;
+        },
+        grp
+      );
+      if (targetPos) {
+        this.spawnSkaiDualShotVfx(casterPos, targetPos, 2);
+      }
+      return;
+    }
+
+    if (passiveKey === 'VIOLET_GRAPPLE_PURSUIT') {
+      this.spawnVioletGrapplePursuitVfx(casterPos, targetPos ?? casterPos);
       return;
     }
 
@@ -3680,6 +3761,742 @@ export class SkillVfxManager {
       grp
     );
   }
+
+  // === 16. SKAI: Súng đôi (Bắn Đôi Linh Hoạt & Mưa Đạn Nhào Lộn 1-2-3 ST) ===
+  private spawnSkaiDualShotVfx(casterPos: Vec3, targetPos: Vec3, boltCount: number): void {
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const perpX = -dz / len;
+    const perpZ = dx / len;
+
+    for (let i = 0; i < boltCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const delayRatio = Math.floor(i / 2) * 0.16;
+      const grp = new THREE.Group();
+
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+      });
+      const flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), flashMat);
+      flash.position.set(casterPos.x + perpX * side * 0.24, 1.12, casterPos.z + perpZ * side * 0.24);
+
+      const tracerMat = new THREE.MeshBasicMaterial({
+        color: i === boltCount - 1 && boltCount >= 5 ? 0x38bdf8 : 0xfbbf24,
+        transparent: true,
+        opacity: 0.98,
+      });
+      const tracer = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.055, 0.72, 8), tracerMat);
+      tracer.rotation.x = Math.PI / 2;
+
+      const trailMat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+      });
+      const trail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.045, 0.85, 6), trailMat);
+      trail.rotation.x = Math.PI / 2;
+      trail.position.z = -0.52;
+
+      const bullet = new THREE.Group();
+      bullet.add(tracer, trail);
+      const sx = casterPos.x + perpX * side * 0.24;
+      const sz = casterPos.z + perpZ * side * 0.24;
+      const tx = targetPos.x + perpX * side * 0.1;
+      const tz = targetPos.z + perpZ * side * 0.1;
+      bullet.position.set(sx, 1.12, sz);
+      bullet.lookAt(tx, 1.05, tz);
+
+      const sparkMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const sparkRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.42, 16), sparkMat);
+      sparkRing.rotation.x = -Math.PI / 2;
+      sparkRing.position.set(tx, 0.09, tz);
+
+      grp.add(flash, bullet, sparkRing);
+      this.pushVfx(
+        0.42 + delayRatio * 0.4,
+        (t) => {
+          const lt = Math.max(0, Math.min(1, (t - delayRatio) / (1 - delayRatio)));
+          const muzFade = lt < 0.25 ? 1 - lt / 0.25 : 0;
+          flash.scale.setScalar(0.8 + lt * 1.4);
+          flashMat.opacity = 0.95 * muzFade;
+
+          const flyT = Math.min(1, lt / 0.6);
+          bullet.visible = t >= delayRatio;
+          bullet.position.set(
+            THREE.MathUtils.lerp(sx, tx, flyT),
+            1.1 + (i % 2) * 0.06,
+            THREE.MathUtils.lerp(sz, tz, flyT)
+          );
+          const bulletFade = lt > 0.58 ? Math.max(0, 1 - (lt - 0.58) / 0.18) : 1;
+          tracerMat.opacity = 0.98 * bulletFade;
+          trailMat.opacity = 0.7 * bulletFade;
+
+          if (lt >= 0.55) {
+            const ht = (lt - 0.55) / 0.45;
+            sparkRing.scale.setScalar(0.6 + ht * 1.4);
+            sparkMat.opacity = (1 - ht) * 0.92;
+          }
+        },
+        grp
+      );
+    }
+  }
+
+  private spawnSkaiTumbleBarrageVfx(
+    fromPos: Vec3,
+    castPos: Vec3,
+    targetPos: Vec3,
+    vfxVariant?: string
+  ): void {
+    const cycleStep =
+      vfxVariant === 'SKAI_TUMBLE_BARRAGE_3' ? 3 : vfxVariant === 'SKAI_TUMBLE_BARRAGE_2' ? 2 : 1;
+    const grp = new THREE.Group();
+
+    // 1. Acrobatic cyan wind evasion cyclone around Skai
+    const windMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const windRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.05, 24), windMat);
+    windRing.rotation.x = -Math.PI / 2;
+    windRing.position.set(castPos.x, 0.12, castPos.z);
+
+    const spiralMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const spiral = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 26, Math.PI * 1.4), spiralMat);
+    spiral.rotation.x = Math.PI / 2;
+    spiral.position.set(castPos.x, 0.95, castPos.z);
+    grp.add(windRing, spiral);
+
+    // Tumble trail if Skai flipped away from melee threat
+    const dashDist = Math.hypot(castPos.x - fromPos.x, castPos.z - fromPos.z);
+    let trailMat: THREE.MeshBasicMaterial | null = null;
+    if (dashDist > 0.2) {
+      trailMat = new THREE.MeshBasicMaterial({
+        map: this.lightRoadTex,
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(1.05, dashDist + 0.8), trailMat);
+      road.rotation.order = 'YXZ';
+      road.rotation.x = -Math.PI / 2;
+      road.rotation.y = Math.atan2(castPos.x - fromPos.x, castPos.z - fromPos.z);
+      road.position.set((fromPos.x + castPos.x) * 0.5, 0.075, (fromPos.z + castPos.z) * 0.5);
+      grp.add(road);
+    }
+
+    // 2. Impact shockwave scaled by 1 -> 2 -> 3 ST sequence
+    const shockColor = cycleStep === 3 ? 0xfbbf24 : 0x38bdf8;
+    const shockMat = new THREE.MeshBasicMaterial({
+      color: shockColor,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const shockRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.95, 24), shockMat);
+    shockRing.rotation.x = -Math.PI / 2;
+    shockRing.position.set(targetPos.x, 0.095, targetPos.z);
+    grp.add(shockRing);
+
+    this.pushVfx(
+      0.85,
+      (t, dt) => {
+        windRing.scale.setScalar(0.8 + t * 1.9);
+        windMat.opacity = (1 - t) * 0.9;
+        spiral.rotation.z += dt * 9.5;
+        spiral.position.y = 0.95 + Math.sin(t * Math.PI) * 0.45;
+        spiralMat.opacity = (1 - t) * 0.82;
+        if (trailMat) {
+          trailMat.opacity = (1 - t) * 0.86;
+        }
+        const hitT = Math.max(0, (t - 0.18) / 0.82);
+        shockRing.scale.setScalar(0.65 + hitT * (1.3 + cycleStep * 0.65));
+        shockMat.opacity = (1 - hitT) * 0.94;
+      },
+      grp
+    );
+
+    // 3. Fire dual-pistol volley proportional to sequence (2 -> 4 -> 6 rounds!)
+    this.spawnSkaiDualShotVfx(castPos, targetPos, cycleStep * 2);
+  }
+
+  private spawnUpmaxGeniusLeapVfx(fromPos: Vec3, toPos: Vec3): void {
+    const grp = new THREE.Group();
+
+    const makePad = (pos: Vec3, col: number) => {
+      const m = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.88, 24), m);
+      r.rotation.x = -Math.PI / 2;
+      r.position.set(pos.x, 0.1, pos.z);
+      return { r, m };
+    };
+
+    const startPad = makePad(fromPos, 0x06b6d4);
+    const endPad = makePad(toPos, 0xfbbf24);
+    grp.add(startPad.r, endPad.r);
+
+    const dist = Math.hypot(toPos.x - fromPos.x, toPos.z - fromPos.z);
+    let arcMat: THREE.MeshBasicMaterial | null = null;
+    if (dist > 0.25) {
+      arcMat = new THREE.MeshBasicMaterial({
+        map: this.lightRoadTex,
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const arc = new THREE.Mesh(new THREE.PlaneGeometry(0.9, dist + 0.6), arcMat);
+      arc.rotation.order = 'YXZ';
+      arc.rotation.x = -Math.PI / 2;
+      arc.rotation.y = Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z);
+      arc.position.set((fromPos.x + toPos.x) * 0.5, 0.085, (fromPos.z + toPos.z) * 0.5);
+      grp.add(arc);
+    }
+
+    this.pushVfx(
+      0.72,
+      (t) => {
+        startPad.r.scale.setScalar(0.8 + t * 1.4);
+        startPad.m.opacity = (1 - t) * 0.92;
+        endPad.r.scale.setScalar(0.6 + t * 1.85);
+        endPad.m.opacity = (1 - t) * 0.92;
+        if (arcMat) arcMat.opacity = (1 - t) * 0.88;
+      },
+      grp
+    );
+  }
+
+  private spawnUpmaxTurretBarrageVfx(castPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = targetPos.x - castPos.x;
+    const dz = targetPos.z - castPos.z;
+    const len = Math.max(0.01, Math.hypot(dx, dz));
+    const nx = dx / len;
+    const nz = dz / len;
+    const perpX = -nz;
+    const perpZ = nx;
+
+    const turretMats: THREE.MeshBasicMaterial[] = [];
+    const beams: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }> = [];
+
+    // Twin deployed robot-bike turrets flanking Upmax
+    for (const side of [-1, 1] as const) {
+      const tx = castPos.x + perpX * side * 0.72 + nx * 0.28;
+      const tz = castPos.z + perpZ * side * 0.72 + nz * 0.28;
+
+      const baseMat = new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.95 });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.98 });
+      turretMats.push(baseMat, coreMat);
+
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.42, 12), baseMat);
+      pod.position.set(tx, 0.28, tz);
+      const cannonHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.42), coreMat);
+      cannonHead.position.set(tx, 0.56, tz);
+      cannonHead.lookAt(targetPos.x, 0.9, targetPos.z);
+      grp.add(pod, cannonHead);
+
+      const bDist = Math.max(0.2, Math.hypot(targetPos.x - tx, targetPos.z - tz));
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.96,
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.105, bDist, 10), beamMat);
+      beam.position.set((tx + targetPos.x) * 0.5, 0.78, (tz + targetPos.z) * 0.5);
+      beam.lookAt(targetPos.x, 0.85, targetPos.z);
+      beam.rotateX(Math.PI / 2);
+      grp.add(beam);
+      beams.push({ mesh: beam, mat: beamMat });
+    }
+
+    // Impact gear-tech shockwave ring (2 ST turret + 1 ST follow-up)
+    const impactMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const impactRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.05, 24), impactMat);
+    impactRing.rotation.x = -Math.PI / 2;
+    impactRing.position.set(targetPos.x, 0.1, targetPos.z);
+    grp.add(impactRing);
+
+    this.pushVfx(
+      0.95,
+      (t) => {
+        const beamFade = t < 0.25 ? t / 0.25 : Math.max(0, 1 - (t - 0.25) / 0.55);
+        for (const b of beams) {
+          b.mesh.scale.set(0.8 + beamFade * 0.45, 1, 0.8 + beamFade * 0.45);
+          b.mat.opacity = 0.96 * beamFade;
+        }
+        const podFade = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+        for (const tm of turretMats) {
+          tm.opacity = 0.95 * podFade;
+        }
+        const ringT = Math.max(0, (t - 0.18) / 0.82);
+        impactRing.scale.setScalar(0.7 + ringT * 2.1);
+        impactMat.opacity = (1 - ringT) * 0.94;
+      },
+      grp
+    );
+
+    // Personal blaster follow-up round (+1 ST) staggered slightly after turret volley
+    this.spawnSkaiDualShotVfx(castPos, targetPos, 2);
+  }
+
+  private spawnVioletPistolShotVfx(casterPos: Vec3, targetPos: Vec3, volleyCount: number): void {
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+    const dist = Math.max(0.25, Math.hypot(dx, dz));
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const perpX = -nz;
+    const perpZ = nx;
+
+    for (let i = 0; i < volleyCount; i++) {
+      const grp = new THREE.Group();
+      const spread = volleyCount === 1 ? 0 : (i - (volleyCount - 1) / 2) * 0.22;
+      const sx = casterPos.x + perpX * spread;
+      const sz = casterPos.z + perpZ * spread;
+
+      const boltMat = new THREE.MeshBasicMaterial({
+        color: i === volleyCount - 1 && volleyCount >= 3 ? 0xf472b6 : 0xc084fc,
+        transparent: true,
+        opacity: 0.96,
+      });
+      const bolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.025, 0.56 + (volleyCount >= 3 ? 0.2 : 0), 8),
+        boltMat
+      );
+      bolt.rotation.x = Math.PI / 2;
+      bolt.position.set(sx, 0.92, sz);
+      bolt.lookAt(targetPos.x, 0.92, targetPos.z);
+      bolt.rotateX(Math.PI / 2);
+
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0xf5d0fe,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), flashMat);
+      flash.position.set(sx + nx * 0.45, 0.92, sz + nz * 0.45);
+      grp.add(bolt, flash);
+
+      this.pushVfx(
+        0.34 + i * 0.06,
+        (t) => {
+          const p = Math.min(1, Math.max(0, (t - i * 0.08) / Math.max(0.4, 1 - i * 0.08)));
+          bolt.position.set(
+            THREE.MathUtils.lerp(sx, targetPos.x, p),
+            0.92,
+            THREE.MathUtils.lerp(sz, targetPos.z, p)
+          );
+          boltMat.opacity = p >= 0.95 ? (1 - p) * 20 : 0.96;
+          flash.scale.setScalar(0.5 + (1 - Math.min(1, t * 2.6)) * 1.1);
+          flashMat.opacity = Math.max(0, 1 - t * 2.8) * 0.92;
+        },
+        grp
+      );
+    }
+  }
+
+  private spawnVioletBarrageVfx(
+    startPos: Vec3,
+    endPos: Vec3,
+    targetPos: Vec3,
+    vfxVariant?: string
+  ): void {
+    const cycleStep =
+      vfxVariant === 'VIOLET_PISTOL_BARRAGE_3'
+        ? 3
+        : vfxVariant === 'VIOLET_PISTOL_BARRAGE_2'
+          ? 2
+          : 1;
+
+    const grp = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: cycleStep === 3 ? 0xf472b6 : 0xa855f7,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const evadeRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.8, 22), ringMat);
+    evadeRing.rotation.x = -Math.PI / 2;
+    evadeRing.position.set(startPos.x, 0.1, startPos.z);
+
+    const impactMat = new THREE.MeshBasicMaterial({
+      color: cycleStep === 3 ? 0xf9a8d4 : 0xc084fc,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const impactRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.35 + cycleStep * 0.12, 0.72 + cycleStep * 0.18, 24),
+      impactMat
+    );
+    impactRing.rotation.x = -Math.PI / 2;
+    impactRing.position.set(targetPos.x, 0.12, targetPos.z);
+    grp.add(evadeRing, impactRing);
+
+    this.pushVfx(
+      0.62,
+      (t) => {
+        evadeRing.scale.setScalar(0.75 + t * 1.45);
+        ringMat.opacity = (1 - t) * 0.88;
+        const impT = Math.max(0, (t - 0.16) / 0.84);
+        impactRing.scale.setScalar(0.65 + impT * (1.2 + cycleStep * 0.4));
+        impactMat.opacity = (1 - impT) * 0.94;
+      },
+      grp
+    );
+
+    this.spawnVioletPistolShotVfx(endPos, targetPos, cycleStep);
+  }
+
+  private spawnVioletGrapplePursuitVfx(fromPos: Vec3, toPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = toPos.x - fromPos.x;
+    const dz = toPos.z - fromPos.z;
+    const dist = Math.hypot(dx, dz);
+
+    let cableMat: THREE.MeshBasicMaterial | null = null;
+    if (dist > 0.2) {
+      cableMat = new THREE.MeshBasicMaterial({
+        color: 0xe2e8f0,
+        transparent: true,
+        opacity: 0.95,
+      });
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, dist, 6), cableMat);
+      cable.position.set((fromPos.x + toPos.x) * 0.5, 0.92, (fromPos.z + toPos.z) * 0.5);
+      cable.lookAt(toPos.x, 0.92, toPos.z);
+      cable.rotateX(Math.PI / 2);
+      grp.add(cable);
+    }
+
+    const lsMat = new THREE.MeshBasicMaterial({
+      color: 0xec4899,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const lsRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.82, 24), lsMat);
+    lsRing.rotation.x = -Math.PI / 2;
+    lsRing.position.set(toPos.x, 0.12, toPos.z);
+    grp.add(lsRing);
+
+    this.pushVfx(
+      0.66,
+      (t) => {
+        if (cableMat) cableMat.opacity = Math.max(0, 1 - t * 1.45) * 0.95;
+        lsRing.scale.setScalar(0.75 + t * 1.7);
+        lsMat.opacity = (1 - t) * 0.92;
+      },
+      grp
+    );
+  }
+
+  private spawnWindyWindBladeVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x6ee7b7,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 6, 18, Math.PI * 0.85), mat);
+    crescent.rotation.x = Math.PI / 2;
+    crescent.position.set(casterPos.x, 0.95, casterPos.z);
+    crescent.lookAt(targetPos.x, 0.95, targetPos.z);
+    grp.add(crescent);
+
+    this.pushVfx(
+      0.38,
+      (t) => {
+        crescent.position.set(
+          THREE.MathUtils.lerp(casterPos.x, targetPos.x, t),
+          0.95,
+          THREE.MathUtils.lerp(casterPos.z, targetPos.z, t)
+        );
+        crescent.scale.setScalar(0.9 + t * 0.6);
+        mat.opacity = (1 - Math.max(0, (t - 0.6) / 0.4)) * 0.94;
+      },
+      grp
+    );
+  }
+
+  private spawnWindyGaleVfx(casterPos: Vec3, targetPos: Vec3, isPull: boolean): void {
+    const grp = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: isPull ? 0x2dd4bf : 0x6ee7b7,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring1 = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.68, 24), ringMat);
+    ring1.rotation.x = -Math.PI / 2;
+    ring1.position.set(targetPos.x, 0.14, targetPos.z);
+
+    const streamMat = new THREE.MeshBasicMaterial({
+      color: 0xa7f3d0,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.055, 6, 24, Math.PI * 1.4), streamMat);
+    swirl.rotation.x = Math.PI / 2;
+    swirl.position.set(targetPos.x, 0.85, targetPos.z);
+
+    const dist = Math.max(0.25, Math.hypot(targetPos.x - casterPos.x, targetPos.z - casterPos.z));
+    const gustMat = new THREE.MeshBasicMaterial({
+      color: isPull ? 0x5eead4 : 0x86efac,
+      transparent: true,
+      opacity: 0.72,
+    });
+    const gust = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.24, dist, 10, 1, true), gustMat);
+    gust.position.set((casterPos.x + targetPos.x) * 0.5, 0.88, (casterPos.z + targetPos.z) * 0.5);
+    gust.lookAt(targetPos.x, 0.88, targetPos.z);
+    gust.rotateX(isPull ? -Math.PI / 2 : Math.PI / 2);
+
+    grp.add(ring1, swirl, gust);
+
+    this.pushVfx(
+      0.7,
+      (t) => {
+        swirl.rotation.z += 0.28 * (isPull ? -1 : 1);
+        const s = isPull ? 1.85 - t * 1.15 : 0.65 + t * 1.75;
+        ring1.scale.setScalar(s);
+        swirl.scale.setScalar(isPull ? 1.5 - t * 0.8 : 0.7 + t * 1.3);
+        ringMat.opacity = (1 - t) * 0.92;
+        streamMat.opacity = (1 - t) * 0.88;
+        gustMat.opacity = (1 - t) * 0.72;
+      },
+      grp
+    );
+  }
+
+  private spawnSakuraFistStrikeVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const hitX = (casterPos.x + targetPos.x * 2) / 3;
+    const hitZ = (casterPos.z + targetPos.z * 2) / 3;
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfb7185,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.56, 18), ringMat);
+    ring.position.set(hitX, 1.05, hitZ);
+    ring.lookAt(casterPos.x, 1.05, casterPos.z);
+
+    const flashMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), flashMat);
+    flash.position.set(hitX, 1.05, hitZ);
+
+    const petals: Array<{ mesh: THREE.Mesh; vx: number; vy: number; vz: number }> = [];
+    const petalMat = new THREE.MeshBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    for (let i = 0; i < 6; i++) {
+      const p = new THREE.Mesh(new THREE.CircleGeometry(0.08, 6), petalMat);
+      p.scale.set(1.2, 0.7, 1);
+      p.position.set(hitX, 1.05, hitZ);
+      const a = (i / 6) * Math.PI * 2;
+      petals.push({ mesh: p, vx: Math.cos(a) * 2.1, vy: 0.9 + (i % 2) * 0.7, vz: Math.sin(a) * 2.1 });
+      grp.add(p);
+    }
+
+    grp.add(ring, flash);
+    this.pushVfx(
+      0.42,
+      (t) => {
+        ring.scale.setScalar(0.7 + t * 1.9);
+        ringMat.opacity = (1 - t) * 0.9;
+        flash.scale.setScalar(1.1 - t * 0.8);
+        flashMat.opacity = (1 - t) * 0.92;
+        petalMat.opacity = (1 - t) * 0.9;
+        for (const pt of petals) {
+          pt.mesh.position.x += pt.vx * 0.016;
+          pt.mesh.position.y += pt.vy * 0.016;
+          pt.mesh.position.z += pt.vz * 0.016;
+          pt.mesh.rotation.z += 0.22;
+        }
+      },
+      grp
+    );
+  }
+
+  private spawnSakuraSkill1Vfx(center: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const ang = Math.atan2(targetPos.x - center.x, targetPos.z - center.z);
+
+    // 1. Rapid rose-gold flurry fists
+    const fistMat = new THREE.MeshBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.92 });
+    const fists: Array<{ mesh: THREE.Mesh; offsetX: number; offsetY: number; delay: number }> = [];
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 1), fistMat);
+      f.position.set(center.x, 1.05, center.z);
+      grp.add(f);
+      fists.push({
+        mesh: f,
+        offsetX: (i % 2 === 0 ? 1 : -1) * 0.38,
+        offsetY: 0.92 + (i - 1.5) * 0.16,
+        delay: i * 0.075,
+      });
+    }
+
+    // 2. Fiery golden-rose high crescent kick arc
+    const kickMat = new THREE.MeshBasicMaterial({
+      color: 0xfb7185,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const kickArc = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.62, 24, 1, -0.35, Math.PI * 1.2), kickMat);
+    kickArc.position.set(center.x, 1.15, center.z);
+    kickArc.rotation.set(0.35, ang, -0.35);
+    grp.add(kickArc);
+
+    // 3. Ground crack + flame-sakura shockwave + sakura petal burst + stun stars
+    const crackMat = new THREE.MeshBasicMaterial({
+      map: this.groundCrackTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const crack = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), crackMat);
+    crack.rotation.x = -Math.PI / 2;
+    crack.position.set(center.x, 0.068, center.z);
+    grp.add(crack);
+
+    const flameMat = new THREE.MeshBasicMaterial({
+      map: this.assets.flameAuraTex,
+      color: 0xfda4af,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const flameRing = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.9), flameMat);
+    flameRing.rotation.x = -Math.PI / 2;
+    flameRing.position.set(center.x, 0.08, center.z);
+    grp.add(flameRing);
+
+    const petals: Array<{ mesh: THREE.Mesh; vx: number; vy: number; vz: number }> = [];
+    const petalMat = new THREE.MeshBasicMaterial({ color: 0xfbcfe8, transparent: true, opacity: 0, side: THREE.DoubleSide });
+    for (let i = 0; i < 12; i++) {
+      const p = new THREE.Mesh(new THREE.CircleGeometry(0.11, 6), petalMat);
+      p.scale.set(1.25, 0.65, 1);
+      p.position.set(center.x, 0.65, center.z);
+      const a = (i / 12) * Math.PI * 2;
+      petals.push({ mesh: p, vx: Math.cos(a) * 2.8, vy: 1.5 + (i % 3) * 0.55, vz: Math.sin(a) * 2.8 });
+      grp.add(p);
+    }
+
+    const stunCrown = new THREE.Group();
+    stunCrown.position.set(targetPos.x, 2.25, targetPos.z);
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 });
+    for (let i = 0; i < 4; i++) {
+      const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), starMat);
+      const a = (i / 4) * Math.PI * 2;
+      s.position.set(Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52);
+      stunCrown.add(s);
+    }
+    grp.add(stunCrown);
+
+    this.pushVfx(
+      0.95,
+      (t) => {
+        for (const f of fists) {
+          const lt = THREE.MathUtils.clamp((t - f.delay) / 0.22, 0, 1);
+          f.mesh.visible = t >= f.delay && t <= f.delay + 0.24;
+          f.mesh.position.set(
+            center.x + Math.sin(ang) * (0.6 + lt * 1.1) + Math.cos(ang) * f.offsetX,
+            f.offsetY,
+            center.z + Math.cos(ang) * (0.6 + lt * 1.1) - Math.sin(ang) * f.offsetX
+          );
+          f.mesh.scale.setScalar(0.8 + lt * 1.2);
+        }
+        fistMat.opacity = Math.max(0, 1 - t * 2.1);
+
+        if (t > 0.22 && t < 0.65) {
+          const kt = (t - 0.22) / 0.43;
+          kickMat.opacity = Math.sin(kt * Math.PI) * 0.95;
+          kickArc.rotation.z = -0.35 + kt * 1.45;
+          kickArc.scale.setScalar(0.85 + kt * 0.55);
+        } else {
+          kickMat.opacity = 0;
+        }
+
+        if (t > 0.45) {
+          const gt = (t - 0.45) / 0.5;
+          crackMat.opacity = (1 - gt) * 0.95;
+          flameMat.opacity = (1 - gt) * 0.85;
+          flameRing.scale.setScalar(0.8 + gt * 1.25);
+          petalMat.opacity = (1 - gt) * 0.9;
+          for (const pt of petals) {
+            pt.mesh.position.x += pt.vx * 0.018;
+            pt.mesh.position.y += pt.vy * 0.018;
+            pt.mesh.position.z += pt.vz * 0.018;
+            pt.mesh.rotation.z += 0.24;
+          }
+          starMat.opacity = Math.sin(gt * Math.PI) * 0.95;
+          stunCrown.rotation.y += 0.22;
+        }
+      },
+      grp
+    );
+  }
 }
+
 
 

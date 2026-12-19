@@ -1,7 +1,11 @@
 export type GameScreenState = 'splash' | 'title' | 'playing' | 'paused' | 'gameover';
 
 export type TacticalMatchMode = 'PLAYER_VS_AI' | 'AI_VS_AI';
-export type MatchFormat = '3V3' | '1V1' | 'TRAINING';
+export type MatchFormat = '3V3' | 'RANKED_3V3' | '1V1' | 'TRAINING';
+
+export function isThreeVsThreeFormat(format: MatchFormat): boolean {
+  return format === '3V3' || format === 'RANKED_3V3';
+}
 export type LobbyBackgroundId =
   | 'fantasy_city_day'
   | 'fantasy_city_night'
@@ -62,7 +66,11 @@ export type WeaponVisualType =
   | 'MUSIC_BADGE'
   | 'MEDICAL_KIT'
   | 'GREATSWORD'
-  | 'MECH_TRANSFORM';
+  | 'MECH_TRANSFORM'
+  | 'DUAL_PISTOLS'
+  | 'TECH_MECH_BIKES'
+  | 'SINGLE_PISTOL'
+  | 'WIND_CHIME';
 
 export interface SkillDefinition {
   id: string;
@@ -151,6 +159,7 @@ export type StatusEffectType =
   | 'INVULNERABLE'
   | 'IMMOBILIZED'
   | 'LIFESTEAL_2X'
+  | 'LIFESTEAL_BUFF'
   | 'MOVE_SPEED_BUFF'
   | 'PARALYZE'
   | 'MARCHING'
@@ -294,6 +303,7 @@ export interface CombatHero {
   butterflyFirstStrikeDone: boolean;
   prayerTurnCount?: number;
   omegaMode?: 'DESTRUCTION' | 'DEFENSE';
+  upmaxTurretPos?: GridCoord | null;
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;

@@ -1,11 +1,14 @@
 import React from 'react';
-import { Crosshair, Lock, PlusCircle, Search, ShieldAlert, Sparkles, Swords } from 'lucide-react';
+import { Award, Crosshair, Lock, PlusCircle, Search, ShieldAlert, Sparkles, Swords } from 'lucide-react';
 import { MODE_CARD_ARTWORK } from '../../lobby/backgroundAssets';
 import { LOBBY_MODES, type LobbyModeCardConfig, type LobbyModeId } from '../../lobby/modeRegistry';
+import { computeRankTier } from '../../lobby/playerProfile';
 
 export interface LobbyModeGridProps {
   selectedModeId: LobbyModeId;
+  rankPoints: number;
   onHoverOrSelect: (modeId: LobbyModeId) => void;
+  onStartRanked3v3Flow: (intent: 'FIND_MATCH' | 'CREATE_ROOM') => void;
   onStart3v3Flow: (intent: 'FIND_MATCH' | 'CREATE_ROOM') => void;
   onStart1v1Flow: (intent: 'FIND_MATCH' | 'CREATE_ROOM') => void;
   onStartTrainingFlow: () => void;
@@ -14,79 +17,159 @@ export interface LobbyModeGridProps {
 
 export const LobbyModeGrid: React.FC<LobbyModeGridProps> = ({
   selectedModeId,
+  rankPoints,
   onHoverOrSelect,
+  onStartRanked3v3Flow,
   onStart3v3Flow,
   onStart1v1Flow,
   onStartTrainingFlow,
   onLockedModeClick,
 }) => {
-  const featured = LOBBY_MODES.find((m) => m.id === 'MODE_3V3')!;
+  const rankedMode = LOBBY_MODES.find((m) => m.id === 'MODE_RANKED_3V3')!;
+  const normal3v3 = LOBBY_MODES.find((m) => m.id === 'MODE_3V3')!;
   const secondaryActive = LOBBY_MODES.filter((m) => m.id === 'MODE_1V1' || m.id === 'MODE_TRAINING');
   const comingSoon = LOBBY_MODES.filter((m) => m.status === 'COMING_SOON');
+  const rankTier = computeRankTier(rankPoints);
 
-  const isFeaturedSelected = selectedModeId === featured.id;
+  const isRankedSelected = selectedModeId === rankedMode.id;
+  const isNormal3v3Selected = selectedModeId === normal3v3.id;
 
   return (
     <section aria-label="Chế độ chơi ECLIPSE" className="flex flex-col gap-3">
-      {/* Primary Featured Card: ĐẤU 3V3 */}
-      <div
-        onMouseEnter={() => onHoverOrSelect(featured.id)}
-        className={`group relative overflow-hidden rounded-2xl border-2 bg-slate-950/92 shadow-2xl transition-all duration-200 ${
-          isFeaturedSelected
-            ? 'border-amber-400 shadow-[0_0_28px_rgba(250,204,21,0.28)]'
-            : 'border-amber-400/75 hover:border-amber-300'
-        }`}
-      >
-        <img
-          src={MODE_CARD_ARTWORK[featured.artKey]}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-55 transition-transform duration-500 group-hover:scale-[1.03]"
-        />
+      {/* Row 1: Featured 3v3 Modes (ĐẤU RANK 3V3 & ĐẤU 3V3 THƯỜNG) */}
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        {/* Card A: ĐẤU RANK 3V3 */}
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/82 to-slate-950/45"
-        />
+          onMouseEnter={() => onHoverOrSelect(rankedMode.id)}
+          className={`group relative overflow-hidden rounded-2xl border-2 bg-slate-950/92 shadow-2xl transition-all duration-200 ${
+            isRankedSelected
+              ? 'border-orange-400 shadow-[0_0_26px_rgba(249,115,22,0.28)]'
+              : 'border-orange-400/75 hover:border-orange-300'
+          }`}
+        >
+          <img
+            src={MODE_CARD_ARTWORK[rankedMode.artKey]}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-50 transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/84 to-slate-950/50"
+          />
 
-        <div className="relative z-10 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="min-w-0 max-w-lg">
-            <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-              <Swords className="h-3.5 w-3.5" />
-              <span>Chế độ chủ đạo · 3v3 Chiến Thuật</span>
+          <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-4">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-orange-300">
+                  <Award className="h-3.5 w-3.5" />
+                  <span>Xếp Hạng 3v3</span>
+                </div>
+                <span
+                  data-testid="lobby-rank-pill"
+                  className="rounded-md border border-white/15 bg-slate-950/90 px-2 py-0.5 font-mono-num text-[10px] font-extrabold"
+                  style={{ color: rankTier.colorHex }}
+                >
+                  {rankTier.tierName} · {rankTier.points} RP
+                </span>
+              </div>
+              <h2 className="mt-1 font-display text-xl sm:text-2xl font-extrabold tracking-wide text-white">
+                {rankedMode.title}
+              </h2>
+              <p className="mt-1 text-xs text-slate-200 leading-relaxed">
+                {rankedMode.description}
+              </p>
             </div>
-            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-white">
-              {featured.title}
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-200 leading-relaxed">
-              {featured.description}
-            </p>
-          </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              data-mode-action="3v3-find"
-              onClick={() => {
-                onHoverOrSelect(featured.id);
-                onStart3v3Flow('FIND_MATCH');
-              }}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 font-display text-sm font-extrabold text-slate-950 shadow-lg hover:bg-amber-300 active:scale-[0.98] transition-all"
-            >
-              <Search className="h-4 w-4" />
-              {featured.primaryActionLabel}
-            </button>
-            <button
-              type="button"
-              data-mode-action="3v3-room"
-              onClick={() => {
-                onHoverOrSelect(featured.id);
-                onStart3v3Flow('CREATE_ROOM');
-              }}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300/80 bg-slate-950/85 px-4 py-2.5 font-display text-sm font-bold text-amber-200 hover:bg-slate-900 hover:text-white transition-colors"
-            >
-              <PlusCircle className="h-4 w-4" />
-              {featured.secondaryActionLabel}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-mode-action="ranked-3v3-find"
+                onClick={() => {
+                  onHoverOrSelect(rankedMode.id);
+                  onStartRanked3v3Flow('FIND_MATCH');
+                }}
+                className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-orange-400 px-4 py-2 font-display text-xs sm:text-sm font-extrabold text-slate-950 shadow-lg hover:bg-orange-300 active:scale-[0.98] transition-all whitespace-nowrap"
+              >
+                <Search className="h-4 w-4 shrink-0" />
+                {rankedMode.primaryActionLabel}
+              </button>
+              <button
+                type="button"
+                data-mode-action="ranked-3v3-room"
+                onClick={() => {
+                  onHoverOrSelect(rankedMode.id);
+                  onStartRanked3v3Flow('CREATE_ROOM');
+                }}
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-orange-300/80 bg-slate-950/85 px-3.5 py-2 font-display text-xs font-bold text-orange-200 hover:bg-slate-900 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <PlusCircle className="h-3.5 w-3.5 shrink-0" />
+                {rankedMode.secondaryActionLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Card B: ĐẤU 3V3 THƯỜNG */}
+        <div
+          onMouseEnter={() => onHoverOrSelect(normal3v3.id)}
+          className={`group relative overflow-hidden rounded-2xl border-2 bg-slate-950/92 shadow-2xl transition-all duration-200 ${
+            isNormal3v3Selected
+              ? 'border-amber-400 shadow-[0_0_26px_rgba(250,204,21,0.26)]'
+              : 'border-amber-400/75 hover:border-amber-300'
+          }`}
+        >
+          <img
+            src={MODE_CARD_ARTWORK[normal3v3.artKey]}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-50 transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/84 to-slate-950/50"
+          />
+
+          <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-4">
+            <div>
+              <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
+                <Swords className="h-3.5 w-3.5" />
+                <span>Chế độ chủ đạo · 3v3 Thường</span>
+              </div>
+              <h2 className="mt-1 font-display text-xl sm:text-2xl font-extrabold tracking-wide text-white">
+                {normal3v3.title}
+              </h2>
+              <p className="mt-1 text-xs text-slate-200 leading-relaxed">
+                {normal3v3.description}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-mode-action="3v3-find"
+                onClick={() => {
+                  onHoverOrSelect(normal3v3.id);
+                  onStart3v3Flow('FIND_MATCH');
+                }}
+                className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 font-display text-xs sm:text-sm font-extrabold text-slate-950 shadow-lg hover:bg-amber-300 active:scale-[0.98] transition-all whitespace-nowrap"
+              >
+                <Search className="h-4 w-4 shrink-0" />
+                {normal3v3.primaryActionLabel}
+              </button>
+              <button
+                type="button"
+                data-mode-action="3v3-room"
+                onClick={() => {
+                  onHoverOrSelect(normal3v3.id);
+                  onStart3v3Flow('CREATE_ROOM');
+                }}
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300/80 bg-slate-950/85 px-3.5 py-2 font-display text-xs font-bold text-amber-200 hover:bg-slate-900 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <PlusCircle className="h-3.5 w-3.5 shrink-0" />
+                {normal3v3.secondaryActionLabel}
+              </button>
+            </div>
           </div>
         </div>
       </div>

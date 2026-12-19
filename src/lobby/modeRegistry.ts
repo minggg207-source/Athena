@@ -1,4 +1,5 @@
 export type LobbyModeId =
+  | 'MODE_RANKED_3V3'
   | 'MODE_3V3'
   | 'MODE_1V1'
   | 'MODE_TRAINING'
@@ -13,17 +14,29 @@ export interface LobbyModeCardConfig {
   status: 'ACTIVE' | 'COMING_SOON';
   featured?: boolean;
   accentHex: string;
-  artKey: 'MODE_3V3' | 'MODE_1V1' | 'MODE_TRAINING' | 'WORLD_BOSS' | 'ATHENA_ARENA';
+  artKey: 'MODE_RANKED_3V3' | 'MODE_3V3' | 'MODE_1V1' | 'MODE_TRAINING' | 'WORLD_BOSS' | 'ATHENA_ARENA';
   primaryActionLabel: string;
   secondaryActionLabel?: string;
 }
 
 export const LOBBY_MODES: LobbyModeCardConfig[] = [
   {
+    id: 'MODE_RANKED_3V3',
+    title: 'ĐẤU RANK 3V3',
+    subtitle: 'Xếp Hạng 4×10 · Cộng/Trừ Điểm Rank',
+    description: 'Điều khiển 1 tướng cùng 2 đồng đội AI đấu 3 AI đối thủ. Thắng +25 RP, thua -15 RP.',
+    status: 'ACTIVE',
+    featured: true,
+    accentHex: '#F97316',
+    artKey: 'MODE_RANKED_3V3',
+    primaryActionLabel: 'Tìm trận Rank',
+    secondaryActionLabel: 'Tạo phòng',
+  },
+  {
     id: 'MODE_3V3',
-    title: 'ĐẤU 3V3',
-    subtitle: 'Bàn Cờ 4×10 · Chiến Thuật Đội Hình',
-    description: 'Triển khai 3 tướng đối đầu 3 đối thủ theo lượt SPEED trên chiến trường 4×10.',
+    title: 'ĐẤU 3V3 THƯỜNG',
+    subtitle: 'Bàn Cờ 4×10 · Cơ Chế Chuẩn 3v3',
+    description: 'Cơ chế tương tự Đấu Rank 3v3: điều khiển 1 tướng cùng 2 đồng đội AI đấu 3 AI đối thủ.',
     status: 'ACTIVE',
     featured: true,
     accentHex: '#FACC15',

@@ -20,6 +20,7 @@ import { LOBBY_BACKGROUND_IMAGES } from '../../lobby/backgroundAssets';
 import { LOBBY_BACKGROUND_LIST } from '../../lobby/backgroundRegistry';
 import {
   computePlayerProgression,
+  computeRankTier,
   EMBLEM_CATALOG,
   type PlayerProfile,
   type SquadFormationPreset,
@@ -445,6 +446,7 @@ export const ProfileView: React.FC<{
 }> = ({ profile, onUpdateName, onSelectHero, onSelectBackground, onClose }) => {
   const [draftName, setDraftName] = useState(profile.name);
   const prog = computePlayerProgression(profile);
+  const rankTier = computeRankTier(profile.rankPoints ?? 1000);
   const repHero = CHARACTER_DATABASE[profile.representativeHeroId] ?? HERO_LIST[0];
   const emblem = EMBLEM_CATALOG.find((e) => e.id === profile.equippedEmblemId) ?? EMBLEM_CATALOG[0];
 
@@ -475,7 +477,10 @@ export const ProfileView: React.FC<{
             <h2 className="font-display text-xl font-extrabold text-white">{profile.name}</h2>
             <p className="text-xs text-slate-300">
               <span className="font-mono-num font-bold text-amber-300">Lv.{prog.level}</span> ·{' '}
-              {prog.title} · Huy hiệu: <span style={{ color: emblem.accentHex }}>{emblem.name}</span>
+              <span className="font-bold" style={{ color: rankTier.colorHex }}>
+                Rank {rankTier.tierName} ({rankTier.points} RP)
+              </span>{' '}
+              · Huy hiệu: <span style={{ color: emblem.accentHex }}>{emblem.name}</span>
             </p>
           </div>
         </div>
@@ -489,7 +494,13 @@ export const ProfileView: React.FC<{
       </div>
 
       {/* Real Stats Grid */}
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="rounded-xl border border-orange-500/40 bg-slate-900/90 p-3">
+          <div className="text-[11px] text-orange-300">Rank 3v3</div>
+          <div className="mt-1 font-mono-num text-lg font-extrabold" style={{ color: rankTier.colorHex }}>
+            {rankTier.tierName} · {rankTier.points}
+          </div>
+        </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3">
           <div className="text-[11px] text-slate-400">Trận đã đấu</div>
           <div className="mt-1 font-mono-num text-xl font-extrabold text-white">
@@ -509,9 +520,9 @@ export const ProfileView: React.FC<{
           </div>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3">
-          <div className="text-[11px] text-slate-400">Tướng sở hữu</div>
+          <div className="text-[11px] text-slate-400">Thắng Rank</div>
           <div className="mt-1 font-mono-num text-xl font-extrabold text-amber-300">
-            {HERO_LIST.length}/{HERO_LIST.length}
+            {profile.rankedWins ?? 0}/{profile.rankedMatches ?? 0}
           </div>
         </div>
       </div>

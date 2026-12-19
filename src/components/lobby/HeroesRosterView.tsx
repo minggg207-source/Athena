@@ -337,7 +337,7 @@ export const HeroesRosterView: React.FC<HeroesRosterViewProps> = ({
                 typeof sk.cooldownTurns === 'number'
                   ? sk.cooldownTurns
                   : sk.slot === 'SKILL_1'
-                    ? Math.max(2, Math.round(sk.cooldownSec / 3.2))
+                    ? Math.max(1, Math.round(sk.cooldownSec / 3.2))
                     : 0;
 
               return (

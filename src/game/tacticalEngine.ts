@@ -12,24 +12,25 @@ import {
   type MapDefinition,
   worldToGrid,
 } from './mapDatabase';
-import type {
-  ArenaBadgeId,
-  BoardTrap,
-  CombatEvent,
-  CombatHero,
-  DamageType,
-  DynamicObstacle,
-  GameModeContext,
-  GridCoord,
-  LightPathTile,
-  MatchFormat,
-  StarfallZone,
-  StatusEffect,
-  TacticalMatchMode,
-  TacticalPhase,
-  TeamId,
-  Vec2,
-  Vec3,
+import {
+  isThreeVsThreeFormat,
+  type ArenaBadgeId,
+  type BoardTrap,
+  type CombatEvent,
+  type CombatHero,
+  type DamageType,
+  type DynamicObstacle,
+  type GameModeContext,
+  type GridCoord,
+  type LightPathTile,
+  type MatchFormat,
+  type StarfallZone,
+  type StatusEffect,
+  type TacticalMatchMode,
+  type TacticalPhase,
+  type TeamId,
+  type Vec2,
+  type Vec3,
 } from './types';
 
 export interface MovePreview {
@@ -146,6 +147,7 @@ function buildCombatHero(
     butterflyFirstStrikeDone: false,
     prayerTurnCount: 0,
     omegaMode: 'DESTRUCTION',
+    upmaxTurretPos: null,
     badgeId,
     badgeUsed: false,
     badgeConsumed: false,
@@ -166,7 +168,8 @@ export function createTacticalHeroes(
   balance: BalanceConfig = DEFAULT_BALANCE_CONFIG,
   map: MapDefinition = MAP_01_OUTSKIRTS,
   badgeAssignments?: BadgeAssignmentMap,
-  gameContext: GameModeContext = 'ARENA'
+  gameContext: GameModeContext = 'ARENA',
+  playerControlSlot: 0 | 1 | 2 = 0
 ): CombatHero[] {
   const heroes: CombatHero[] = [];
   const buildSide = (ids: readonly string[], teamId: TeamId, spawns: MapDefinition['teamASpawns']) => {
@@ -178,7 +181,7 @@ export function createTacticalHeroes(
           teamId,
           idx,
           spawns[idx],
-          mode === 'PLAYER_VS_AI' && teamId === 'TEAM_A',
+          mode === 'PLAYER_VS_AI' && teamId === 'TEAM_A' && idx === playerControlSlot,
           balance,
           badgeId
         )
@@ -199,9 +202,10 @@ export function createModeHeroes(
   balance: BalanceConfig = DEFAULT_BALANCE_CONFIG,
   map: MapDefinition = MAP_01_OUTSKIRTS,
   badgeAssignments?: BadgeAssignmentMap,
-  gameContext: GameModeContext = 'ARENA'
+  gameContext: GameModeContext = 'ARENA',
+  playerControlSlot: 0 | 1 | 2 = 0
 ): CombatHero[] {
-  if (matchFormat === '3V3') {
+  if (isThreeVsThreeFormat(matchFormat)) {
     const a: [string, string, string] = [
       teamAIds[0] ?? 'char_alan',
       teamAIds[1] ?? 'char_angela',
@@ -212,7 +216,16 @@ export function createModeHeroes(
       teamBIds[1] ?? 'char_ayumi',
       teamBIds[2] ?? 'char_koichi',
     ];
-    return createTacticalHeroes(mode, a, b, balance, map, badgeAssignments, gameContext);
+    return createTacticalHeroes(
+      mode,
+      a,
+      b,
+      balance,
+      map,
+      badgeAssignments,
+      gameContext,
+      playerControlSlot
+    );
   }
 
   const duelA = teamAIds[0] ?? 'char_alan';
@@ -267,6 +280,8 @@ export class EclipseTacticalEngine {
   private listeners: Array<(e: CombatEvent) => void> = [];
   private idCounter = 0;
   private readonly rng: () => number;
+  private freshSkill1CdHeroIds = new Set<string>();
+  private freshPassiveCdHeroIds = new Set<string>();
 
   constructor(
     mode: TacticalMatchMode,
@@ -297,7 +312,7 @@ export class EclipseTacticalEngine {
       }
     }
 
-    if (matchFormat === '3V3' && heroes.length !== 6) {
+    if (isThreeVsThreeFormat(matchFormat) && heroes.length !== 6) {
       throw new Error('ECLIPSE Tactical 3v3 requires exactly 6 heroes.');
     }
     if ((matchFormat === '1V1' || matchFormat === 'TRAINING') && heroes.length !== 2) {
@@ -310,7 +325,10 @@ export class EclipseTacticalEngine {
       this.initializeBattlefieldPassives();
       this.advanceToNextTurn();
     } else {
-      this.activeHeroId = heroes.find((h) => h.teamId === 'TEAM_A')?.id ?? null;
+      this.activeHeroId =
+        heroes.find((h) => h.teamId === 'TEAM_A' && h.isPlayerControlled)?.id ??
+        heroes.find((h) => h.teamId === 'TEAM_A')?.id ??
+        null;
     }
   }
 
@@ -395,6 +413,8 @@ export class EclipseTacticalEngine {
       h.hasUsedPassiveThisTurn = false;
       h.skill1CooldownTurns = 0;
       h.passiveIcdTurns = 0;
+      this.freshSkill1CdHeroIds.delete(h.id);
+      this.freshPassiveCdHeroIds.delete(h.id);
       h.statuses = [];
       h.basicHitCount = 0;
       h.dragonSeals = 0;
@@ -577,11 +597,26 @@ export class EclipseTacticalEngine {
     if (hero.statuses.some((s) => s.type === 'MARCHING')) {
       base += 1;
     }
+    if (this.isReceivingWindyTailwind(hero)) {
+      base += 1;
+    }
     if (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE') {
       base = Math.max(1, base - 1);
     }
     const hasSlow = hero.statuses.some((s) => s.type === 'SLOW');
     return hasSlow ? Math.max(1, base - 1) : base;
+  }
+
+  public isReceivingWindyTailwind(hero: CombatHero): boolean {
+    if (hero.state === 'Defeated') return false;
+    return this.heroes.some(
+      (ally) =>
+        ally.id !== hero.id &&
+        ally.teamId === hero.teamId &&
+        ally.state !== 'Defeated' &&
+        ally.templateId === 'char_windy' &&
+        gridDistance({ row: ally.gridRow, col: ally.gridCol }, { row: hero.gridRow, col: hero.gridCol }) <= 3
+    );
   }
 
   public getEffectiveMoveRange(hero: CombatHero): number {
@@ -612,6 +647,9 @@ export class EclipseTacticalEngine {
       moveSpd += 1.2;
       atkSpd += 0.25;
     }
+    if (this.isReceivingWindyTailwind(hero)) {
+      moveSpd += 1.0;
+    }
     const slow = hero.statuses.find((s) => s.type === 'SLOW');
     const paralyze = hero.statuses.find((s) => s.type === 'PARALYZE');
     let mult = slow ? 1 - Math.min(0.5, slow.magnitude) : 1;
@@ -634,7 +672,7 @@ export class EclipseTacticalEngine {
       return sk.cooldownTurns;
     }
     if (sk.cooldownSec <= 0) return 0;
-    return Math.max(2, Math.round(sk.cooldownSec / 3.2));
+    return Math.max(1, Math.round(sk.cooldownSec / 3.2));
   }
 
   public getSkillRangeTiles(templateId: string, slot: 'BASIC' | 'SKILL_1' | 'PASSIVE'): number {
@@ -681,7 +719,8 @@ export class EclipseTacticalEngine {
       templateId === 'char_babara' ||
       templateId === 'char_caroline' ||
       templateId === 'char_musa' ||
-      templateId === 'char_omega'
+      templateId === 'char_omega' ||
+      templateId === 'char_sakura'
     ) {
       return 1;
     }
@@ -777,6 +816,24 @@ export class EclipseTacticalEngine {
       for (let r = 0; r < BOARD_ROWS; r++) {
         for (let c = 0; c < BOARD_COLS; c++) {
           if (!this.map.obstacles.some((o) => o.row === r && o.col === c)) {
+            out.push({ row: r, col: c });
+          }
+        }
+      }
+      return out;
+    }
+
+    if (slot === 'PASSIVE' && hero.templateId === 'char_upmax') {
+      const range = this.getHeroSkillRangeTiles(hero, 'PASSIVE');
+      const out: GridCoord[] = [];
+      for (let r = 0; r < BOARD_ROWS; r++) {
+        for (let c = 0; c < BOARD_COLS; c++) {
+          if (r === hero.gridRow && c === hero.gridCol) continue;
+          if (!this.isTileFree(r, c, hero.id)) continue;
+          const withinSelf = gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: r, col: c }) <= range;
+          const withinTurret =
+            Boolean(hero.upmaxTurretPos) && gridDistance(hero.upmaxTurretPos!, { row: r, col: c }) <= 2;
+          if (withinSelf || withinTurret) {
             out.push({ row: r, col: c });
           }
         }
@@ -900,6 +957,27 @@ export class EclipseTacticalEngine {
     });
 
     this.resolveTileTransitEffects(hero, preview.path);
+
+    // Skai Nội tại — Bắn Đôi Linh Hoạt: duy trì nhịp xả đạn liên tục khi di chuyển
+    if (hero.templateId === 'char_skai' && hero.currentHp > 0) {
+      const basicRange = this.getHeroSkillRangeTiles(hero, 'BASIC');
+      const snapTarget = this.findClosestEnemyInTileRange(hero, basicRange);
+      if (snapTarget) {
+        this.faceToward(hero, snapTarget.x, snapTarget.z);
+        hero.actionGauge = Math.min(100, (hero.actionGauge ?? 0) + 15);
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          passiveKey: 'SKAI_RUN_AND_GUN',
+          casterPos: { x: hero.x, y: 0, z: hero.z },
+          targetPos: { x: snapTarget.x, y: 0, z: snapTarget.z },
+          colorHex: 0x38bdf8,
+        });
+        this.applyDamage(hero, snapTarget, 1 * this.balance.scale.damagePerUnit, 'PHYSICAL');
+      }
+    }
+
     this.checkWinCondition();
 
     return preview;
@@ -1011,6 +1089,7 @@ export class EclipseTacticalEngine {
     const isSelfOrTeamSkill =
       slot === 'SKILL_1' &&
       (hero.templateId === 'char_akachi' ||
+        hero.templateId === 'char_sakura' ||
         hero.templateId === 'char_angela' ||
         hero.templateId === 'char_babara' ||
         (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE'));
@@ -1061,6 +1140,11 @@ export class EclipseTacticalEngine {
         hero.hasActedThisTurn = false;
         hero.state = 'Idle';
         return false;
+      }
+      if ((hero.skill1CooldownTurns ?? 0) > 0) {
+        this.freshSkill1CdHeroIds.add(hero.id);
+      } else {
+        this.freshSkill1CdHeroIds.delete(hero.id);
       }
       this.emit({
         type: 'CINEMATIC_SKILL',
@@ -1116,6 +1200,7 @@ export class EclipseTacticalEngine {
 
       hero.hasUsedPassiveThisTurn = true;
       hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
       const oldRow = hero.gridRow;
       const oldCol = hero.gridCol;
       const prevHeroPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
@@ -1179,6 +1264,7 @@ export class EclipseTacticalEngine {
 
       hero.hasUsedPassiveThisTurn = true;
       hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
       this.faceToward(hero, w.x, w.z);
       this.emit({
         type: 'PASSIVE_TRIGGERED',
@@ -1255,6 +1341,7 @@ export class EclipseTacticalEngine {
         this.dynamicObstacles = this.dynamicObstacles.filter((o) => o.ownerId !== hero.id);
         hero.hasUsedPassiveThisTurn = true;
         hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+        if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
 
         const stacks = hero.sakuraStacks;
         const isCharmTier = stacks >= 3;
@@ -1302,6 +1389,7 @@ export class EclipseTacticalEngine {
       hero.omegaMode = nextMode;
       hero.hasUsedPassiveThisTurn = true;
       hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
       const passiveKey =
         nextMode === 'DEFENSE' ? 'OMEGA_TRANSFORM_DEFENSE' : 'OMEGA_TRANSFORM_DESTRUCTION';
 
@@ -1329,6 +1417,68 @@ export class EclipseTacticalEngine {
       return true;
     }
 
+    if (hero.templateId === 'char_upmax') {
+      if (aimCell.row === hero.gridRow && aimCell.col === hero.gridCol) return false;
+      if (!this.isTileFree(aimCell.row, aimCell.col, hero.id)) return false;
+      const rangeTiles = this.getSkillRangeTiles(hero.templateId, 'PASSIVE');
+      const withinSelf = gridDistance({ row: hero.gridRow, col: hero.gridCol }, aimCell) <= rangeTiles;
+      const withinTurret =
+        Boolean(hero.upmaxTurretPos) && gridDistance(hero.upmaxTurretPos!, aimCell) <= 2;
+      if (!withinSelf && !withinTurret) return false;
+
+      const prevPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
+      const prevTile: GridCoord = { row: hero.gridRow, col: hero.gridCol };
+      this.setHeroGridTile(hero, aimCell.row, aimCell.col);
+      hero.upmaxTurretPos = prevTile;
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
+
+      hero.statuses = hero.statuses.filter(
+        (s) => s.type !== 'MOVE_SPEED_BUFF' && s.type !== 'EVASION_BUFF'
+      );
+      this.applyStatus(hero, {
+        type: 'MOVE_SPEED_BUFF',
+        remainingSec: 2.5,
+        remainingTurns: 1,
+        magnitude: 1,
+        sourceId: hero.id,
+      });
+      this.applyStatus(hero, {
+        type: 'EVASION_BUFF',
+        remainingSec: 2.5,
+        remainingTurns: 1,
+        magnitude: 0.4,
+        sourceId: hero.id,
+      });
+
+      const newPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'UPMAX_GENIUS_LEAP',
+        casterPos: prevPos,
+        targetPos: newPos,
+        colorHex: def.palette.primaryHex,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: prevPos,
+        targetPos: newPos,
+        secondaryPos: prevPos,
+        vfxVariant: 'UPMAX_GENIUS_LEAP',
+        colorHex: def.palette.primaryHex,
+        radius: 1.8,
+        durationSec: 0.78,
+      });
+      return true;
+    }
+
     return false;
   }
 
@@ -1351,8 +1501,16 @@ export class EclipseTacticalEngine {
       current.hasMovedThisTurn = false;
       current.hasActedThisTurn = false;
       current.hasUsedPassiveThisTurn = false;
-      current.skill1CooldownTurns = Math.max(0, (current.skill1CooldownTurns ?? 0) - 1);
-      current.passiveIcdTurns = Math.max(0, (current.passiveIcdTurns ?? 0) - 1);
+      if (this.freshSkill1CdHeroIds.has(current.id)) {
+        this.freshSkill1CdHeroIds.delete(current.id);
+      } else {
+        current.skill1CooldownTurns = Math.max(0, (current.skill1CooldownTurns ?? 0) - 1);
+      }
+      if (this.freshPassiveCdHeroIds.has(current.id)) {
+        this.freshPassiveCdHeroIds.delete(current.id);
+      } else {
+        current.passiveIcdTurns = Math.max(0, (current.passiveIcdTurns ?? 0) - 1);
+      }
       current.statuses = current.statuses
         .map((s) => ({ ...s, remainingTurns: (s.remainingTurns ?? 1) - 1 }))
         .filter((s) => (s.remainingTurns ?? 0) > 0);
@@ -1379,168 +1537,401 @@ export class EclipseTacticalEngine {
     if (enemies.length === 0) return { movedTo: null, actionSlot: 'NONE' };
 
     const allies = this.heroes.filter((h) => h.teamId === hero.teamId && h.state !== 'Defeated' && h.id !== hero.id);
-    const injuredAlly = allies.slice().sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0];
+    const injuredAlly = allies
+      .slice()
+      .sort((a, b) => a.currentHp / Math.max(1, a.maxHp) - b.currentHp / Math.max(1, b.maxHp))[0];
 
-    // Ayumi Active Passive: Chơi Đùa (swap with injured ally & heal +2 HP)
+    // 1. Smart Active Passive evaluation before movement
     if (
       hero.templateId === 'char_ayumi' &&
       !hero.hasUsedPassiveThisTurn &&
-      (hero.passiveIcdTurns ?? 0) <= 0 &&
-      injuredAlly &&
-      injuredAlly.currentHp / injuredAlly.maxHp < 0.65 &&
-      hero.currentHp / hero.maxHp > 0.45
+      (hero.passiveIcdTurns ?? 0) <= 0
     ) {
-      this.executeActivePassive(hero, { targetHeroId: injuredAlly.id });
+      const endangeredAlly = allies
+        .filter((a) => a.currentHp / Math.max(1, a.maxHp) < 0.6)
+        .sort((a, b) => a.currentHp / Math.max(1, a.maxHp) - b.currentHp / Math.max(1, b.maxHp))[0];
+      const safeFrontliner = allies
+        .filter((a) => (a.role === 'TANKER' || a.role === 'FIGHTER') && a.currentHp / Math.max(1, a.maxHp) > 0.55)
+        .sort((a, b) => b.currentHp - a.currentHp)[0];
+      if (endangeredAlly && hero.currentHp / Math.max(1, hero.maxHp) > 0.48) {
+        this.executeActivePassive(hero, { targetHeroId: endangeredAlly.id });
+      } else if (hero.currentHp / Math.max(1, hero.maxHp) < 0.38 && safeFrontliner) {
+        this.executeActivePassive(hero, { targetHeroId: safeFrontliner.id });
+      }
     }
 
-    const target = this.pickAiPriorityTarget(hero, enemies, allies);
-    hero.lockedTargetId = target.id;
-
-    // Omega Active Passive: Biến Đổi between Destruction (close range / healthy) and Defense Turret (injured / ranged poke)
+    // Omega smart transformation between Destruction (cluster knockup + stun) & Defense (turret poke + 2x armor)
     if (
       hero.templateId === 'char_omega' &&
       !hero.hasUsedPassiveThisTurn &&
       (hero.passiveIcdTurns ?? 0) <= 0
     ) {
-      const distToTarget = gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: target.gridRow, col: target.gridCol });
+      const nearestEnemy = this.pickAiPriorityTarget(hero, enemies, allies);
+      const distNearest = gridDistance(
+        { row: hero.gridRow, col: hero.gridCol },
+        { row: nearestEnemy.gridRow, col: nearestEnemy.gridCol }
+      );
       const hpRatio = hero.currentHp / Math.max(1, hero.maxHp);
-      if (hero.omegaMode !== 'DEFENSE' && (hpRatio < 0.62 || (distToTarget >= 2 && distToTarget <= 3 && !hero.hasMovedThisTurn))) {
+      const clusterMax = enemies.reduce(
+        (maxC, e) => Math.max(maxC, this.getEnemiesInTileRadius(e.gridRow, e.gridCol, 1, hero.teamId).length),
+        0
+      );
+      const shouldDefense =
+        hpRatio < 0.58 ||
+        (distNearest >= 2 && distNearest <= 3 && (hero.skill1CooldownTurns ?? 0) > 0);
+      const shouldDestruction =
+        (clusterMax >= 2 || distNearest <= 3) &&
+        hpRatio >= 0.65 &&
+        (hero.skill1CooldownTurns ?? 0) <= 0;
+
+      if (hero.omegaMode !== 'DEFENSE' && shouldDefense && !shouldDestruction) {
         this.executeActivePassive(hero, {});
-      } else if (hero.omegaMode === 'DEFENSE' && hpRatio >= 0.75 && distToTarget <= 2 && (hero.skill1CooldownTurns ?? 0) <= 0) {
+      } else if (hero.omegaMode === 'DEFENSE' && shouldDestruction) {
         this.executeActivePassive(hero, {});
       }
     }
 
-    const basicTiles = this.getHeroSkillRangeTiles(hero, 'BASIC');
-    const s1Tiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
-    const bestAttackTiles = Math.max(basicTiles, (hero.skill1CooldownTurns ?? 0) === 0 ? s1Tiles : basicTiles);
+    // Upmax smart Genius Leap: evade adjacent melee divers or close into 3-tile turret range
+    if (
+      hero.templateId === 'char_upmax' &&
+      !hero.hasUsedPassiveThisTurn &&
+      (hero.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const adjacentThreat = this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId).length > 0;
+      const inRangeNow = enemies.some(
+        (e) => gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: e.gridRow, col: e.gridCol }) <= 3
+      );
+      if (adjacentThreat || !inRangeNow) {
+        const leapTiles = this.getTargetableTiles(hero.id, 'PASSIVE');
+        const focus = this.pickAiPriorityTarget(hero, enemies, allies);
+        let bestLeap: GridCoord | null = null;
+        let bestLeapScore = -Infinity;
+        for (const t of leapTiles) {
+          const distFocus = gridDistance(t, { row: focus.gridRow, col: focus.gridCol });
+          const enemiesInFireRange = enemies.filter(
+            (e) => gridDistance(t, { row: e.gridRow, col: e.gridCol }) <= 3
+          ).length;
+          const s =
+            this.scoreAiTilePosition(hero, t, focus, enemies, allies) +
+            (enemiesInFireRange > 0 ? 35 : 0) +
+            (distFocus >= 2 && distFocus <= 3 ? 25 : 0);
+          if (s > bestLeapScore) {
+            bestLeapScore = s;
+            bestLeap = t;
+          }
+        }
+        if (bestLeap) {
+          this.executeActivePassive(hero, { aimCell: bestLeap });
+        }
+      }
+    }
 
-    // Active Arena Badge tactical decision for AI: Star Shift when low HP
+    // 2. Evaluate all candidate (Tile × Order × Action × Target) tactical plans
+    const candidates: Array<{ row: number; col: number; dist: number }> = [
+      { row: hero.gridRow, col: hero.gridCol, dist: 0 },
+      ...(hero.hasMovedThisTurn
+        ? []
+        : this.getReachableTiles(hero.id).map((t) => ({ row: t.row, col: t.col, dist: t.dist }))),
+    ];
+
+    interface AiActionPlan {
+      slot: 'BASIC' | 'SKILL_1' | 'NONE';
+      targetHero: CombatHero | null;
+      aimCell: GridCoord;
+      actionScore: number;
+      isKillPlan: boolean;
+    }
+
+    interface AiFullPlan {
+      order: 'MOVE_THEN_ACT' | 'ACT_FIRST';
+      tile: { row: number; col: number; dist: number };
+      action: AiActionPlan;
+      totalScore: number;
+    }
+
+    const evaluateBestActionFromTile = (fromTile: GridCoord): AiActionPlan => {
+      const s1Ready =
+        (hero.skill1CooldownTurns ?? 0) <= 0 &&
+        !(hero.templateId === 'char_koichi' && hero.sniperAmmo <= 0);
+      const basicRange = this.getHeroSkillRangeTiles(hero, 'BASIC');
+      const s1Range = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+
+      let best: AiActionPlan = {
+        slot: 'NONE',
+        targetHero: null,
+        aimCell: fromTile,
+        actionScore: 0,
+        isKillPlan: false,
+      };
+
+      // Helper to check if a slot outperforms current best
+      const consider = (cand: AiActionPlan) => {
+        if (cand.actionScore > best.actionScore) {
+          best = cand;
+        }
+      };
+
+      // Consider BASIC against each reachable enemy from `fromTile`
+      for (const enemy of enemies) {
+        if (gridDistance(fromTile, { row: enemy.gridRow, col: enemy.gridCol }) > basicRange) continue;
+        const evalRes = this.scoreAiAttackPlan(hero, fromTile, 'BASIC', enemy, {
+          row: enemy.gridRow,
+          col: enemy.gridCol,
+        });
+        consider({
+          slot: 'BASIC',
+          targetHero: enemy,
+          aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+          actionScore: evalRes.score,
+          isKillPlan: evalRes.hasKill,
+        });
+      }
+
+      // Consider SKILL_1 if off cooldown
+      if (s1Ready) {
+        if (hero.templateId === 'char_angela' || hero.templateId === 'char_babara') {
+          const teamTargets = [hero, ...allies];
+          const injuredCount = teamTargets.filter((a) => a.currentHp < a.maxHp * 0.92).length;
+          const lowestAlly = teamTargets
+            .slice()
+            .sort((a, b) => a.currentHp / Math.max(1, a.maxHp) - b.currentHp / Math.max(1, b.maxHp))[0];
+          const missingRatio = 1 - lowestAlly.currentHp / Math.max(1, lowestAlly.maxHp);
+
+          if (hero.templateId === 'char_angela') {
+            const enemyOnLowAlly = enemies.some(
+              (e) => gridDistance({ row: e.gridRow, col: e.gridCol }, { row: lowestAlly.gridRow, col: lowestAlly.gridCol }) <= 2
+            );
+            const supportScore =
+              62 +
+              missingRatio * 145 +
+              (enemyOnLowAlly ? 40 : 0) +
+              (lowestAlly.role === 'MARKSMAN' || lowestAlly.role === 'MAGE' ? 18 : 0);
+            consider({
+              slot: 'SKILL_1',
+              targetHero: lowestAlly,
+              aimCell: { row: lowestAlly.gridRow, col: lowestAlly.gridCol },
+              actionScore: supportScore,
+              isKillPlan: false,
+            });
+          } else {
+            // Babara: Skill 1 AoE damage + slow + massive heal wave
+            for (const enemy of enemies) {
+              const evalRes = this.scoreAiAttackPlan(hero, fromTile, 'SKILL_1', enemy, {
+                row: enemy.gridRow,
+                col: enemy.gridCol,
+              });
+              const healBonus = 48 + injuredCount * 34 + missingRatio * 120;
+              consider({
+                slot: 'SKILL_1',
+                targetHero: enemy,
+                aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+                actionScore: evalRes.score + healBonus,
+                isKillPlan: evalRes.hasKill,
+              });
+            }
+          }
+        } else if (hero.templateId === 'char_akachi') {
+          const adjEnemies = enemies.filter(
+            (e) => Math.max(Math.abs(e.gridRow - fromTile.row), Math.abs(e.gridCol - fromTile.col)) <= 1
+          );
+          if (adjEnemies.length > 0) {
+            const evalRes = this.scoreAiAttackPlan(hero, fromTile, 'SKILL_1', adjEnemies[0], fromTile);
+            consider({
+              slot: 'SKILL_1',
+              targetHero: adjEnemies[0],
+              aimCell: fromTile,
+              actionScore: evalRes.score,
+              isKillPlan: evalRes.hasKill,
+            });
+          }
+        } else if (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE') {
+          const inRangeEnemies = enemies.filter(
+            (e) => gridDistance(fromTile, { row: e.gridRow, col: e.gridCol }) <= s1Range
+          );
+          if (inRangeEnemies.length > 0) {
+            for (const enemy of inRangeEnemies) {
+              const evalRes = this.scoreAiAttackPlan(hero, fromTile, 'SKILL_1', enemy, {
+                row: enemy.gridRow,
+                col: enemy.gridCol,
+              });
+              const fortressBonus = 52 + (1 - hero.currentHp / Math.max(1, hero.maxHp)) * 75;
+              consider({
+                slot: 'SKILL_1',
+                targetHero: enemy,
+                aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+                actionScore: evalRes.score + fortressBonus,
+                isKillPlan: evalRes.hasKill,
+              });
+            }
+          } else if (hero.currentHp / Math.max(1, hero.maxHp) < 0.72) {
+            consider({
+              slot: 'SKILL_1',
+              targetHero: null,
+              aimCell: fromTile,
+              actionScore: 45 + (1 - hero.currentHp / Math.max(1, hero.maxHp)) * 70,
+              isKillPlan: false,
+            });
+          }
+        } else {
+          for (const enemy of enemies) {
+            if (gridDistance(fromTile, { row: enemy.gridRow, col: enemy.gridCol }) > s1Range) continue;
+            const evalRes = this.scoreAiAttackPlan(hero, fromTile, 'SKILL_1', enemy, {
+              row: enemy.gridRow,
+              col: enemy.gridCol,
+            });
+            // Don't waste an expensive Skill 1 if BASIC from the same position already secures a lethal kill
+            const wastePenalty =
+              best.slot === 'BASIC' && best.isKillPlan && evalRes.hitCount <= 1 ? 45 : 6;
+            consider({
+              slot: 'SKILL_1',
+              targetHero: enemy,
+              aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+              actionScore: evalRes.score - wastePenalty,
+              isKillPlan: evalRes.hasKill,
+            });
+          }
+        }
+      }
+
+      return best;
+    };
+
+    const currentTile: GridCoord = { row: hero.gridRow, col: hero.gridCol };
+    const priorityTarget = this.pickAiPriorityTarget(hero, enemies, allies);
+    const currentAction = evaluateBestActionFromTile(currentTile);
+
+    let bestPlan: AiFullPlan = {
+      order: 'MOVE_THEN_ACT',
+      tile: candidates[0],
+      action: currentAction,
+      totalScore: currentAction.actionScore + this.scoreAiTilePosition(hero, currentTile, priorityTarget, enemies, allies),
+    };
+
+    // Option A: Move to candidate tile -> then Act
+    for (const c of candidates) {
+      const act = c.dist === 0 ? currentAction : evaluateBestActionFromTile(c);
+      const posScore = this.scoreAiTilePosition(hero, c, act.targetHero ?? priorityTarget, enemies, allies);
+      const total = act.actionScore + posScore;
+      if (total > bestPlan.totalScore) {
+        bestPlan = {
+          order: 'MOVE_THEN_ACT',
+          tile: c,
+          action: act,
+          totalScore: total,
+        };
+      }
+    }
+
+    // Option B: Act from current tile first -> then kite/reposition to safest tile (great for ranged & finishers!)
+    if (currentAction.slot !== 'NONE' && !hero.hasMovedThisTurn) {
+      let bestKiteTile = candidates[0];
+      let bestKitePosScore = -Infinity;
+      for (const c of candidates) {
+        const s = this.scoreAiTilePosition(hero, c, currentAction.targetHero ?? priorityTarget, enemies, allies);
+        if (s > bestKitePosScore) {
+          bestKitePosScore = s;
+          bestKiteTile = c;
+        }
+      }
+      const actFirstTotal = currentAction.actionScore + bestKitePosScore + (currentAction.isKillPlan ? 8 : 0);
+      if (actFirstTotal > bestPlan.totalScore) {
+        bestPlan = {
+          order: 'ACT_FIRST',
+          tile: bestKiteTile,
+          action: currentAction,
+          totalScore: actFirstTotal,
+        };
+      }
+    }
+
+    const focusEnemy = bestPlan.action.targetHero ?? priorityTarget;
+    hero.lockedTargetId = focusEnemy.id;
+
+    // 3. Emergency Star Shift Badge (if no lethal kill available & critically low HP)
     if (
       this.gameContext === 'ARENA' &&
       hero.badgeId === 'badge_sao_doi_ngoi' &&
       !hero.badgeUsed &&
       !hero.hasMovedThisTurn &&
       !hero.hasActedThisTurn &&
-      hero.currentHp / hero.maxHp <= 0.42
+      !bestPlan.action.isKillPlan &&
+      hero.currentHp / Math.max(1, hero.maxHp) <= 0.36
     ) {
       this.activateActiveBadge(hero.id);
       return { movedTo: null, actionSlot: 'NONE' };
     }
 
-    // Evaluate staying or moving to any reachable tile on 4x10 board
-    const candidates: Array<{ row: number; col: number; dist: number }> = [
-      { row: hero.gridRow, col: hero.gridCol, dist: 0 },
-      ...this.getReachableTiles(hero.id).map((t) => ({ row: t.row, col: t.col, dist: t.dist })),
-    ];
+    // Helper for executing chosen combat skill + Blood Rose badge
+    const runChosenAction = (planAction: AiActionPlan): 'BASIC' | 'SKILL_1' | 'NONE' => {
+      if (planAction.slot === 'NONE' || hero.state === 'Defeated' || !this.isBattleActive) {
+        return 'NONE';
+      }
+      if (
+        this.gameContext === 'ARENA' &&
+        hero.badgeId === 'badge_hoa_hong_mau' &&
+        !hero.badgeUsed &&
+        !hero.hasActedThisTurn &&
+        hero.currentHp < hero.maxHp * 0.84
+      ) {
+        this.activateActiveBadge(hero.id);
+      }
+      const ok = this.executeActiveAction(planAction.slot, {
+        targetHeroId: planAction.targetHero?.id,
+        aimCell: planAction.aimCell,
+      });
+      return ok ? planAction.slot : 'NONE';
+    };
 
-    let bestChoice = candidates[0];
-    let bestScore = -Infinity;
-    const isRanged =
-      hero.role === 'MARKSMAN' ||
-      hero.role === 'MAGE' ||
-      (hero.role === 'SUPPORT' && hero.templateId !== 'char_nahida');
-
-    for (const c of candidates) {
-      const dTarget = gridDistance(c, { row: target.gridRow, col: target.gridCol });
-      const nearestEnemy = enemies.reduce(
-        (m, e) => Math.min(m, gridDistance(c, { row: e.gridRow, col: e.gridCol })),
-        Infinity
-      );
-
-      let score = 0;
-      if (dTarget <= bestAttackTiles) {
-        score += 80;
-        if (isRanged) {
-          score += nearestEnemy * 8;
-        } else {
-          score -= Math.abs(dTarget - 1) * 5;
+    const runMidTurnPassives = (targetForPassive: CombatHero) => {
+      if (!this.isBattleActive || hero.state === 'Defeated') return;
+      if (
+        hero.templateId === 'char_koichi' &&
+        !hero.hasUsedPassiveThisTurn &&
+        (hero.passiveIcdTurns ?? 0) <= 0
+      ) {
+        // Place bomb on choke tile in front of target or threatening melee diver
+        const trapCol = Math.max(
+          0,
+          Math.min(BOARD_COLS - 1, targetForPassive.gridCol + Math.sign(hero.gridCol - targetForPassive.gridCol))
+        );
+        this.executeActivePassive(hero, { aimCell: { row: targetForPassive.gridRow, col: trapCol } });
+      }
+      if (hero.templateId === 'char_minhy' && !hero.hasUsedPassiveThisTurn && (hero.passiveIcdTurns ?? 0) <= 0) {
+        if (!hero.umbrellaPos) {
+          const midCol = Math.max(
+            0,
+            Math.min(BOARD_COLS - 1, Math.round((hero.gridCol + targetForPassive.gridCol) / 2))
+          );
+          this.executeActivePassive(hero, { aimCell: { row: targetForPassive.gridRow, col: midCol } });
+        } else if (hero.sakuraStacks >= 2) {
+          const uc = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z);
+          if (uc && this.getEnemiesInTileRadius(uc.row, uc.col, 1, hero.teamId).length > 0) {
+            this.executeActivePassive(hero, { aimCell: uc });
+          }
         }
-      } else {
-        score -= dTarget * 18;
       }
-
-      // Avoid enemy traps / enemy Light Path tiles if known
-      if (this.lightPathTiles.some((lp) => lp.teamId !== hero.teamId && lp.row === c.row && lp.col === c.col)) {
-        score -= 10;
-      }
-      if (c.row === 1) score += 2;
-      if (score > bestScore) {
-        bestScore = score;
-        bestChoice = c;
-      }
-    }
+    };
 
     let movedTo: MovePreview | null = null;
-    if (bestChoice.dist > 0) {
-      movedTo = this.moveActiveHeroToTile(bestChoice.row, bestChoice.col);
-    }
-
-    if (!this.isBattleActive || hero.state === 'Defeated') {
-      return { movedTo, actionSlot: 'NONE' };
-    }
-
-    // Koichi Active Passive: Cảnh Giác (plant tactical bomb trap between self and target)
-    if (
-      hero.templateId === 'char_koichi' &&
-      !hero.hasUsedPassiveThisTurn &&
-      (hero.passiveIcdTurns ?? 0) <= 0
-    ) {
-      const trapCol = Math.max(
-        0,
-        Math.min(BOARD_COLS - 1, hero.gridCol + Math.sign(target.gridCol - hero.gridCol) * 2)
-      );
-      this.executeActivePassive(hero, { aimCell: { row: target.gridRow, col: trapCol } });
-    }
-
-    // Minh Ý Active Passive: Âm Dương Tủy Tán
-    if (hero.templateId === 'char_minhy' && !hero.hasUsedPassiveThisTurn && (hero.passiveIcdTurns ?? 0) <= 0) {
-      if (!hero.umbrellaPos) {
-        const midCol = Math.max(0, Math.min(BOARD_COLS - 1, Math.round((hero.gridCol + target.gridCol) / 2)));
-        this.executeActivePassive(hero, { aimCell: { row: target.gridRow, col: midCol } });
-      } else if (hero.sakuraStacks >= 2) {
-        const uc = worldToGrid(hero.umbrellaPos.x, hero.umbrellaPos.z);
-        if (uc && this.getEnemiesInTileRadius(uc.row, uc.col, 1, hero.teamId).length > 0) {
-          this.executeActivePassive(hero, { aimCell: uc });
-        }
-      }
-    }
-
-    // Choose best combat action
-    const dNow = gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: target.gridRow, col: target.gridCol });
-    const s1Cd = hero.skill1CooldownTurns ?? 0;
-    const anyAllyHurt =
-      hero.currentHp < hero.maxHp * 0.88 || allies.some((a) => a.currentHp < a.maxHp * 0.88);
-
-    // Active Arena Badge tactical decision for AI: Blood Rose before attacking when injured
-    if (
-      this.gameContext === 'ARENA' &&
-      hero.badgeId === 'badge_hoa_hong_mau' &&
-      !hero.badgeUsed &&
-      !hero.hasActedThisTurn &&
-      hero.currentHp < hero.maxHp * 0.82 &&
-      (dNow <= basicTiles || (s1Cd <= 0 && dNow <= s1Tiles))
-    ) {
-      this.activateActiveBadge(hero.id);
-    }
-
     let actionSlot: 'BASIC' | 'SKILL_1' | 'NONE' = 'NONE';
 
-    if (
-      s1Cd <= 0 &&
-      !(hero.templateId === 'char_koichi' && hero.sniperAmmo <= 0) &&
-      (dNow <= s1Tiles ||
-        ((hero.templateId === 'char_angela' || hero.templateId === 'char_babara') && anyAllyHurt))
-    ) {
-      const aimCell: GridCoord = { row: target.gridRow, col: target.gridCol };
-      if (this.executeActiveAction('SKILL_1', { targetHeroId: target.id, aimCell })) {
-        actionSlot = 'SKILL_1';
+    if (bestPlan.order === 'ACT_FIRST') {
+      actionSlot = runChosenAction(bestPlan.action);
+      if (this.isBattleActive && hero.state !== 'Defeated' && bestPlan.tile.dist > 0 && !hero.hasMovedThisTurn) {
+        movedTo = this.moveActiveHeroToTile(bestPlan.tile.row, bestPlan.tile.col);
       }
-    }
-
-    if (actionSlot === 'NONE' && dNow <= basicTiles) {
-      if (this.executeActiveAction('BASIC', { targetHeroId: target.id })) {
-        actionSlot = 'BASIC';
+      runMidTurnPassives(focusEnemy);
+    } else {
+      if (bestPlan.tile.dist > 0 && !hero.hasMovedThisTurn) {
+        movedTo = this.moveActiveHeroToTile(bestPlan.tile.row, bestPlan.tile.col);
+      }
+      runMidTurnPassives(focusEnemy);
+      if (this.isBattleActive && hero.state !== 'Defeated' && !hero.hasActedThisTurn) {
+        actionSlot = runChosenAction(bestPlan.action);
+        if (actionSlot === 'NONE') {
+          const fallback = evaluateBestActionFromTile({ row: hero.gridRow, col: hero.gridCol });
+          actionSlot = runChosenAction(fallback);
+        }
       }
     }
 
@@ -1618,7 +2009,7 @@ export class EclipseTacticalEngine {
   }
 
   private getAkachiIronWillBonus(hero: CombatHero): number {
-    if (hero.templateId !== 'char_akachi') return 0;
+    if (hero.templateId !== 'char_akachi' && hero.templateId !== 'char_sakura') return 0;
     const missingRatio = (hero.maxHp - hero.currentHp) / Math.max(1, hero.maxHp);
     if (missingRatio >= 0.55) return 2;
     if (missingRatio >= 0.25) return 1;
@@ -1712,17 +2103,20 @@ export class EclipseTacticalEngine {
           : 'PHYSICAL';
     let vfxVariant: string | undefined;
 
-    if (hero.templateId === 'char_akachi') {
+    if (hero.templateId === 'char_akachi' || hero.templateId === 'char_sakura') {
       const bonus = this.getAkachiIronWillBonus(hero);
       dmg += bonus * u;
+      if (hero.templateId === 'char_sakura') {
+        vfxVariant = 'SAKURA_FIST_STRIKE';
+      }
       if (bonus > 0) {
         this.emit({
           type: 'PASSIVE_TRIGGERED',
           heroId: hero.id,
           templateId: hero.templateId,
-          passiveKey: 'AKACHI_IRON_WILL',
+          passiveKey: hero.templateId === 'char_sakura' ? 'SAKURA_IRON_WILL' : 'AKACHI_IRON_WILL',
           casterPos: { x: hero.x, y: 0, z: hero.z },
-          colorHex: 0xf59e0b,
+          colorHex: hero.templateId === 'char_sakura' ? 0xfb7185 : 0xf59e0b,
         });
       }
     } else if (hero.templateId === 'char_captain') {
@@ -1749,6 +2143,25 @@ export class EclipseTacticalEngine {
 
     if (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE') {
       vfxVariant = 'OMEGA_TURRET_SHOT';
+    }
+
+    if (hero.templateId === 'char_skai') {
+      vfxVariant = 'SKAI_DUAL_SHOT';
+      if (hero.hasMovedThisTurn && hero.state !== 'Defeated') {
+        hero.actionGauge = Math.min(100, (hero.actionGauge ?? 0) + 15);
+      }
+    }
+
+    if (hero.templateId === 'char_upmax') {
+      vfxVariant = 'UPMAX_BLASTER';
+    }
+
+    if (hero.templateId === 'char_violet') {
+      vfxVariant = 'VIOLET_SINGLE_SHOT';
+    }
+
+    if (hero.templateId === 'char_windy') {
+      vfxVariant = 'WINDY_WIND_BLADE';
     }
 
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
@@ -1787,20 +2200,22 @@ export class EclipseTacticalEngine {
     let secondaryPos: Vec3 | undefined;
 
     switch (hero.templateId) {
-      case 'char_akachi': {
+      case 'char_akachi':
+      case 'char_sakura': {
         hero.skill1CooldownTurns = cd;
         vfxX = hero.x;
         vfxZ = hero.z;
-        vfxVariant = 'AKACHI_FIST_COMBO';
+        const isSakura = hero.templateId === 'char_sakura';
+        vfxVariant = isSakura ? 'SAKURA_FIST_COMBO' : 'AKACHI_FIST_COMBO';
         const ironBonus = this.getAkachiIronWillBonus(hero);
         if (ironBonus > 0) {
           this.emit({
             type: 'PASSIVE_TRIGGERED',
             heroId: hero.id,
             templateId: hero.templateId,
-            passiveKey: 'AKACHI_IRON_WILL',
+            passiveKey: isSakura ? 'SAKURA_IRON_WILL' : 'AKACHI_IRON_WILL',
             casterPos: { x: hero.x, y: 0, z: hero.z },
-            colorHex: 0xf59e0b,
+            colorHex: isSakura ? 0xfb7185 : 0xf59e0b,
           });
         }
         const enemies = this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId);
@@ -2215,6 +2630,227 @@ export class EclipseTacticalEngine {
         }
         break;
       }
+
+      case 'char_skai': {
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+
+        hero.skill1CooldownTurns = cd;
+        secondaryPos = { x: hero.x, y: 0, z: hero.z };
+
+        // Acrobatic tumble-evade: gain +40% evasion buff for 2 turns & flip 1 tile back if threatened in melee
+        hero.statuses = hero.statuses.filter((s) => s.type !== 'EVASION_BUFF');
+        this.applyStatus(hero, {
+          type: 'EVASION_BUFF',
+          remainingSec: 4.0,
+          remainingTurns: 2,
+          magnitude: 0.4,
+          sourceId: hero.id,
+        });
+
+        const adjacentThreat = this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId).length > 0;
+        if (adjacentThreat) {
+          const candidates: Array<{ row: number; col: number; score: number }> = [];
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = hero.gridRow + dr;
+              const nc = hero.gridCol + dc;
+              if (!this.isTileFree(nr, nc, hero.id)) continue;
+              const distVictim = gridDistance({ row: nr, col: nc }, { row: victim.gridRow, col: victim.gridCol });
+              if (distVictim > rangeTiles || distVictim === 0) continue;
+              const enemiesAround = this.getEnemiesInTileRadius(nr, nc, 1, hero.teamId).length;
+              const minEnemyDist = this.heroes
+                .filter((h) => h.teamId !== hero.teamId && h.state !== 'Defeated')
+                .reduce(
+                  (best, e) => Math.min(best, gridDistance({ row: nr, col: nc }, { row: e.gridRow, col: e.gridCol })),
+                  99
+                );
+              candidates.push({ row: nr, col: nc, score: minEnemyDist * 10 - enemiesAround * 20 });
+            }
+          }
+          candidates.sort((a, b) => b.score - a.score);
+          if (candidates[0] && candidates[0].score > 0) {
+            this.setHeroGridTile(hero, candidates[0].row, candidates[0].col);
+          }
+        }
+
+        this.faceToward(hero, victim.x, victim.z);
+
+        // Mưa Đạn Nhào Lộn: chu kỳ lặp lại 1 -> 2 -> 3 -> 1 ST vật lý
+        hero.s1CastCount = (hero.s1CastCount ?? 0) + 1;
+        const cycleStep = ((hero.s1CastCount - 1) % 3) + 1;
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = cycleStep === 3 ? 2.2 : 1.7;
+        vfxVariant =
+          cycleStep === 1
+            ? 'SKAI_TUMBLE_BARRAGE_1'
+            : cycleStep === 2
+              ? 'SKAI_TUMBLE_BARRAGE_2'
+              : 'SKAI_TUMBLE_BARRAGE_3';
+
+        this.applyDamage(hero, victim, cycleStep * dmgU, 'PHYSICAL');
+        break;
+      }
+
+      case 'char_upmax': {
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+
+        hero.skill1CooldownTurns = cd;
+        secondaryPos = { x: hero.x, y: 0, z: hero.z };
+        hero.upmaxTurretPos = { row: hero.gridRow, col: hero.gridCol };
+        this.faceToward(hero, victim.x, victim.z);
+
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 2.2;
+        vfxVariant = 'UPMAX_TURRET_BARRAGE';
+
+        // 1. Triển khai robot trụ súng tự động tấn công (2 ST phép)
+        this.applyDamage(hero, victim, 2 * dmgU, 'MAGIC');
+        // 2. Upmax bắn bồi thêm đạn từ vũ khí cá nhân (+1 ST vật lý)
+        if (victim.state !== 'Defeated') {
+          this.applyDamage(hero, victim, 1 * dmgU, 'PHYSICAL');
+        }
+        break;
+      }
+
+      case 'char_violet': {
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+
+        hero.skill1CooldownTurns = cd;
+        secondaryPos = { x: hero.x, y: 0, z: hero.z };
+
+        // Nhào lộn né tránh linh hoạt: +40% né tránh trong 2 lượt & lộn lùi 1 ô nếu bị áp sát
+        hero.statuses = hero.statuses.filter((s) => s.type !== 'EVASION_BUFF');
+        this.applyStatus(hero, {
+          type: 'EVASION_BUFF',
+          remainingSec: 4.0,
+          remainingTurns: 2,
+          magnitude: 0.4,
+          sourceId: hero.id,
+        });
+
+        const adjacentThreat = this.getEnemiesInTileRadius(hero.gridRow, hero.gridCol, 1, hero.teamId).length > 0;
+        if (adjacentThreat) {
+          const candidates: Array<{ row: number; col: number; score: number }> = [];
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = hero.gridRow + dr;
+              const nc = hero.gridCol + dc;
+              if (!this.isTileFree(nr, nc, hero.id)) continue;
+              const distVictim = gridDistance({ row: nr, col: nc }, { row: victim.gridRow, col: victim.gridCol });
+              if (distVictim > rangeTiles || distVictim === 0) continue;
+              const enemiesAround = this.getEnemiesInTileRadius(nr, nc, 1, hero.teamId).length;
+              const minEnemyDist = this.heroes
+                .filter((h) => h.teamId !== hero.teamId && h.state !== 'Defeated')
+                .reduce(
+                  (best, e) => Math.min(best, gridDistance({ row: nr, col: nc }, { row: e.gridRow, col: e.gridCol })),
+                  99
+                );
+              candidates.push({ row: nr, col: nc, score: minEnemyDist * 10 - enemiesAround * 20 });
+            }
+          }
+          candidates.sort((a, b) => b.score - a.score);
+          if (candidates[0] && candidates[0].score > 0) {
+            this.setHeroGridTile(hero, candidates[0].row, candidates[0].col);
+          }
+        }
+
+        this.faceToward(hero, victim.x, victim.z);
+
+        // Bí Kíp Luyện Súng: chu kỳ lặp lại 1 -> 2 -> 3 -> 1 ST vật lý
+        hero.s1CastCount = (hero.s1CastCount ?? 0) + 1;
+        const cycleStep = ((hero.s1CastCount - 1) % 3) + 1;
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = cycleStep === 3 ? 2.3 : 1.8;
+        vfxVariant =
+          cycleStep === 1
+            ? 'VIOLET_PISTOL_BARRAGE_1'
+            : cycleStep === 2
+              ? 'VIOLET_PISTOL_BARRAGE_2'
+              : 'VIOLET_PISTOL_BARRAGE_3';
+
+        this.applyDamage(hero, victim, cycleStep * dmgU, 'PHYSICAL');
+        break;
+      }
+
+      case 'char_windy': {
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+
+        hero.skill1CooldownTurns = cd;
+        this.faceToward(hero, victim.x, victim.z);
+        const dist = gridDistance(
+          { row: hero.gridRow, col: hero.gridCol },
+          { row: victim.gridRow, col: victim.gridCol }
+        );
+        secondaryPos = { x: victim.x, y: 0, z: victim.z };
+
+        // Gần (<=2 ô): đẩy lùi ra xa 1 ô. Xa (>=3 ô): kéo lại gần 1 ô. Fallback hướng ngược nếu bị chặn.
+        const preferPull = dist >= 3;
+        let moved = false;
+        if (preferPull) {
+          moved = this.pullHeroToward(hero, victim);
+          if (moved) {
+            vfxVariant = 'WINDY_GALE_PULL';
+          } else if (this.knockbackHeroAwayFrom(hero, victim)) {
+            vfxVariant = 'WINDY_GALE_PUSH';
+            moved = true;
+          } else {
+            vfxVariant = 'WINDY_GALE_PULL';
+          }
+        } else {
+          moved = this.knockbackHeroAwayFrom(hero, victim);
+          if (moved) {
+            vfxVariant = 'WINDY_GALE_PUSH';
+          } else if (this.pullHeroToward(hero, victim)) {
+            vfxVariant = 'WINDY_GALE_PULL';
+            moved = true;
+          } else {
+            vfxVariant = 'WINDY_GALE_PUSH';
+          }
+        }
+
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 2.0;
+        this.applyDamage(hero, victim, 1 * dmgU, 'MAGIC');
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -2364,14 +3000,15 @@ export class EclipseTacticalEngine {
       elevationMod: 'EVEN',
     });
 
-    // 06 Hoa Hồng Máu: Hấp huyết x2 HP trên sát thương gây ra
-    if (
-      isArena &&
-      remaining > 0 &&
-      source.state !== 'Defeated' &&
-      source.statuses.some((s) => s.type === 'LIFESTEAL_2X')
-    ) {
-      this.healHero(source, source, remaining * 2 * this.balance.scale.healPerUnit);
+    // 06 Hoa Hồng Máu (x2 HP) & Violet Súng Dây / Truy Kích (Hút máu)
+    if (remaining > 0 && source.state !== 'Defeated') {
+      if (isArena && source.statuses.some((s) => s.type === 'LIFESTEAL_2X')) {
+        this.healHero(source, source, remaining * 2 * this.balance.scale.healPerUnit);
+      }
+      const lsBuff = source.statuses.find((s) => s.type === 'LIFESTEAL_BUFF');
+      if (lsBuff) {
+        this.healHero(source, source, remaining * (lsBuff.magnitude || 1) * this.balance.scale.healPerUnit);
+      }
     }
 
     // 11 Nhật Ký Ma Pháp: Chịu đòn Chí mạng tích 1 tầng Thần Chú
@@ -2426,7 +3063,7 @@ export class EclipseTacticalEngine {
       attacker.teamId !== defender.teamId &&
       gridDistance({ row: attacker.gridRow, col: attacker.gridCol }, { row: defender.gridRow, col: defender.gridCol }) <= 2
     ) {
-      defender.passiveIcdTurns = 2;
+      defender.passiveIcdTurns = this.getSkillCooldownTurns(defender.templateId, 'PASSIVE') || 1;
       this.applyDamage(defender, attacker, 2 * this.balance.scale.damagePerUnit, 'PHYSICAL');
       this.emit({
         type: 'PASSIVE_TRIGGERED',
@@ -2537,6 +3174,65 @@ export class EclipseTacticalEngine {
     return true;
   }
 
+  private pullHeroToward(source: CombatHero, target: CombatHero): boolean {
+    if (target.state === 'Defeated') return false;
+    if (target.statuses.some((s) => s.type === 'CC_IMMUNE')) return false;
+
+    const curDist = gridDistance(
+      { row: source.gridRow, col: source.gridCol },
+      { row: target.gridRow, col: target.gridCol }
+    );
+    if (curDist <= 1) return false;
+
+    const dr = Math.sign(source.gridRow - target.gridRow);
+    const dc = Math.sign(source.gridCol - target.gridCol);
+    const candidates: Array<[number, number]> = [];
+    if (dr !== 0 || dc !== 0) candidates.push([target.gridRow + dr, target.gridCol + dc]);
+    if (dc !== 0) candidates.push([target.gridRow, target.gridCol + dc]);
+    if (dr !== 0) candidates.push([target.gridRow + dr, target.gridCol]);
+
+    const ortho = (
+      [
+        [target.gridRow - 1, target.gridCol],
+        [target.gridRow + 1, target.gridCol],
+        [target.gridRow, target.gridCol - 1],
+        [target.gridRow, target.gridCol + 1],
+      ] as Array<[number, number]>
+    )
+      .filter(([r, c]) => {
+        const d = gridDistance({ row: source.gridRow, col: source.gridCol }, { row: r, col: c });
+        return d >= 1 && d < curDist;
+      })
+      .sort(
+        (a, b) =>
+          gridDistance({ row: source.gridRow, col: source.gridCol }, { row: a[0], col: a[1] }) -
+          gridDistance({ row: source.gridRow, col: source.gridCol }, { row: b[0], col: b[1] })
+      );
+    for (const o of ortho) {
+      if (!candidates.some(([r, c]) => r === o[0] && c === o[1])) {
+        candidates.push(o);
+      }
+    }
+
+    const dest = candidates.find(([r, c]) => this.isTileFree(r, c, target.id));
+    if (!dest) return false;
+
+    const from: Vec3 = { x: target.x, y: 0, z: target.z };
+    this.setHeroGridTile(target, dest[0], dest[1]);
+    if (target.state !== 'Stunned') {
+      target.state = 'Knocked Back';
+      target.stateTimerSec = 0.35;
+    }
+    this.emit({
+      type: 'HERO_MOVE_ANIM',
+      heroId: target.id,
+      from,
+      to: { x: target.x, y: 0, z: target.z },
+      durationSec: 0.28,
+    });
+    return true;
+  }
+
   private triggerMusaHarmonyPulse(musa: CombatHero, focusTarget?: CombatHero): void {
     if (musa.templateId !== 'char_musa' || musa.state === 'Defeated' || (musa.passiveIcdTurns ?? 0) > 0) {
       return;
@@ -2549,7 +3245,10 @@ export class EclipseTacticalEngine {
     );
     if (targets.length === 0) return;
 
-    musa.passiveIcdTurns = this.getSkillCooldownTurns(musa.templateId, 'PASSIVE') || 2;
+    musa.passiveIcdTurns = this.getSkillCooldownTurns(musa.templateId, 'PASSIVE') || 1;
+    if (musa.id === this.activeHeroId && (musa.passiveIcdTurns ?? 0) > 0) {
+      this.freshPassiveCdHeroIds.add(musa.id);
+    }
     const dmg = 2 * this.balance.scale.damagePerUnit;
     const vfxTarget = focusTarget && focusTarget.state !== 'Defeated' ? focusTarget : targets[0];
 
@@ -2676,6 +3375,49 @@ export class EclipseTacticalEngine {
         casterPos: { x: killer.x, y: 0, z: killer.z },
         targetPos: { x: victim.x, y: 0, z: victim.z },
         colorHex: 0xfacc15,
+      });
+    }
+
+    // Violet: Súng Dây / Truy Kích — grapple-dash toward next enemy & gain lifesteal on kill
+    if (killer.templateId === 'char_violet' && killer.state !== 'Defeated') {
+      const prevPos = { x: killer.x, y: 0, z: killer.z };
+      const nextTarget = this.findClosestEnemyInTileRange(killer, 99);
+      if (nextTarget) {
+        const dist = gridDistance(
+          { row: killer.gridRow, col: killer.gridCol },
+          { row: nextTarget.gridRow, col: nextTarget.gridCol }
+        );
+        if (dist > 1) {
+          this.dashHeroTowardTile(killer, nextTarget.gridRow, nextTarget.gridCol, 3);
+        }
+        this.faceToward(killer, nextTarget.x, nextTarget.z);
+        if (killer.x !== prevPos.x || killer.z !== prevPos.z) {
+          this.emit({
+            type: 'HERO_MOVE_ANIM',
+            heroId: killer.id,
+            from: prevPos,
+            to: { x: killer.x, y: 0, z: killer.z },
+            path: [prevPos, { x: killer.x, y: 0, z: killer.z }],
+            durationSec: 0.3,
+          });
+        }
+      }
+      killer.statuses = killer.statuses.filter((s) => s.type !== 'LIFESTEAL_BUFF');
+      this.applyStatus(killer, {
+        type: 'LIFESTEAL_BUFF',
+        remainingSec: 4.0,
+        remainingTurns: 2,
+        magnitude: 1,
+        sourceId: killer.id,
+      });
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: killer.id,
+        templateId: killer.templateId,
+        passiveKey: 'VIOLET_GRAPPLE_PURSUIT',
+        casterPos: prevPos,
+        targetPos: { x: killer.x, y: 0, z: killer.z },
+        colorHex: 0xc084fc,
       });
     }
 
@@ -2839,36 +3581,365 @@ export class EclipseTacticalEngine {
     }
   }
 
-  private pickAiPriorityTarget(hero: CombatHero, enemies: CombatHero[], allies: CombatHero[]): CombatHero {
-    if (hero.role === 'ASSASSIN') {
-      const priorityBonus = 4 * this.balance.scale.hpPerUnit;
-      return enemies
-        .slice()
-        .sort((a, b) => {
-          const sa = a.currentHp - (a.role === 'MARKSMAN' || a.role === 'MAGE' || a.role === 'SUPPORT' ? priorityBonus : 0);
-          const sb = b.currentHp - (b.role === 'MARKSMAN' || b.role === 'MAGE' || b.role === 'SUPPORT' ? priorityBonus : 0);
-          return sa - sb;
-        })[0];
+  private estimateAiDamage(
+    source: CombatHero,
+    target: CombatHero,
+    slot: 'BASIC' | 'SKILL_1'
+  ): { totalDmg: number; hpDmg: number; isLethal: boolean; damageType: DamageType } {
+    if (target.state === 'Defeated') {
+      return { totalDmg: 0, hpDmg: 0, isLethal: false, damageType: 'NONE' };
     }
-    if (hero.role === 'TANKER') {
-      const squishy = allies.find((a) => a.role === 'MARKSMAN' || a.role === 'MAGE' || a.role === 'SUPPORT');
-      if (squishy) {
-        return enemies
-          .slice()
-          .sort(
-            (a, b) =>
-              gridDistance({ row: a.gridRow, col: a.gridCol }, { row: squishy.gridRow, col: squishy.gridCol }) -
-              gridDistance({ row: b.gridRow, col: b.gridCol }, { row: squishy.gridRow, col: squishy.gridCol })
-          )[0];
+    if (this.gameContext === 'ARENA' && target.statuses.some((s) => s.type === 'INVULNERABLE')) {
+      return { totalDmg: 0, hpDmg: 0, isLethal: false, damageType: 'NONE' };
+    }
+
+    const dmgU = this.balance.scale.damagePerUnit;
+    let raw = 1 * dmgU;
+    let damageType: DamageType =
+      source.templateId === 'char_nahida'
+        ? 'PHYSICAL'
+        : source.role === 'MAGE' || source.role === 'SUPPORT' || source.templateId === 'char_captain'
+          ? 'MAGIC'
+          : 'PHYSICAL';
+
+    if (slot === 'BASIC') {
+      if (source.templateId === 'char_akachi' || source.templateId === 'char_sakura') {
+        raw += this.getAkachiIronWillBonus(source) * dmgU;
+      } else if (source.templateId === 'char_captain') raw += this.getCaptainFallenBonus(source) * dmgU;
+      else if (source.templateId === 'char_butterfly') raw += (source.butterflyPursuitStacks ?? 0) * dmgU;
+      if (source.templateId === 'char_alan' && (source.dragonSeals ?? 0) >= 2) {
+        raw += 2 * dmgU;
+      }
+    } else {
+      switch (source.templateId) {
+        case 'char_akachi':
+        case 'char_sakura':
+          raw = (3 + this.getAkachiIronWillBonus(source)) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_alan':
+          raw = (2 + (source.dragonProcs ?? 0) + ((source.dragonSeals ?? 0) >= 2 ? 2 : 0)) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_ayumi':
+          raw = 1 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_babara':
+          raw = ((source.babaraCastCount ?? 0) + 1) % 3 === 0 ? 1 * dmgU : 0;
+          damageType = 'MAGIC';
+          break;
+        case 'char_butterfly':
+          raw = ((!source.butterflyFirstStrikeDone ? 3 : 2) + (source.butterflyPursuitStacks ?? 0)) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_captain':
+          raw = (2 + this.getCaptainFallenBonus(source)) * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_caroline':
+          raw = 3 * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_koichi':
+          raw = 4 * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_minhy': {
+          const isTrue = ((source.s1CastCount ?? 0) + 1) % 3 === 0;
+          raw = (isTrue ? 3 : 2) * dmgU;
+          damageType = isTrue ? 'TRUE' : 'MAGIC';
+          break;
+        }
+        case 'char_musa':
+          raw = 2 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_nahida':
+          raw = 2 * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_olivia':
+          raw = 1 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_raiven':
+          raw = 3 * dmgU;
+          damageType = 'TRUE';
+          break;
+        case 'char_omega':
+          raw = 1 * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_skai':
+          raw = (((source.s1CastCount ?? 0) % 3) + 1) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_upmax':
+          raw = 3 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_violet':
+          raw = (((source.s1CastCount ?? 0) % 3) + 1) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_windy':
+          raw = 1 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        default:
+          raw = 0;
       }
     }
+
+    if (raw <= 0) {
+      return { totalDmg: 0, hpDmg: 0, isLethal: false, damageType };
+    }
+
+    if (this.gameContext === 'ARENA' && source.badgeId === 'badge_mau_lanh') {
+      raw += 1 * dmgU;
+    }
+
+    const charm = source.statuses.find((s) => s.type === 'CHARM_WEAKEN');
+    let finalDmg = charm ? raw * (1 - charm.magnitude) : raw;
+    const isOmegaDefenseMode = target.templateId === 'char_omega' && target.omegaMode === 'DEFENSE';
+    const effDef = isOmegaDefenseMode ? target.def * 2 : target.def;
+    const effMdef = isOmegaDefenseMode ? target.mdef * 2 : target.mdef;
+
+    if (damageType === 'PHYSICAL') {
+      finalDmg *= this.balance.combat.armorConstant / (this.balance.combat.armorConstant + effDef);
+    } else if (damageType === 'MAGIC') {
+      finalDmg *= this.balance.combat.armorConstant / (this.balance.combat.armorConstant + effMdef);
+    }
+    finalDmg = Math.max(1, Math.round(finalDmg));
+
+    if (target.statuses.some((s) => s.type === 'MARCHING')) {
+      finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
+    } else if (target.statuses.some((s) => s.type === 'OMEGA_DEFENSE')) {
+      finalDmg = Math.max(1, Math.round(finalDmg * 0.55));
+    }
+
+    const shieldPool =
+      damageType === 'TRUE'
+        ? 0
+        : target.statuses.filter((s) => s.type === 'SHIELD').reduce((sum, s) => sum + s.magnitude, 0);
+    const hpDmg = Math.max(0, finalDmg - shieldPool);
+
+    return {
+      totalDmg: finalDmg,
+      hpDmg,
+      isLethal: hpDmg >= target.currentHp,
+      damageType,
+    };
+  }
+
+  private getAiTargetThreatWeight(enemy: CombatHero): number {
+    const roleWeight =
+      enemy.role === 'MARKSMAN' || enemy.role === 'MAGE'
+        ? 26
+        : enemy.role === 'ASSASSIN'
+          ? 24
+          : enemy.role === 'SUPPORT'
+            ? 20
+            : enemy.role === 'FIGHTER'
+              ? 14
+              : 6;
+    const lowHpBonus = (1 - enemy.currentHp / Math.max(1, enemy.maxHp)) * 28;
+    return roleWeight + lowHpBonus;
+  }
+
+  private scoreAiAttackPlan(
+    hero: CombatHero,
+    fromTile: GridCoord,
+    slot: 'BASIC' | 'SKILL_1',
+    primary: CombatHero,
+    aimCell: GridCoord
+  ): { score: number; hasKill: boolean; hitCount: number } {
+    let affected: CombatHero[] = [primary];
+
+    if (slot === 'SKILL_1') {
+      if (hero.templateId === 'char_akachi' || hero.templateId === 'char_sakura') {
+        affected = this.getEnemiesInTileRadius(fromTile.row, fromTile.col, 1, hero.teamId);
+      } else if (hero.templateId === 'char_alan' || hero.templateId === 'char_caroline') {
+        // Approximate dash impact center around aimCell
+        affected = this.getEnemiesInTileRadius(aimCell.row, aimCell.col, 1, hero.teamId);
+        if (!affected.some((e) => e.id === primary.id)) affected = [primary, ...affected];
+      } else if (hero.templateId === 'char_omega' && hero.omegaMode !== 'DEFENSE') {
+        affected = this.getEnemiesInTileRadius(primary.gridRow, primary.gridCol, 1, hero.teamId);
+        if (!affected.some((e) => e.id === primary.id)) affected = [primary, ...affected];
+      } else if (
+        hero.templateId === 'char_musa' ||
+        hero.templateId === 'char_babara'
+      ) {
+        affected = this.getEnemiesInTileRadius(aimCell.row, aimCell.col, 1, hero.teamId);
+        if (!affected.some((e) => e.id === primary.id)) affected = [primary, ...affected];
+      } else if (hero.templateId === 'char_captain') {
+        const fakeHero: CombatHero = { ...hero, gridRow: fromTile.row, gridCol: fromTile.col };
+        affected = this.getEnemiesAlongRowOrLine(fakeHero, aimCell, 4);
+        if (affected.length === 0) affected = [primary];
+      }
+    }
+
+    let score = 0;
+    let hasKill = false;
+    const isStunSkill =
+      slot === 'SKILL_1' &&
+      (hero.templateId === 'char_akachi' ||
+        hero.templateId === 'char_sakura' ||
+        hero.templateId === 'char_ayumi' ||
+        hero.templateId === 'char_raiven' ||
+        hero.templateId === 'char_olivia' ||
+        (hero.templateId === 'char_omega' && hero.omegaMode !== 'DEFENSE') ||
+        (hero.templateId === 'char_alan' && (hero.dragonSeals ?? 0) >= 2));
+
+    for (const enemy of affected) {
+      const est = this.estimateAiDamage(hero, enemy, slot);
+      if (est.isLethal) {
+        hasKill = true;
+        score += 240 + this.getAiTargetThreatWeight(enemy);
+        if (hero.templateId === 'char_koichi' || hero.templateId === 'char_butterfly') {
+          score += 48;
+        }
+      } else {
+        score += est.hpDmg * 30 + (est.totalDmg - est.hpDmg) * 14 + this.getAiTargetThreatWeight(enemy) * 0.45;
+      }
+
+      if (
+        est.damageType === 'TRUE' &&
+        enemy.statuses.some((s) => s.type === 'SHIELD' && s.magnitude > 0)
+      ) {
+        score += 36;
+      }
+
+      if (isStunSkill && enemy.state !== 'Stunned' && !enemy.statuses.some((s) => s.type === 'CC_IMMUNE')) {
+        score += hero.templateId === 'char_olivia' ? 26 : 44;
+      }
+      if (hero.templateId === 'char_musa' && slot === 'SKILL_1') {
+        score += 24; // Starfall multi-wave zone value
+      }
+    }
+
+    if (affected.length >= 2) {
+      score += (affected.length - 1) * 28;
+    }
+
+    return { score, hasKill, hitCount: affected.length };
+  }
+
+  private scoreAiTilePosition(
+    hero: CombatHero,
+    tile: GridCoord,
+    focusEnemy: CombatHero,
+    enemies: CombatHero[],
+    allies: CombatHero[]
+  ): number {
+    let score = 0;
+    const isRanged =
+      hero.role === 'MARKSMAN' ||
+      hero.role === 'MAGE' ||
+      (hero.role === 'SUPPORT' && hero.templateId !== 'char_nahida') ||
+      (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE');
+
+    // Terrain hazards & beneficial Light Path zones
+    if (this.lightPathTiles.some((lp) => lp.teamId !== hero.teamId && lp.row === tile.row && lp.col === tile.col)) {
+      score -= 18;
+    }
+    if (
+      this.starfallZones.some(
+        (z) =>
+          z.teamId !== hero.teamId &&
+          z.remainingWaves > 0 &&
+          Math.max(Math.abs(z.centerRow - tile.row), Math.abs(z.centerCol - tile.col)) <= z.radiusTiles
+      )
+    ) {
+      score -= 38;
+    }
+    const allyLight = this.lightPathTiles.find(
+      (lp) => lp.teamId === hero.teamId && lp.row === tile.row && lp.col === tile.col
+    );
+    if (allyLight && !allyLight.healedHeroIds.includes(hero.id) && hero.currentHp < hero.maxHp) {
+      score += 18;
+    }
+
+    // Incoming enemy threat count on candidate tile
+    let threateningEnemies = 0;
+    let nearestEnemyDist = Infinity;
+    for (const e of enemies) {
+      if (e.state === 'Stunned') continue;
+      const d = gridDistance(tile, { row: e.gridRow, col: e.gridCol });
+      nearestEnemyDist = Math.min(nearestEnemyDist, d);
+      const eReach =
+        this.getEffectiveMoveTiles(e) +
+        Math.max(this.getHeroSkillRangeTiles(e, 'BASIC'), (e.skill1CooldownTurns ?? 0) === 0 ? this.getHeroSkillRangeTiles(e, 'SKILL_1') : 1);
+      if (d <= eReach) threateningEnemies += 1;
+    }
+
+    const dFocus = gridDistance(tile, { row: focusEnemy.gridRow, col: focusEnemy.gridCol });
+    const hpRatio = hero.currentHp / Math.max(1, hero.maxHp);
+
+    if (isRanged) {
+      score += Math.min(4, nearestEnemyDist) * 10;
+      score -= threateningEnemies * (hpRatio < 0.5 ? 28 : 16);
+      if (nearestEnemyDist <= 1) score -= 24;
+      score -= Math.max(0, dFocus - 3) * 10;
+    } else if (hero.role === 'TANKER' || hero.role === 'FIGHTER') {
+      // Peel between enemies & allied squishy carries
+      const alliedCarry = allies.find((a) => a.role === 'MARKSMAN' || a.role === 'MAGE' || a.role === 'SUPPORT');
+      if (alliedCarry) {
+        const dCarryToEnemy = gridDistance(
+          { row: alliedCarry.gridRow, col: alliedCarry.gridCol },
+          { row: focusEnemy.gridRow, col: focusEnemy.gridCol }
+        );
+        const dTileToCarry = gridDistance(tile, { row: alliedCarry.gridRow, col: alliedCarry.gridCol });
+        if (dFocus < dCarryToEnemy && dTileToCarry <= 2) {
+          score += 18;
+        }
+      }
+      score -= dFocus * 9;
+      if (hpRatio < 0.35) score -= threateningEnemies * 14;
+    } else {
+      // Assassin / melee burst
+      score -= dFocus * 12;
+      if (hpRatio < 0.45) score -= threateningEnemies * 16;
+    }
+
+    // Center lanes slightly favored for flexible pathing
+    if (tile.row === 1 || tile.row === 2) score += 2;
+    return score;
+  }
+
+  private pickAiPriorityTarget(hero: CombatHero, enemies: CombatHero[], allies: CombatHero[]): CombatHero {
+    const basicRange = this.getHeroSkillRangeTiles(hero, 'BASIC');
+    const s1Range = (hero.skill1CooldownTurns ?? 0) <= 0 ? this.getHeroSkillRangeTiles(hero, 'SKILL_1') : basicRange;
+    const bestRange = Math.max(basicRange, s1Range);
+    const maxReach = bestRange + (hero.hasMovedThisTurn ? 0 : this.getEffectiveMoveTiles(hero));
+
     return enemies
       .slice()
-      .sort(
-        (a, b) =>
-          gridDistance({ row: a.gridRow, col: a.gridCol }, { row: hero.gridRow, col: hero.gridCol }) -
-          gridDistance({ row: b.gridRow, col: b.gridCol }, { row: hero.gridRow, col: hero.gridCol })
-      )[0];
+      .sort((a, b) => {
+        const estA = this.estimateAiDamage(hero, a, (hero.skill1CooldownTurns ?? 0) <= 0 ? 'SKILL_1' : 'BASIC');
+        const estB = this.estimateAiDamage(hero, b, (hero.skill1CooldownTurns ?? 0) <= 0 ? 'SKILL_1' : 'BASIC');
+        const dA = gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: a.gridRow, col: a.gridCol });
+        const dB = gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: b.gridRow, col: b.gridCol });
+
+        const scoreEnemy = (e: CombatHero, d: number, est: ReturnType<EclipseTacticalEngine['estimateAiDamage']>): number => {
+          let s = this.getAiTargetThreatWeight(e) - d * 12;
+          if (d <= maxReach && est.isLethal) s += 200;
+          if (hero.role === 'ASSASSIN' && (e.role === 'MARKSMAN' || e.role === 'MAGE' || e.role === 'SUPPORT')) {
+            s += 45;
+          }
+          if (hero.role === 'TANKER') {
+            const allyCarry = allies.find((al) => al.role === 'MARKSMAN' || al.role === 'MAGE');
+            if (allyCarry) {
+              const dCarry = gridDistance({ row: e.gridRow, col: e.gridCol }, { row: allyCarry.gridRow, col: allyCarry.gridCol });
+              s += Math.max(0, 5 - dCarry) * 10;
+            }
+          }
+          return s;
+        };
+
+        return scoreEnemy(b, dB, estB) - scoreEnemy(a, dA, estA);
+      })[0];
   }
 
   private faceToward(hero: CombatHero, tx: number, tz: number): void {

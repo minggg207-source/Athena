@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BattleHud, type CinematicBannerInfo, type FloatingDamagePopup } from './components/BattleHud';
+import {
+  BattleHud,
+  type CinematicBannerInfo,
+  type FloatingDamagePopup,
+  type KnockoutBannerInfo,
+} from './components/BattleHud';
 import { LobbyBackgroundLayer } from './components/lobby/LobbyBackgroundLayer';
 import { LobbyScreen } from './components/LobbyScreen';
 import { SplashScreen } from './components/SplashScreen';
@@ -24,19 +29,20 @@ import {
 } from './game/tacticalEngine';
 import { deleteGlbModel, loadAllGlbModels, saveGlbModel } from './game/glbStorage';
 import { EclipseRenderer } from './game/threeScene';
-import type {
-  ArenaBadgeId,
-  CombatEvent,
-  CombatHero,
-  GameScreenState,
-  GridCoord,
-  MapTimeOfDay,
-  MapTimePreference,
-  MatchFormat,
-  TacticalActionMode,
-  TacticalMatchMode,
-  TacticalPhase,
-  TeamId,
+import {
+  isThreeVsThreeFormat,
+  type ArenaBadgeId,
+  type CombatEvent,
+  type CombatHero,
+  type GameScreenState,
+  type GridCoord,
+  type MapTimeOfDay,
+  type MapTimePreference,
+  type MatchFormat,
+  type TacticalActionMode,
+  type TacticalMatchMode,
+  type TacticalPhase,
+  type TeamId,
 } from './game/types';
 import { LOBBY_BACKGROUNDS } from './lobby/backgroundRegistry';
 import {
@@ -80,6 +86,8 @@ export default function App() {
     'char_ayumi',
     'char_koichi',
   ]);
+  const [playerControlSlot, setPlayerControlSlot] = useState<0 | 1 | 2>(0);
+  const playerControlSlotRef = useRef<0 | 1 | 2>(0);
   const [duelHeroA, setDuelHeroA] = useState<string>('char_alan');
   const [duelHeroB, setDuelHeroB] = useState<string>('char_akachi');
   const [teamBBadges, setTeamBBadges] = useState<
@@ -116,10 +124,16 @@ export default function App() {
 
   const [muted, setMuted] = useState<boolean>(false);
   const [cinematicBanner, setCinematicBanner] = useState<CinematicBannerInfo | null>(null);
+  const [knockoutBanner, setKnockoutBanner] = useState<KnockoutBannerInfo | null>(null);
+  const [killFeed, setKillFeed] = useState<KnockoutBannerInfo[]>([]);
   const [tacticalHint, setTacticalHint] = useState<string | null>(null);
   const [isBusyAnimating, setIsBusyAnimating] = useState<boolean>(false);
   const [popups, setPopups] = useState<FloatingDamagePopup[]>([]);
   const popupIdRef = useRef<number>(1);
+  const knockoutIdRef = useRef<number>(1);
+  const killStreaksRef = useRef<Record<string, number>>({});
+  const knockoutTimerRef = useRef<number | null>(null);
+  const killFeedTimersRef = useRef<number[]>([]);
 
   const [hudSnapshot, setHudSnapshot] = useState<HudSnapshot>({
     phase: 'DEPLOY',
@@ -267,12 +281,22 @@ export default function App() {
       setMovePreview(null);
       setPopups([]);
       setCinematicBanner(null);
+      setKnockoutBanner(null);
+      setKillFeed([]);
+      killStreaksRef.current = {};
+      if (knockoutTimerRef.current !== null) {
+        window.clearTimeout(knockoutTimerRef.current);
+        knockoutTimerRef.current = null;
+      }
+      killFeedTimersRef.current.forEach((id) => window.clearTimeout(id));
+      killFeedTimersRef.current = [];
       setTacticalHint(null);
       setIsBusyAnimating(false);
       setLockedTargetBoth(null);
       setActionModeBoth('MOVE');
 
-      const effectiveMode: TacticalMatchMode = nextFormat === 'TRAINING' ? 'PLAYER_VS_AI' : matchMode;
+      const effectiveMode: TacticalMatchMode =
+        nextFormat === 'TRAINING' || nextFormat === 'RANKED_3V3' ? 'PLAYER_VS_AI' : matchMode;
       const chosenMap = getBattleMapById(selectedMapIdRef.current);
       const chosenTime = resolveMapTimeOfDay(mapTimePrefRef.current);
       renderer.setArenaMap(chosenMap);
@@ -280,7 +304,7 @@ export default function App() {
 
       const heroBadges = profileRef.current.heroArenaBadges ?? {};
       const badgeAssignments: BadgeAssignmentMap = {};
-      if (nextFormat === '3V3') {
+      if (isThreeVsThreeFormat(nextFormat)) {
         sideA.forEach((tplId, idx) => {
           badgeAssignments[`TEAM_A_${idx}`] = heroBadges[tplId] ?? null;
         });
@@ -300,7 +324,8 @@ export default function App() {
         DEFAULT_BALANCE_CONFIG,
         chosenMap,
         badgeAssignments,
-        'ARENA'
+        'ARENA',
+        playerControlSlotRef.current
       );
       const engine = new EclipseTacticalEngine(
         effectiveMode,
@@ -349,6 +374,26 @@ export default function App() {
               spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'ĐẠN MAY MẮN · TÊ LIỆT!', 'highground');
             } else if (event.vfxVariant === 'OLIVIA_LUCKY_SLOW') {
               spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'ĐẠN MAY MẮN · LÀM CHẬM!', 'shield');
+            } else if (event.vfxVariant === 'SKAI_TUMBLE_BARRAGE_1') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'MƯA ĐẠN · NÉ & 1 ST!', 'highground');
+            } else if (event.vfxVariant === 'SKAI_TUMBLE_BARRAGE_2') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'MƯA ĐẠN · NÉ & 2 ST!', 'highground');
+            } else if (event.vfxVariant === 'SKAI_TUMBLE_BARRAGE_3') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'MƯA ĐẠN · BÙNG NỔ 3 ST!', 'highground');
+            } else if (event.vfxVariant === 'UPMAX_TURRET_BARRAGE') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'TRỤ SÚNG 2 ST + BỒI 1 ST!', 'highground');
+            } else if (event.vfxVariant === 'VIOLET_PISTOL_BARRAGE_1') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BÍ KÍP · NÉ & 1 ST!', 'highground');
+            } else if (event.vfxVariant === 'VIOLET_PISTOL_BARRAGE_2') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BÍ KÍP · NÉ & 2 ST!', 'highground');
+            } else if (event.vfxVariant === 'VIOLET_PISTOL_BARRAGE_3') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BÍ KÍP · BÙNG NỔ 3 ST!', 'highground');
+            } else if (event.vfxVariant === 'WINDY_GALE_PULL') {
+              spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'THÌ THẦM · KÉO LẠI!', 'shield');
+            } else if (event.vfxVariant === 'WINDY_GALE_PUSH') {
+              spawnPopup(event.targetPos.x, 0, event.targetPos.z, 'THÌ THẦM · ĐẨY LÙI!', 'highground');
+            } else if (event.vfxVariant === 'SAKURA_FIST_COMBO') {
+              spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'QUYỀN CƯỚC LIÊN HOÀN!', 'highground');
             }
           }
           syncHudNow(engine);
@@ -361,7 +406,7 @@ export default function App() {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'NGỌC BĂNG · KHÁNG CC!', 'shield');
           } else if (event.passiveKey === 'BADGE_NHAT_KY_MA_PHAP') {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'THẦN CHÚ 3 TẦNG!', 'highground');
-          } else if (event.passiveKey === 'AKACHI_IRON_WILL') {
+          } else if (event.passiveKey === 'AKACHI_IRON_WILL' || event.passiveKey === 'SAKURA_IRON_WILL') {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'Ý CHÍ THÉP!', 'highground');
           } else if (event.passiveKey === 'ALAN_SEAL_HEAL') {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'LONG ẤN 3 TẦNG!', 'highground');
@@ -412,6 +457,24 @@ export default function App() {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BIẾN ĐỔI · TRỤ PHÒNG THỦ!', 'shield');
           } else if (event.passiveKey === 'OMEGA_TRANSFORM_DESTRUCTION') {
             spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BIẾN ĐỔI · CHẾ ĐỘ HỦY DIỆT!', 'highground');
+          } else if (event.passiveKey === 'SKAI_RUN_AND_GUN') {
+            spawnPopup(event.casterPos.x, 0, event.casterPos.z, 'BẮN ĐÔI LINH HOẠT!', 'highground');
+          } else if (event.passiveKey === 'UPMAX_GENIUS_LEAP') {
+            spawnPopup(
+              event.targetPos?.x ?? event.casterPos.x,
+              0,
+              event.targetPos?.z ?? event.casterPos.z,
+              'THIÊN TÀI · NHẢY ROBOT!',
+              'highground'
+            );
+          } else if (event.passiveKey === 'VIOLET_GRAPPLE_PURSUIT') {
+            spawnPopup(
+              event.targetPos?.x ?? event.casterPos.x,
+              0,
+              event.targetPos?.z ?? event.casterPos.z,
+              'TRUY KÍCH · SÚNG DÂY & HÚT MÁU!',
+              'heal'
+            );
           }
         } else if (event.type === 'DAMAGE_APPLIED') {
           const t = engine.heroes.find((h) => h.id === event.targetId);
@@ -441,6 +504,37 @@ export default function App() {
             spawnPopup(t.x, 0, t.z, `+${Math.round(event.amount)} HP`, 'heal');
           }
         } else if (event.type === 'HERO_DEFEATED') {
+          const victim = engine.heroes.find((h) => h.id === event.heroId);
+          const killer = event.killerId ? engine.heroes.find((h) => h.id === event.killerId) : null;
+          if (victim && killer && engine.matchFormat !== 'TRAINING') {
+            const streak = (killStreaksRef.current[killer.id] ?? 0) + 1;
+            killStreaksRef.current[killer.id] = streak;
+            audio?.playKnockout(streak);
+            const koEntry: KnockoutBannerInfo = {
+              id: knockoutIdRef.current++,
+              killerName: killer.name,
+              killerTemplateId: killer.templateId,
+              killerTeamId: killer.teamId,
+              victimName: victim.name,
+              victimTemplateId: victim.templateId,
+              victimTeamId: victim.teamId,
+              streakCount: streak,
+            };
+            setKnockoutBanner(koEntry);
+            if (knockoutTimerRef.current !== null) {
+              window.clearTimeout(knockoutTimerRef.current);
+            }
+            knockoutTimerRef.current = window.setTimeout(() => {
+              setKnockoutBanner(null);
+              knockoutTimerRef.current = null;
+            }, 2350);
+
+            setKillFeed((prev) => [...prev.slice(-2), koEntry]);
+            const kfTimer = window.setTimeout(() => {
+              setKillFeed((prev) => prev.filter((item) => item.id !== koEntry.id));
+            }, 3500);
+            killFeedTimersRef.current.push(kfTimer);
+          }
           syncHudNow(engine);
         } else if (event.type === 'MATCH_ENDED') {
           if (event.winnerTeam === 'TEAM_A') {
@@ -473,8 +567,11 @@ export default function App() {
       if (engine.phase === 'COMBAT') {
         setSelectedDeployBoth(null);
       } else {
-        const firstBlue = engine.heroes.find((h) => h.teamId === 'TEAM_A') ?? null;
-        setSelectedDeployBoth(firstBlue?.id ?? null);
+        const controlledBlue =
+          engine.heroes.find((h) => h.teamId === 'TEAM_A' && h.isPlayerControlled) ??
+          engine.heroes.find((h) => h.teamId === 'TEAM_A') ??
+          null;
+        setSelectedDeployBoth(controlledBlue?.id ?? null);
       }
 
       syncHudNow(engine);
@@ -714,6 +811,8 @@ export default function App() {
 
     return () => {
       disposed = true;
+      if (knockoutTimerRef.current !== null) window.clearTimeout(knockoutTimerRef.current);
+      killFeedTimersRef.current.forEach((id) => window.clearTimeout(id));
       renderer.dispose();
       rendererRef.current = null;
     };
@@ -1123,8 +1222,12 @@ export default function App() {
 
   const launchByFormat = useCallback(
     (fmt: MatchFormat) => {
-      if (fmt === '3V3') {
-        startNewMatch('3V3', mode, teamA, teamB, false);
+      if (isThreeVsThreeFormat(fmt)) {
+        const effective = fmt === 'RANKED_3V3' ? 'PLAYER_VS_AI' : mode;
+        if (fmt === 'RANKED_3V3' && mode !== 'PLAYER_VS_AI') {
+          setMode('PLAYER_VS_AI');
+        }
+        startNewMatch(fmt, effective, teamA, teamB, false);
       } else {
         startNewMatch(fmt, fmt === 'TRAINING' ? 'PLAYER_VS_AI' : mode, [duelHeroA], [duelHeroB], false);
       }
@@ -1183,6 +1286,11 @@ export default function App() {
           onChangeMode={setMode}
           teamA={teamA}
           teamB={teamB}
+          playerControlSlot={playerControlSlot}
+          onChangePlayerControlSlot={(slot) => {
+            playerControlSlotRef.current = slot;
+            setPlayerControlSlot(slot);
+          }}
           onChangeTeamA={setTeamA}
           onChangeTeamB={setTeamB}
           duelHeroA={duelHeroA}
@@ -1245,6 +1353,9 @@ export default function App() {
           actionMode={actionMode}
           movePreview={movePreview}
           cinematicBanner={cinematicBanner}
+          knockoutBanner={knockoutBanner}
+          killFeed={killFeed}
+          playerRankPoints={profile.rankPoints}
           isBusyAnimating={isBusyAnimating}
           tacticalHint={tacticalHint}
           timeScale={timeScale}
