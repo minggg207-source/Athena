@@ -41,6 +41,12 @@ import {
   buildVioletChibiBody,
   buildWindyChibiBody,
   buildSakuraChibiBody,
+  buildMicoChibiBody,
+  buildFishalChibiBody,
+  buildTaraaChibiBody,
+  buildPaynaChibiBody,
+  buildAnnaChibiBody,
+  buildDoliaChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -591,6 +597,66 @@ function getHeroMaterialConfig(templateId: string): {
         trimGoldHex: 0xd9a84e,
         expression: 'fierce',
       };
+    case 'char_mico':
+      return {
+        outfitPrimaryHex: 0xfce7f3,
+        outfitSecondaryHex: 0xbe185d,
+        whiteFabricHex: 0xfffafb,
+        accentColorHex: 0xf472b6,
+        leatherHex: 0x831843,
+        trimGoldHex: 0xfbbf24,
+        expression: 'serene',
+      };
+    case 'char_fishal':
+      return {
+        outfitPrimaryHex: 0x1e162e,
+        outfitSecondaryHex: 0x4c1d95,
+        whiteFabricHex: 0xf5f0ff,
+        accentColorHex: 0xa855f7,
+        leatherHex: 0x1c1726,
+        trimGoldHex: 0xd9a84e,
+        expression: 'confident',
+      };
+    case 'char_taraa':
+      return {
+        outfitPrimaryHex: 0x3d4d32,
+        outfitSecondaryHex: 0x7c5a36,
+        whiteFabricHex: 0xe7dfd2,
+        accentColorHex: 0x34d399,
+        leatherHex: 0x4a3222,
+        trimGoldHex: 0xb68b4c,
+        expression: 'fierce',
+      };
+    case 'char_payna':
+      return {
+        outfitPrimaryHex: 0x166534,
+        outfitSecondaryHex: 0xb97a45,
+        whiteFabricHex: 0xf8faf8,
+        accentColorHex: 0x34d399,
+        leatherHex: 0x6b4423,
+        trimGoldHex: 0xd9b362,
+        expression: 'serene',
+      };
+    case 'char_anna':
+      return {
+        outfitPrimaryHex: 0xf9a8d4,
+        outfitSecondaryHex: 0xbbf7d0,
+        whiteFabricHex: 0xfffafb,
+        accentColorHex: 0xfde047,
+        leatherHex: 0xf472b6,
+        trimGoldHex: 0xfbbf24,
+        expression: 'cheerful',
+      };
+    case 'char_dolia':
+      return {
+        outfitPrimaryHex: 0x99f6e4,
+        outfitSecondaryHex: 0xc4b5fd,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x38bdf8,
+        leatherHex: 0x0f766e,
+        trimGoldHex: 0xfbbf24,
+        expression: 'serene',
+      };
     default: // char_alan
       return {
         outfitPrimaryHex: 0x3b281d,
@@ -765,6 +831,24 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
       break;
     case 'char_sakura':
       built = buildSakuraChibiBody(joints, mats);
+      break;
+    case 'char_mico':
+      built = buildMicoChibiBody(joints, mats);
+      break;
+    case 'char_fishal':
+      built = buildFishalChibiBody(joints, mats);
+      break;
+    case 'char_taraa':
+      built = buildTaraaChibiBody(joints, mats);
+      break;
+    case 'char_payna':
+      built = buildPaynaChibiBody(joints, mats);
+      break;
+    case 'char_anna':
+      built = buildAnnaChibiBody(joints, mats);
+      break;
+    case 'char_dolia':
+      built = buildDoliaChibiBody(joints, mats);
       break;
     default:
       built = buildAlanChibiBody(joints, mats);

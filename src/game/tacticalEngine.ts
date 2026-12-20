@@ -148,6 +148,12 @@ function buildCombatHero(
     prayerTurnCount: 0,
     omegaMode: 'DESTRUCTION',
     upmaxTurretPos: null,
+    micoForm: 'HUMAN',
+    micoSkillCount: 0,
+    ravenEyeMarks: 0,
+    cuongChienStacks: 0,
+    cuongChienTurns: 0,
+    doliaForm: 'HUMAN',
     badgeId,
     badgeUsed: false,
     badgeConsumed: false,
@@ -701,6 +707,32 @@ export class EclipseTacticalEngine {
       }
       return 99;
     }
+    if (hero.templateId === 'char_mico') {
+      const isFox = hero.micoForm === 'FOX';
+      if (slot === 'BASIC') {
+        return isFox ? 1 : 3;
+      }
+      if (slot === 'SKILL_1') {
+        return isFox ? 3 : 4;
+      }
+      return 0;
+    }
+    if (hero.templateId === 'char_fishal') {
+      if (slot === 'BASIC') return 3;
+      if (slot === 'SKILL_1') return 2;
+      return 5;
+    }
+    if (hero.templateId === 'char_anna') {
+      if (slot === 'BASIC') return 3;
+      if (slot === 'SKILL_1') return 3;
+      return 3;
+    }
+    if (hero.templateId === 'char_dolia') {
+      const isMermaid = hero.doliaForm === 'MERMAID';
+      if (slot === 'BASIC') return isMermaid ? 3 : 1;
+      if (slot === 'SKILL_1') return isMermaid ? 10 : 2;
+      return 0;
+    }
     return this.getSkillRangeTiles(hero.templateId, slot);
   }
 
@@ -734,7 +766,11 @@ export class EclipseTacticalEngine {
   public getReachableTiles(heroId: string): ReachableTile[] {
     const hero = this.heroes.find((h) => h.id === heroId && h.state !== 'Defeated');
     if (!hero) return [];
-    if (hero.statuses.some((s) => s.type === 'IMMOBILIZED' || s.type === 'PARALYZE')) {
+    if (
+      hero.statuses.some(
+        (s) => s.type === 'IMMOBILIZED' || s.type === 'PARALYZE' || s.type === 'SHADOW_CAGE'
+      )
+    ) {
       return [];
     }
 
@@ -928,7 +964,9 @@ export class EclipseTacticalEngine {
       !this.isBattleActive ||
       !hero ||
       hero.hasMovedThisTurn ||
-      hero.statuses.some((s) => s.type === 'IMMOBILIZED' || s.type === 'PARALYZE')
+      hero.statuses.some(
+        (s) => s.type === 'IMMOBILIZED' || s.type === 'PARALYZE' || s.type === 'SHADOW_CAGE'
+      )
     ) {
       return null;
     }
@@ -1479,6 +1517,154 @@ export class EclipseTacticalEngine {
       return true;
     }
 
+    if (hero.templateId === 'char_fishal') {
+      if (aimCell.row === hero.gridRow && aimCell.col === hero.gridCol) return false;
+      const rangeTiles = this.getHeroSkillRangeTiles(hero, 'PASSIVE');
+      if (gridDistance({ row: hero.gridRow, col: hero.gridCol }, aimCell) > rangeTiles) return false;
+
+      const dRow = aimCell.row - hero.gridRow;
+      const dCol = aimCell.col - hero.gridCol;
+      const dirLen = Math.hypot(dRow, dCol) || 1;
+      const ur = dRow / dirLen;
+      const uc = dCol / dirLen;
+      const maxLen = Math.min(rangeTiles, Math.max(rangeTiles, dirLen));
+      const endRow = Math.max(0, Math.min(BOARD_ROWS - 1, Math.round(hero.gridRow + ur * maxLen)));
+      const endCol = Math.max(0, Math.min(BOARD_COLS - 1, Math.round(hero.gridCol + uc * maxLen)));
+      const endWorld = gridToWorld(endRow, endCol);
+
+      this.faceToward(hero, endWorld.x, endWorld.z);
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
+
+      const dmgU = this.balance.scale.damagePerUnit;
+      const livingEnemies = this.heroes.filter(
+        (h) => h.teamId !== hero.teamId && h.state !== 'Defeated'
+      );
+      const hitEnemies = livingEnemies.filter((e) => {
+        const er = e.gridRow - hero.gridRow;
+        const ec = e.gridCol - hero.gridCol;
+        const proj = er * ur + ec * uc;
+        const perp = Math.abs(er * uc - ec * ur);
+        return proj >= -0.25 && proj <= maxLen + 0.35 && perp <= 1.25;
+      });
+
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'FISHAL_RAVEN_SOUL',
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: endWorld.x, y: 0, z: endWorld.z },
+        colorHex: def.palette.primaryHex,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: endWorld.x, y: 0, z: endWorld.z },
+        vfxVariant: 'FISHAL_RAVEN_SOUL',
+        colorHex: def.palette.primaryHex,
+        radius: 2.2,
+        durationSec: 0.92,
+      });
+
+      for (const victim of hitEnemies) {
+        this.applyDamage(hero, victim, 3 * dmgU, 'MAGIC');
+        if (victim.state !== 'Defeated') {
+          this.applyRavenEyeMark(hero, victim);
+        }
+      }
+      this.checkWinCondition();
+      return true;
+    }
+
+    if (hero.templateId === 'char_anna') {
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
+
+      const radiusTiles = 3;
+      // 1. Rewind all living heroes (allies & enemies) within 3 tiles to full HP & clean negative CC
+      const affected = this.heroes.filter(
+        (h) =>
+          h.state !== 'Defeated' &&
+          gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: h.gridRow, col: h.gridCol }) <= radiusTiles
+      );
+      for (const h of affected) {
+        const missing = h.maxHp - h.currentHp;
+        if (missing > 0) {
+          h.currentHp = h.maxHp;
+          this.emit({
+            type: 'HEAL_APPLIED',
+            sourceId: hero.id,
+            targetId: h.id,
+            amount: missing,
+          });
+          this.syncDoliaForm(h);
+        }
+        h.statuses = h.statuses.filter(
+          (s) =>
+            s.type !== 'STUN' &&
+            s.type !== 'SLOW' &&
+            s.type !== 'PARALYZE' &&
+            s.type !== 'CHARM_WEAKEN' &&
+            s.type !== 'SHADOW_CAGE'
+        );
+        if (h.state === 'Stunned') h.state = 'Idle';
+        // Enemies inside time bubble immediately suffer ×2 damage & +35% CC chance for 2 turns
+        if (h.teamId !== hero.teamId) {
+          this.applyStatus(h, {
+            type: 'TIME_REVERSAL_MARK',
+            remainingSec: 5.0,
+            remainingTurns: 2,
+            magnitude: 1.0,
+            sourceId: hero.id,
+          });
+        }
+      }
+
+      // 2. Restore/refresh dynamic obstacles inside the rewind zone
+      for (const obs of this.dynamicObstacles) {
+        if (
+          typeof obs.gridRow === 'number' &&
+          typeof obs.gridCol === 'number' &&
+          gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: obs.gridRow, col: obs.gridCol }) <= radiusTiles
+        ) {
+          if (!obs.permanent) {
+            obs.remainingTurns = Math.max(obs.remainingTurns ?? 2, 2);
+            obs.remainingSec = Math.max(obs.remainingSec, 6.0);
+          }
+        }
+      }
+
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'ANNA_TIME_REVERSAL',
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        colorHex: 0xfde047,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: hero.x, y: 0, z: hero.z },
+        vfxVariant: 'ANNA_TIME_REVERSAL',
+        colorHex: 0xfde047,
+        radius: radiusTiles * this.map.tileSize,
+        durationSec: 1.05,
+      });
+      return true;
+    }
+
     return false;
   }
 
@@ -1511,9 +1697,34 @@ export class EclipseTacticalEngine {
       } else {
         current.passiveIcdTurns = Math.max(0, (current.passiveIcdTurns ?? 0) - 1);
       }
+      if ((current.cuongChienTurns ?? 0) > 0) {
+        current.cuongChienTurns = (current.cuongChienTurns ?? 0) - 1;
+        if (current.cuongChienTurns <= 0) {
+          current.cuongChienStacks = 0;
+        }
+      }
+      const expiredCages = current.statuses.filter(
+        (s) => s.type === 'SHADOW_CAGE' && (s.remainingTurns ?? 1) - 1 <= 0
+      );
       current.statuses = current.statuses
         .map((s) => ({ ...s, remainingTurns: (s.remainingTurns ?? 1) - 1 }))
         .filter((s) => (s.remainingTurns ?? 0) > 0);
+      for (const cage of expiredCages) {
+        if (current.state === 'Defeated') break;
+        const cageOwner = this.heroes.find((h) => h.id === cage.sourceId) ?? current;
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: cageOwner.id,
+          templateId: cageOwner.templateId,
+          passiveKey: 'FISHAL_CAGE_EXPLODE',
+          casterPos: { x: cageOwner.x, y: 0, z: cageOwner.z },
+          targetPos: { x: current.x, y: 0, z: current.z },
+          colorHex: 0xa855f7,
+        });
+        this.applyDamage(cageOwner, current, 1 * this.balance.scale.damagePerUnit, 'MAGIC', {
+          isCageBacklash: true,
+        });
+      }
     }
 
     this.dynamicObstacles = this.dynamicObstacles
@@ -1623,6 +1834,43 @@ export class EclipseTacticalEngine {
         if (bestLeap) {
           this.executeActivePassive(hero, { aimCell: bestLeap });
         }
+      }
+    }
+
+    // Fishal smart Nương Hồn Thuật active passive: launch raven soul down a high-value line
+    if (
+      hero.templateId === 'char_fishal' &&
+      !hero.hasUsedPassiveThisTurn &&
+      (hero.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const targetInLine = enemies.find(
+        (e) =>
+          gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: e.gridRow, col: e.gridCol }) <= 5
+      );
+      if (targetInLine) {
+        this.executeActivePassive(hero, {
+          aimCell: { row: targetInLine.gridRow, col: targetInLine.gridCol },
+        });
+      }
+    }
+
+    // Anna smart Can Thiệp Thời Gian: rewind when any nearby ally falls below 50% HP
+    if (
+      hero.templateId === 'char_anna' &&
+      !hero.hasUsedPassiveThisTurn &&
+      (hero.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const endangeredAlly = this.heroes.find(
+        (h) =>
+          h.teamId === hero.teamId &&
+          h.state !== 'Defeated' &&
+          h.currentHp <= h.maxHp * 0.5 &&
+          gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: h.gridRow, col: h.gridCol }) <= 3
+      );
+      if (endangeredAlly) {
+        this.executeActivePassive(hero, {
+          aimCell: { row: hero.gridRow, col: hero.gridCol },
+        });
       }
     }
 
@@ -1962,11 +2210,15 @@ export class EclipseTacticalEngine {
         this.roundNumber = newRound;
       }
 
-      // Tick Musa's active Khúc Hát Sao Trời waves (Waves 2 & 3 on Musa's subsequent turns)
+      // Tick Musa's Khúc Hát Sao Trời & Payna's Cú Ma Pháp active waves on subsequent turns
       const ownerZones = this.starfallZones.filter((z) => z.ownerId === best.id && z.remainingWaves > 0);
       if (ownerZones.length > 0) {
         for (const z of ownerZones) {
-          this.triggerStarfallWave(best, z, true);
+          if (z.kind === 'OWL_STORM') {
+            this.triggerOwlStormWave(best, z, true);
+          } else {
+            this.triggerStarfallWave(best, z, true);
+          }
         }
         this.starfallZones = this.starfallZones.filter((z) => z.remainingWaves > 0);
         this.checkWinCondition();
@@ -2096,7 +2348,7 @@ export class EclipseTacticalEngine {
     const u = this.balance.scale.damagePerUnit;
     let dmg = 1 * u;
     const dmgType: DamageType =
-      hero.templateId === 'char_nahida'
+      hero.templateId === 'char_nahida' || (hero.templateId === 'char_mico' && hero.micoForm === 'FOX')
         ? 'PHYSICAL'
         : hero.role === 'MAGE' || hero.role === 'SUPPORT' || hero.templateId === 'char_captain'
           ? 'MAGIC'
@@ -2123,6 +2375,12 @@ export class EclipseTacticalEngine {
       dmg += this.getCaptainFallenBonus(hero) * u;
     } else if (hero.templateId === 'char_butterfly') {
       dmg += (hero.butterflyPursuitStacks ?? 0) * u;
+    } else if (hero.templateId === 'char_taraa') {
+      const berserkBonus = this.getTaraaBerserkBonus(hero);
+      if (berserkBonus > 0) {
+        dmg += berserkBonus * u;
+      }
+      vfxVariant = 'TARAA_HAMMER_SMASH';
     }
 
     this.applyDamage(hero, target, dmg, dmgType);
@@ -2162,6 +2420,26 @@ export class EclipseTacticalEngine {
 
     if (hero.templateId === 'char_windy') {
       vfxVariant = 'WINDY_WIND_BLADE';
+    }
+
+    if (hero.templateId === 'char_mico') {
+      vfxVariant = hero.micoForm === 'FOX' ? 'MICO_FOX_CLAW' : 'MICO_ORB_SHOT';
+    }
+
+    if (hero.templateId === 'char_fishal') {
+      vfxVariant = 'FISHAL_FEATHER_SHOT';
+    }
+
+    if (hero.templateId === 'char_payna') {
+      vfxVariant = 'PAYNA_LEAF_BOLT';
+    }
+
+    if (hero.templateId === 'char_anna') {
+      vfxVariant = 'ANNA_FAIRY_DUST';
+    }
+
+    if (hero.templateId === 'char_dolia') {
+      vfxVariant = hero.doliaForm === 'MERMAID' ? 'DOLIA_MERMAID_BOLT' : 'DOLIA_WATER_SLASH_BASIC';
     }
 
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
@@ -2851,6 +3129,330 @@ export class EclipseTacticalEngine {
         this.applyDamage(hero, victim, 1 * dmgU, 'MAGIC');
         break;
       }
+
+      case 'char_mico': {
+        const isFox = hero.micoForm === 'FOX';
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+
+        hero.skill1CooldownTurns = cd;
+        const origCasterPos: Vec3 = { x: hero.x, y: 0, z: hero.z };
+        const origVictimPos: Vec3 = { x: victim.x, y: 0, z: victim.z };
+
+        if (!isFox) {
+          // DẠNG NGƯỜI — Tinh Cầu Sương Mai: 2 ST phép + kéo địch lại gần 2 bước
+          this.faceToward(hero, victim.x, victim.z);
+          this.applyDamage(hero, victim, 2 * dmgU, 'MAGIC');
+
+          if (victim.state !== 'Defeated') {
+            this.pullHeroToward(hero, victim);
+            this.pullHeroToward(hero, victim);
+          }
+
+          // Hiệu ứng bổ sung — Thuật Hút Hồn khi kẻ địch chạm sát người Mị Cơ (<= 1 ô)
+          const postDist = gridDistance(
+            { row: hero.gridRow, col: hero.gridCol },
+            { row: victim.gridRow, col: victim.gridCol }
+          );
+          const soulSiphon = victim.state !== 'Defeated' && postDist <= 1;
+          if (soulSiphon) {
+            this.applyDamage(hero, victim, 2 * dmgU, 'MAGIC');
+            this.applyMicoHealWithOverflowShield(hero, 2 * healU);
+          }
+
+          secondaryPos = origVictimPos;
+          vfxX = victim.x;
+          vfxZ = victim.z;
+          vfxRadius = 2.4;
+          vfxVariant = soulSiphon ? 'MICO_HUMAN_PULL_SIPHON' : 'MICO_HUMAN_PULL';
+        } else {
+          // DẠNG CÁO — Hồ Ảnh Táp Kích: Lao vút áp sát + cào xé 2 ST + hồi 1 HP + Làm chậm 1 lượt
+          const curDist = gridDistance(
+            { row: hero.gridRow, col: hero.gridCol },
+            { row: victim.gridRow, col: victim.gridCol }
+          );
+          if (curDist > 1) {
+            const adjOffsets: Array<[number, number]> = [
+              [-1, 0],
+              [1, 0],
+              [0, -1],
+              [0, 1],
+              [-1, -1],
+              [-1, 1],
+              [1, -1],
+              [1, 1],
+            ];
+            const bestTile = adjOffsets
+              .map(([dr, dc]) => ({ row: victim.gridRow + dr, col: victim.gridCol + dc }))
+              .filter(({ row, col }) => this.isTileFree(row, col, hero.id))
+              .sort(
+                (a, b) =>
+                  gridDistance({ row: hero.gridRow, col: hero.gridCol }, a) -
+                  gridDistance({ row: hero.gridRow, col: hero.gridCol }, b)
+              )[0];
+            if (bestTile) {
+              this.setHeroGridTile(hero, bestTile.row, bestTile.col);
+            }
+          }
+
+          this.faceToward(hero, victim.x, victim.z);
+          this.applyDamage(hero, victim, 2 * dmgU, 'PHYSICAL');
+          this.healHero(hero, hero, 1 * healU);
+          if (victim.state !== 'Defeated') {
+            this.applyStatus(victim, {
+              type: 'SLOW',
+              remainingSec: 2,
+              remainingTurns: 1,
+              magnitude: 0.35,
+              sourceId: hero.id,
+            });
+          }
+
+          secondaryPos = origCasterPos;
+          vfxX = victim.x;
+          vfxZ = victim.z;
+          vfxRadius = 2.2;
+          vfxVariant = 'MICO_FOX_POUNCE';
+        }
+
+        // Nội tại — Cửu Vĩ Hóa Hình: cứ sau 3 lần tung kỹ năng lập tức chuyển đổi hình dạng!
+        hero.micoSkillCount = (hero.micoSkillCount ?? 0) + 1;
+        if (hero.micoSkillCount >= 3 && hero.state !== 'Defeated') {
+          hero.micoSkillCount = 0;
+          if (hero.micoForm !== 'FOX') {
+            // Dạng Người -> Dạng Cáo: Bắn 3 linh đạn gây 3 ST chuẩn lên đơn mục tiêu
+            hero.micoForm = 'FOX';
+            const transformTarget =
+              victim.state !== 'Defeated'
+                ? victim
+                : this.findClosestEnemyInTileRange(hero, 12);
+            if (transformTarget) {
+              this.applyDamage(hero, transformTarget, 3 * dmgU, 'TRUE');
+            }
+            this.emit({
+              type: 'PASSIVE_TRIGGERED',
+              heroId: hero.id,
+              templateId: hero.templateId,
+              passiveKey: 'MICO_TRANSFORM_FOX',
+              casterPos: { x: hero.x, y: 0, z: hero.z },
+              targetPos: transformTarget
+                ? { x: transformTarget.x, y: 0, z: transformTarget.z }
+                : { x: vfxX, y: 0, z: vfxZ },
+              colorHex: 0xf472b6,
+            });
+          } else {
+            // Dạng Cáo -> Dạng Người: Lập tức hồi 2 HP + nhận 1 lớp Giáp ảo (1 ST)
+            hero.micoForm = 'HUMAN';
+            this.healHero(hero, hero, 2 * healU);
+            const shieldAmt = 1 * this.balance.scale.shieldPerUnit;
+            const existingShield = hero.statuses.find((s) => s.type === 'SHIELD');
+            if (existingShield) {
+              existingShield.magnitude += shieldAmt;
+              existingShield.remainingTurns = Math.max(existingShield.remainingTurns ?? 2, 2);
+            } else {
+              this.applyStatus(hero, {
+                type: 'SHIELD',
+                remainingSec: 4,
+                remainingTurns: 2,
+                magnitude: shieldAmt,
+                sourceId: hero.id,
+              });
+            }
+            this.emit({
+              type: 'PASSIVE_TRIGGERED',
+              heroId: hero.id,
+              templateId: hero.templateId,
+              passiveKey: 'MICO_TRANSFORM_HUMAN',
+              casterPos: { x: hero.x, y: 0, z: hero.z },
+              colorHex: 0xfde047,
+            });
+          }
+        }
+        break;
+      }
+
+      case 'char_fishal': {
+        // Chú Thuật Bóng Tối: Tầm gần gây 2 ST phép + khắc 1 dấu ấn Mắt Quạ
+        const victim =
+          target && target.teamId !== hero.teamId
+            ? target
+            : this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A') ??
+              this.findClosestEnemyInTileRange(hero, 2);
+        if (!victim) break;
+        this.faceToward(hero, victim.x, victim.z);
+        this.applyDamage(hero, victim, 2 * dmgU, 'MAGIC');
+        if (victim.state !== 'Defeated') {
+          this.applyRavenEyeMark(hero, victim);
+        }
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 2.0;
+        vfxVariant = 'FISHAL_SHADOW_CURSE';
+        break;
+      }
+
+      case 'char_taraa': {
+        // Công Kích Búa Chiến: Tích lực nện trực diện gây 3 ST (+ Cuồng Chiến) + lan 1 ST xung quanh
+        const victim =
+          target && target.teamId !== hero.teamId
+            ? target
+            : this.findLivingHeroAtTile(aim.row, aim.col, hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A') ??
+              this.findClosestEnemyInTileRange(hero, 1);
+        if (!victim) break;
+        this.faceToward(hero, victim.x, victim.z);
+        const berserkBonus = this.getTaraaBerserkBonus(hero);
+        this.applyDamage(hero, victim, (3 + berserkBonus) * dmgU, 'PHYSICAL');
+        const splashEnemies = this.getEnemiesInTileRadius(victim.gridRow, victim.gridCol, 1, hero.teamId).filter(
+          (e) => e.id !== victim.id && e.state !== 'Defeated'
+        );
+        for (const se of splashEnemies) {
+          this.applyDamage(hero, se, 1 * dmgU, 'PHYSICAL');
+        }
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 2.4;
+        vfxVariant = 'TARAA_HAMMER_SLAM';
+        break;
+      }
+
+      case 'char_payna': {
+        // Cú Ma Pháp: Triệu hồi Cú Linh Hồn tạo pháp trận bão lá 3 đợt (1 ST/đợt + Tê liệt xen kẽ đợt 1 & 3, hồi +1 HP/đợt cho đồng đội)
+        hero.skill1CooldownTurns = cd;
+        this.starfallZones = this.starfallZones.filter((z) => !(z.ownerId === hero.id && z.kind === 'OWL_STORM'));
+        const zone: StarfallZone = {
+          id: `owlstorm_${++this.idCounter}`,
+          ownerId: hero.id,
+          teamId: hero.teamId,
+          centerRow: aim.row,
+          centerCol: aim.col,
+          radiusTiles: 1,
+          remainingWaves: 3,
+          totalWaves: 3,
+          damagePerWave: 1 * dmgU,
+          healPerWave: 1 * healU,
+          waveIndex: 0,
+          kind: 'OWL_STORM',
+          x: aimWorld.x,
+          z: aimWorld.z,
+        };
+        vfxX = aimWorld.x;
+        vfxZ = aimWorld.z;
+        vfxRadius = 2.8;
+        vfxVariant = 'PAYNA_OWL_STORM';
+        this.triggerOwlStormWave(hero, zone, false);
+        if (zone.remainingWaves > 0) {
+          this.starfallZones.push(zone);
+        }
+        break;
+      }
+
+      case 'char_anna': {
+        // Gió Mùa Xuân: Thổi luồng gió xuân mang bụi tiên gây 2 ST (50% Trói chân; +35% nếu có Can Thiệp Thời Gian) lên địch và hồi +3 HP cho đồng đội
+        hero.skill1CooldownTurns = cd;
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const dest = target ? { row: target.gridRow, col: target.gridCol } : aim;
+        const dRow = dest.row - hero.gridRow;
+        const dCol = dest.col - hero.gridCol;
+        const dirLen = Math.hypot(dRow, dCol) || 1;
+        const ur = dRow / dirLen;
+        const uc = dCol / dirLen;
+        const maxLen = Math.min(rangeTiles, Math.max(1, dirLen));
+        const destWorld = gridToWorld(dest.row, dest.col);
+        this.faceToward(hero, destWorld.x, destWorld.z);
+
+        const touched = this.heroes.filter((h) => {
+          if (h.state === 'Defeated') return false;
+          if (target && h.id === target.id) return true;
+          if (h.id === hero.id) return false;
+          const er = h.gridRow - hero.gridRow;
+          const ec = h.gridCol - hero.gridCol;
+          const proj = er * ur + ec * uc;
+          const perp = Math.abs(er * uc - ec * ur);
+          return proj >= -0.1 && proj <= maxLen + 0.5 && perp <= 0.9;
+        });
+
+        for (const h of touched) {
+          if (h.teamId === hero.teamId) {
+            this.healHero(hero, h, 3 * healU);
+          } else {
+            this.applyDamage(hero, h, 2 * dmgU, 'MAGIC');
+            if (h.state !== 'Defeated') {
+              const hasTimeMark = h.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK');
+              const rootChance = Math.min(1, 0.5 + (hasTimeMark ? 0.35 : 0));
+              if (this.rng() < rootChance) {
+                this.applyStatus(h, {
+                  type: 'PARALYZE',
+                  remainingSec: 2.2,
+                  remainingTurns: 1,
+                  magnitude: 1,
+                  sourceId: hero.id,
+                });
+              }
+            }
+          }
+        }
+        vfxX = destWorld.x;
+        vfxZ = destWorld.z;
+        vfxRadius = 2.4;
+        vfxVariant = 'ANNA_SPRING_WIND';
+        break;
+      }
+
+      case 'char_dolia': {
+        hero.skill1CooldownTurns = cd;
+        if (hero.doliaForm === 'MERMAID') {
+          // Dạng Cá — Sóng Thần Cuồng Nộ: 1 ST MAGIC to ALL living enemies, then heal ALL living allies based on hits
+          const enemies = this.heroes.filter((h) => h.teamId !== hero.teamId && h.state !== 'Defeated');
+          let hitCount = 0;
+          for (const enemy of enemies) {
+            hitCount += 1;
+            this.applyDamage(hero, enemy, 1 * dmgU, 'MAGIC');
+          }
+          const healAmount = Math.max(1, Math.min(4, hitCount)) * healU;
+          const allies = this.heroes.filter((h) => h.teamId === hero.teamId && h.state !== 'Defeated');
+          for (const ally of allies) {
+            this.healHero(hero, ally, healAmount);
+          }
+          vfxX = hero.x;
+          vfxZ = hero.z;
+          vfxRadius = 7.5;
+          vfxVariant = 'DOLIA_TSUNAMI';
+        } else {
+          // Dạng Người — Sóng Nước Sắc Bén: 2 ST MAGIC + high chance (70%) to apply PARALYZE
+          const primary = target ?? this.findClosestEnemyInTileRange(hero, 2);
+          if (primary && primary.teamId !== hero.teamId && primary.state !== 'Defeated') {
+            this.applyDamage(hero, primary, 2 * dmgU, 'MAGIC');
+            if (primary.currentHp > 0) {
+              const hasTimeMark = primary.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK');
+              const paraChance = Math.min(1, 0.7 + (hasTimeMark ? 0.25 : 0));
+              if (this.rng() < paraChance) {
+                this.applyStatus(primary, {
+                  type: 'PARALYZE',
+                  remainingSec: 2.2,
+                  remainingTurns: 1,
+                  magnitude: 1,
+                  sourceId: hero.id,
+                });
+              }
+            }
+            vfxX = primary.x;
+            vfxZ = primary.z;
+          } else {
+            vfxX = aimWorld.x;
+            vfxZ = aimWorld.z;
+          }
+          vfxRadius = 2.1;
+          vfxVariant = 'DOLIA_WATER_SLASH';
+        }
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -2861,7 +3463,7 @@ export class EclipseTacticalEngine {
     target: CombatHero,
     rawDamage: number,
     damageType: DamageType,
-    opts?: { isBadgeProc?: boolean; bonusCritChance?: number }
+    opts?: { isBadgeProc?: boolean; bonusCritChance?: number; isCageBacklash?: boolean; isReflect?: boolean }
   ): void {
     if (target.state === 'Defeated') return;
 
@@ -2911,6 +3513,11 @@ export class EclipseTacticalEngine {
     const dmgU = this.balance.scale.damagePerUnit;
     let adjustedRaw = rawDamage;
 
+    // Can Thiệp Thời Gian (Anna): kẻ địch chịu dấu ấn thời gian gánh ×2 Sát thương!
+    if (adjustedRaw > 0 && target.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK')) {
+      adjustedRaw *= 2;
+    }
+
     // 03 Máu Lạnh: +1 ST trực tiếp vào sát thương cơ bản
     if (isArena && source.badgeId === 'badge_mau_lanh' && !opts?.isBadgeProc && adjustedRaw > 0) {
       adjustedRaw += 1 * dmgU;
@@ -2955,11 +3562,57 @@ export class EclipseTacticalEngine {
     }
     finalDmg = Math.max(1, Math.round(finalDmg));
 
-    // Nội tại Tập Trung (Raiven) hoặc Trụ Súng Phòng Thủ (Omega): Miễn giảm sát thương
-    if (target.statuses.some((s) => s.type === 'MARCHING')) {
-      finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
-    } else if (target.statuses.some((s) => s.type === 'OMEGA_DEFENSE')) {
-      finalDmg = Math.max(1, Math.round(finalDmg * 0.55));
+    // Nội tại Tập Trung (Raiven) hoặc Trụ Súng Phòng Thủ (Omega): Miễn giảm sát thương (không áp dụng cho phản phệ Quả Cầu Bóng Đêm)
+    if (!opts?.isCageBacklash) {
+      if (target.statuses.some((s) => s.type === 'MARCHING')) {
+        finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
+      } else if (target.statuses.some((s) => s.type === 'OMEGA_DEFENSE')) {
+        finalDmg = Math.max(1, Math.round(finalDmg * 0.55));
+      }
+    }
+
+    // Nội tại Thanh Cao (Payna): khi máu thấp (<= 35%) hoặc trúng đòn chí tử, hóa giải và phản ngược toàn bộ sát thương lại kẻ tấn công
+    if (
+      target.templateId === 'char_payna' &&
+      !opts?.isReflect &&
+      source.id !== target.id &&
+      finalDmg > 0 &&
+      (target.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const lowHpThreshold = Math.ceil(target.maxHp * 0.35);
+      const isLethalOrLowHp = finalDmg >= target.currentHp || target.currentHp <= lowHpThreshold;
+      if (isLethalOrLowHp) {
+        target.passiveIcdTurns = 2;
+        this.applyStatus(target, {
+          type: 'SHIELD',
+          remainingSec: 3.0,
+          remainingTurns: 1,
+          magnitude: 2 * this.balance.scale.shieldPerUnit,
+          sourceId: target.id,
+        });
+        this.emit({
+          type: 'DAMAGE_APPLIED',
+          sourceId: source.id,
+          targetId: target.id,
+          amount: 0,
+          damageType,
+          blockedByShield: finalDmg,
+          elevationMod: 'EVEN',
+        });
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: target.id,
+          templateId: target.templateId,
+          passiveKey: 'PAYNA_NOBLE_REFLECT',
+          casterPos: { x: target.x, y: 0, z: target.z },
+          targetPos: { x: source.x, y: 0, z: source.z },
+          colorHex: 0x34d399,
+        });
+        if (source.state !== 'Defeated') {
+          this.applyDamage(target, source, finalDmg, 'TRUE', { isReflect: true });
+        }
+        return;
+      }
     }
 
     let remaining = finalDmg;
@@ -3018,7 +3671,35 @@ export class EclipseTacticalEngine {
 
     this.triggerOnHitPassives(source, target);
 
-    if (target.currentHp <= 0) {
+    // Cơ chế phá ngục — Quả Cầu Bóng Đêm: Kẻ địch bên trong tung chiêu > 2 ST sẽ phá vỡ ngục ngay lập tức nhưng chịu 2 ST phản phệ
+    if (
+      !opts?.isCageBacklash &&
+      !opts?.isBadgeProc &&
+      source.state !== 'Defeated' &&
+      source.id !== target.id &&
+      (rawDamage > 2 * dmgU || finalDmg > 2 * dmgU)
+    ) {
+      const cageIdx = source.statuses.findIndex((s) => s.type === 'SHADOW_CAGE');
+      if (cageIdx !== -1) {
+        const cage = source.statuses[cageIdx];
+        source.statuses.splice(cageIdx, 1);
+        const cageOwner = this.heroes.find((h) => h.id === cage.sourceId) ?? target;
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: cageOwner.id,
+          templateId: cageOwner.templateId,
+          passiveKey: 'FISHAL_CAGE_SHATTER',
+          casterPos: { x: cageOwner.x, y: 0, z: cageOwner.z },
+          targetPos: { x: source.x, y: 0, z: source.z },
+          colorHex: 0xe879f9,
+        });
+        this.applyDamage(cageOwner, source, 2 * dmgU, 'TRUE', { isCageBacklash: true });
+      }
+    }
+
+    if (target.currentHp > 0) {
+      this.syncDoliaForm(target);
+    } else {
       this.handleHeroDefeated(target, source);
     }
   }
@@ -3292,6 +3973,52 @@ export class EclipseTacticalEngine {
     }
   }
 
+  private triggerOwlStormWave(payna: CombatHero, zone: StarfallZone, emitWaveEvent: boolean): void {
+    if (zone.remainingWaves <= 0) return;
+    zone.remainingWaves -= 1;
+    zone.waveIndex = (zone.waveIndex ?? 0) + 1;
+    const isParalyzeWave = zone.waveIndex % 2 === 1; // Xen kẽ: Đợt 1 & 3 gây Tê liệt, Đợt 2 không
+
+    if (emitWaveEvent) {
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: payna.id,
+        templateId: payna.templateId,
+        passiveKey: 'PAYNA_OWL_WAVE',
+        casterPos: { x: payna.x, y: 0, z: payna.z },
+        targetPos: { x: zone.x, y: 0, z: zone.z },
+        colorHex: 0x34d399,
+      });
+    }
+
+    // 1. Gây 1 ST phép (+ Tê liệt xen kẽ) lên kẻ địch trong pháp trận bão lá
+    const victims = this.getEnemiesInTileRadius(zone.centerRow, zone.centerCol, zone.radiusTiles, zone.teamId);
+    for (const enemy of victims) {
+      this.applyDamage(payna, enemy, zone.damagePerWave, 'MAGIC');
+      if (isParalyzeWave && enemy.state !== 'Defeated') {
+        this.applyStatus(enemy, {
+          type: 'PARALYZE',
+          remainingSec: 2.0,
+          remainingTurns: 1,
+          magnitude: 1,
+          sourceId: payna.id,
+        });
+      }
+    }
+
+    // 2. Liên tục hồi phục +1 HP/đợt cho đồng đội đứng trong phạm vi pháp trận
+    const healAmt = zone.healPerWave ?? 1 * this.balance.scale.healPerUnit;
+    const alliesInZone = this.heroes.filter(
+      (h) =>
+        h.teamId === zone.teamId &&
+        h.state !== 'Defeated' &&
+        Math.max(Math.abs(h.gridRow - zone.centerRow), Math.abs(h.gridCol - zone.centerCol)) <= zone.radiusTiles
+    );
+    for (const ally of alliesInZone) {
+      this.healHero(payna, ally, healAmt);
+    }
+  }
+
   private triggerNahidaPrayer(nahida: CombatHero): void {
     if (nahida.templateId !== 'char_nahida' || nahida.state === 'Defeated') return;
     const shieldU = this.balance.scale.shieldPerUnit;
@@ -3507,6 +4234,97 @@ export class EclipseTacticalEngine {
           colorHex: 0x34d399,
         });
       }
+      this.syncDoliaForm(target);
+    }
+  }
+
+  /**
+   * Dolia's Người Cá automatic form switch:
+   * - currentHp >= 50% maxHp -> HUMAN (melee water slash + paralyze)
+   * - currentHp < 50% maxHp  -> MERMAID (ranged tsunami AoE + team heal)
+   */
+  private syncDoliaForm(hero: CombatHero): void {
+    if (hero.templateId !== 'char_dolia' || hero.state === 'Defeated') return;
+    const nextForm: 'HUMAN' | 'MERMAID' = hero.currentHp < hero.maxHp * 0.5 ? 'MERMAID' : 'HUMAN';
+    if (hero.doliaForm !== nextForm) {
+      hero.doliaForm = nextForm;
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: nextForm === 'MERMAID' ? 'DOLIA_FORM_MERMAID' : 'DOLIA_FORM_HUMAN',
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        colorHex: nextForm === 'MERMAID' ? 0x38bdf8 : 0xfdba74,
+      });
+    }
+  }
+
+  /**
+   * Mị Cơ's Thuật Hút Hồn heal: heals missing HP first, then converts any overflow into Giáp ảo (SHIELD).
+   */
+  private applyMicoHealWithOverflowShield(hero: CombatHero, rawAmount: number): void {
+    if (hero.state === 'Defeated' || rawAmount <= 0) return;
+    const missingHp = Math.max(0, hero.maxHp - hero.currentHp);
+    const healPart = Math.min(rawAmount, missingHp);
+    const overflow = Math.max(0, rawAmount - healPart);
+    if (healPart > 0) {
+      this.healHero(hero, hero, healPart);
+    }
+    if (overflow > 0) {
+      const existingShield = hero.statuses.find((s) => s.type === 'SHIELD');
+      if (existingShield) {
+        existingShield.magnitude += overflow;
+        existingShield.remainingTurns = Math.max(existingShield.remainingTurns ?? 2, 2);
+      } else {
+        this.applyStatus(hero, {
+          type: 'SHIELD',
+          remainingSec: 4,
+          remainingTurns: 2,
+          magnitude: overflow,
+          sourceId: hero.id,
+        });
+      }
+    }
+  }
+
+  /**
+   * Fishal's Mắt Quạ stacking passive: at 2 marks, traps enemy inside Quả Cầu Bóng Đêm for 1 turn.
+   */
+  private applyRavenEyeMark(source: CombatHero, target: CombatHero): void {
+    if (target.state === 'Defeated') return;
+    target.ravenEyeMarks = (target.ravenEyeMarks ?? 0) + 1;
+    if (target.ravenEyeMarks >= 2) {
+      target.ravenEyeMarks = 0;
+      const hadImmune = target.statuses.some((s) => s.type === 'CC_IMMUNE');
+      if (!hadImmune) {
+        target.statuses = target.statuses.filter((s) => s.type !== 'SHADOW_CAGE');
+        this.applyStatus(target, {
+          type: 'SHADOW_CAGE',
+          remainingSec: 4,
+          remainingTurns: 1,
+          magnitude: 1,
+          sourceId: source.id,
+        });
+      }
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: source.id,
+        templateId: source.templateId,
+        passiveKey: 'FISHAL_SHADOW_CAGE',
+        casterPos: { x: source.x, y: 0, z: source.z },
+        targetPos: { x: target.x, y: 0, z: target.z },
+        colorHex: 0xa855f7,
+      });
+    } else {
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: source.id,
+        templateId: source.templateId,
+        passiveKey: 'FISHAL_RAVEN_EYE_MARK',
+        casterPos: { x: source.x, y: 0, z: source.z },
+        targetPos: { x: target.x, y: 0, z: target.z },
+        colorHex: 0xd8b4fe,
+      });
     }
   }
 
@@ -3515,7 +4333,8 @@ export class EclipseTacticalEngine {
 
     const isArena = this.gameContext === 'ARENA';
     const isHardCc = status.type === 'STUN' || status.type === 'CHARM_WEAKEN';
-    const isNegativeCc = isHardCc || status.type === 'SLOW' || status.type === 'PARALYZE';
+    const isNegativeCc =
+      isHardCc || status.type === 'SLOW' || status.type === 'PARALYZE' || status.type === 'SHADOW_CAGE';
     if (isNegativeCc && target.statuses.some((s) => s.type === 'CC_IMMUNE')) return;
 
     // 07 Ngọc Băng Tinh Khiết: Miễn nhiễm 1 lần khống chế và tự tạo 1 lớp Giáp
@@ -3553,11 +4372,54 @@ export class EclipseTacticalEngine {
       target.state = 'Stunned';
     }
 
+    // Taraa Nội tại — Cuồng Chiến: Mỗi khi bị dính CC từ đối phương -> +tầng sát thương (+2/+3/+4 ST), +2 ST Giáp ảo, giảm 1 lượt CC
+    if (
+      target.templateId === 'char_taraa' &&
+      isNegativeCc &&
+      finalStatus.sourceId !== target.id
+    ) {
+      if ((finalStatus.remainingTurns ?? 1) > 1) {
+        finalStatus.remainingTurns = (finalStatus.remainingTurns ?? 2) - 1;
+      }
+      target.cuongChienStacks = Math.min(3, (target.cuongChienStacks ?? 0) + 1);
+      target.cuongChienTurns = 2;
+
+      const shieldAmt = 2 * this.balance.scale.shieldPerUnit;
+      const existingShield = target.statuses.find((s) => s.type === 'SHIELD');
+      if (existingShield) {
+        existingShield.magnitude += shieldAmt;
+        existingShield.remainingTurns = Math.max(existingShield.remainingTurns ?? 2, 2);
+      } else {
+        target.statuses.push({
+          type: 'SHIELD',
+          remainingSec: 4,
+          remainingTurns: 2,
+          magnitude: shieldAmt,
+          sourceId: target.id,
+        });
+      }
+
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: target.id,
+        templateId: target.templateId,
+        passiveKey: 'TARAA_BERSERK',
+        casterPos: { x: target.x, y: 0, z: target.z },
+        colorHex: 0x34d399,
+      });
+    }
+
     // 11 Nhật Ký Ma Pháp: Chịu hiệu ứng bất lợi tích 1 tầng Thần Chú
     if (isArena && isNegativeCc && target.badgeId === 'badge_nhat_ky_ma_phap') {
       const attacker = this.heroes.find((h) => h.id === finalStatus.sourceId);
       this.gainSpellStack(target, attacker);
     }
+  }
+
+  private getTaraaBerserkBonus(hero: CombatHero): number {
+    const stacks = hero.cuongChienStacks ?? 0;
+    if (stacks <= 0 || (hero.cuongChienTurns ?? 0) <= 0) return 0;
+    return Math.min(4, stacks + 1);
   }
 
   private checkWinCondition(): void {
@@ -3685,6 +4547,30 @@ export class EclipseTacticalEngine {
           break;
         case 'char_windy':
           raw = 1 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_mico':
+          raw = 2 * dmgU;
+          damageType = source.micoForm === 'FOX' ? 'PHYSICAL' : 'MAGIC';
+          break;
+        case 'char_fishal':
+          raw = 2 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_taraa':
+          raw = (3 + this.getTaraaBerserkBonus(source)) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_payna':
+          raw = 1 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_anna':
+          raw = 2 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_dolia':
+          raw = (source.doliaForm === 'MERMAID' ? 1 : 2) * dmgU;
           damageType = 'MAGIC';
           break;
         default:

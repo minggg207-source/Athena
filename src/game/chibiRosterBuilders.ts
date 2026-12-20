@@ -3939,6 +3939,2464 @@ export function buildSakuraChibiBody(
   return { headMesh: faceMesh };
 }
 
+// ============================================================================
+// 21. MỊ CƠ — The Nine-Tailed Fox (Dual-Form Human / Spirit Fox + Vĩ Hồ Đan)
+// ============================================================================
+function createMicoSakuraRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const cx = 128;
+  const cy = 128;
+
+  const halo = ctx.createRadialGradient(cx, cy, 24, cx, cy, 122);
+  halo.addColorStop(0, 'rgba(255, 241, 242, 0.14)');
+  halo.addColorStop(0.55, 'rgba(244, 114, 182, 0.24)');
+  halo.addColorStop(0.84, 'rgba(251, 191, 36, 0.34)');
+  halo.addColorStop(1, 'rgba(244, 114, 182, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.9)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(251, 207, 232, 0.85)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 5-petal sakura crest in center
+  ctx.strokeStyle = 'rgba(255, 241, 242, 0.9)';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.quadraticCurveTo(18, -32, 10, -56);
+    ctx.quadraticCurveTo(0, -48, -10, -56);
+    ctx.quadraticCurveTo(-18, -32, 0, -14);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 9 outer spirit dot markers representing the nine tails
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.95)';
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * 101, cy + Math.sin(a) * 101, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createFluffyFoxTail(
+  furMat: THREE.Material,
+  tipMat: THREE.Material,
+  length: number,
+  thickness: number,
+  arch: number
+): THREE.Group {
+  const tail = new THREE.Group();
+  const basePts = [
+    new THREE.Vector2(0.01, 0),
+    new THREE.Vector2(thickness * 0.58, length * 0.18),
+    new THREE.Vector2(thickness * 1.0, length * 0.45),
+    new THREE.Vector2(thickness * 0.78, length * 0.72),
+    new THREE.Vector2(thickness * 0.25, length * 0.94),
+    new THREE.Vector2(0.005, length),
+  ];
+  const baseGeo = new THREE.LatheGeometry(basePts, 10);
+  // Subtle organic curve along -Z so tails fan gracefully backwards
+  const pos = baseGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const u = Math.min(1, Math.max(0, y / Math.max(0.01, length)));
+    pos.setZ(i, pos.getZ(i) - Math.sin(u * Math.PI * 0.92) * arch);
+    pos.setY(i, y + u * arch * 0.14);
+  }
+  baseGeo.computeVertexNormals();
+  const body = new THREE.Mesh(baseGeo, furMat);
+  tail.add(body);
+
+  // Soft pastel blush tip puff at distal end of each fox tail
+  const tipGeo = new THREE.ConeGeometry(thickness * 0.62, length * 0.34, 9);
+  const tip = new THREE.Mesh(tipGeo, tipMat);
+  tip.position.set(0, length * 0.86 + arch * 0.12, -arch * 0.36);
+  tip.rotation.x = -0.35;
+  tail.add(tip);
+
+  return tail;
+}
+
+function createMicoSpiritFoxForm(
+  furMat: THREE.Material,
+  tipMat: THREE.Material,
+  glowPinkMat: THREE.Material,
+  goldMat: THREE.Material,
+  eyeMat: THREE.Material
+): THREE.Group {
+  const fox = new THREE.Group();
+  fox.name = 'mico_fox_form';
+
+  const bodyRoot = new THREE.Group();
+  bodyRoot.position.y = 0.56;
+  fox.add(bodyRoot);
+
+  // Sleek arched torso
+  const torsoPts = [
+    new THREE.Vector2(0.005, -0.44),
+    new THREE.Vector2(0.18, -0.32),
+    new THREE.Vector2(0.22, -0.08),
+    new THREE.Vector2(0.19, 0.14),
+    new THREE.Vector2(0.25, 0.32),
+    new THREE.Vector2(0.16, 0.44),
+    new THREE.Vector2(0.005, 0.48),
+  ];
+  const torsoGeo = new THREE.LatheGeometry(torsoPts, 14);
+  torsoGeo.rotateX(Math.PI / 2);
+  const torso = new THREE.Mesh(torsoGeo, furMat);
+  torso.scale.set(0.95, 1.0, 1.02);
+  bodyRoot.add(torso);
+
+  // Fluffy chest ruff collar + crimson-gold spirit ribbon
+  const ruff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), furMat);
+  ruff.position.set(0, 0.04, 0.32);
+  ruff.scale.set(1.05, 1.08, 0.92);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.026, 8, 18), glowPinkMat);
+  collar.rotation.x = Math.PI / 2 + 0.35;
+  collar.position.set(0, 0.14, 0.34);
+  const bell = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), goldMat);
+  bell.position.set(0, 0.04, 0.51);
+  bodyRoot.add(ruff, collar, bell);
+
+  // Sculpted Fox Head with tapered snout, glowing lavender spirit eyes & pink-tipped ears
+  const head = new THREE.Group();
+  head.position.set(0, 0.34, 0.48);
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), furMat);
+  cranium.scale.set(1.06, 0.92, 1.08);
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 10), furMat);
+  snout.rotation.x = Math.PI / 2 + 0.1;
+  snout.position.set(0, -0.04, 0.24);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), tipMat);
+  nose.position.set(0, -0.045, 0.37);
+  const foreheadMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), glowPinkMat);
+  foreheadMark.scale.set(0.7, 1.25, 0.5);
+  foreheadMark.position.set(0, 0.11, 0.19);
+  head.add(cranium, snout, nose, foreheadMark);
+
+  for (const side of [-1, 1] as const) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), eyeMat);
+    eye.scale.set(0.85, 0.62, 1.0);
+    eye.position.set(side * 0.095, 0.025, 0.175);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.27, 8), furMat);
+    ear.position.set(side * 0.13, 0.24, -0.03);
+    ear.rotation.set(-0.2, side * 0.25, side * -0.26);
+    const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.13, 7), tipMat);
+    earTip.position.set(side * 0.16, 0.31, -0.05);
+    earTip.rotation.set(-0.2, side * 0.25, side * -0.26);
+    head.add(ear, earTip, eye);
+  }
+  bodyRoot.add(head);
+
+  // Articulated Quadruped Legs with delicate blush paws
+  const legSpecs: Array<[number, number, number]> = [
+    [-0.14, -0.04, 0.27],
+    [0.14, -0.04, 0.27],
+    [-0.15, -0.02, -0.28],
+    [0.15, -0.02, -0.28],
+  ];
+  for (const [lx, ly, lz] of legSpecs) {
+    const leg = new THREE.Group();
+    leg.position.set(lx, ly, lz);
+    const thigh = createSculptedLimbSegment(0.068, 0.044, 0.44, furMat);
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), tipMat);
+    paw.scale.set(1.0, 0.65, 1.35);
+    paw.position.set(0, -0.46, 0.03);
+    leg.add(thigh, paw);
+    bodyRoot.add(leg);
+  }
+
+  // Radiant Nine-Tailed Fan behind Fox Form
+  const foxTails = new THREE.Group();
+  foxTails.name = 'mico_fox_tails';
+  foxTails.position.set(0, 0.1, -0.36);
+  for (let i = 0; i < 9; i++) {
+    const u = (i - 4) / 4; // -1..1
+    const tail = createFluffyFoxTail(furMat, tipMat, 0.86 - Math.abs(u) * 0.14, 0.11, 0.28);
+    tail.rotation.set(-0.78 - Math.abs(u) * 0.22, u * 0.42, u * -0.82);
+    foxTails.add(tail);
+  }
+  bodyRoot.add(foxTails);
+
+  // Swirling pink spirit-flame aura halo around Fox Form
+  const auraRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.028, 8, 28), glowPinkMat);
+  auraRing.rotation.x = Math.PI / 2 - 0.18;
+  auraRing.position.set(0, 0.06, -0.08);
+  bodyRoot.add(auraRing);
+
+  return fox;
+}
+
+export function buildMicoChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const silkPinkMat = new THREE.MeshStandardMaterial({
+    color: 0xfbcfe8,
+    roughness: 0.42,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+  });
+  const deepRoseMat = new THREE.MeshStandardMaterial({
+    color: 0xbe185d,
+    roughness: 0.48,
+    metalness: 0.06,
+  });
+  const blushTipMat = new THREE.MeshStandardMaterial({
+    color: 0xf9a8d4,
+    roughness: 0.56,
+    metalness: 0.02,
+  });
+  const tailWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xfffafb,
+    roughness: 0.52,
+    metalness: 0.02,
+  });
+  const jadeMat = new THREE.MeshStandardMaterial({
+    color: 0x34d399,
+    emissive: new THREE.Color(0x10b981),
+    emissiveIntensity: 0.32,
+    roughness: 0.16,
+    metalness: 0.25,
+  });
+  const orbCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xfff7ed,
+    transparent: true,
+    opacity: 0.96,
+  });
+  const orbAuroraMat = new THREE.MeshBasicMaterial({
+    color: 0xf472b6,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const orbCyanRibbonMat = new THREE.MeshBasicMaterial({
+    color: 0x67e8f9,
+    transparent: true,
+    opacity: 0.68,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const foxEyeMat = new THREE.MeshBasicMaterial({ color: 0x818cf8 });
+
+  // 1. Pelvis, Crimson-Pink Obi Sash, Bow & Layered Nghê Thường Split Skirt
+  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.16, 16), mats.whiteFabric);
+  hipBase.position.y = 0.04;
+  const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.196, 0.206, 0.095, 18), deepRoseMat);
+  obi.position.y = 0.085;
+  const obiTrim = new THREE.Mesh(new THREE.TorusGeometry(0.204, 0.013, 6, 20), mats.trimGold);
+  obiTrim.rotation.x = Math.PI / 2;
+  obiTrim.position.y = 0.125;
+  const waistBow = createRibbonBow(silkPinkMat, 0.72);
+  waistBow.position.set(0, 0.095, 0.205);
+  const waistGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), mats.emissiveAccent);
+  waistGem.position.set(0, 0.095, 0.235);
+  pelvis.add(hipBase, obi, obiTrim, waistBow, waistGem);
+
+  // Jade pendant tassel hanging from left waist
+  const jadeCord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), jadeMat);
+  jadeCord.position.set(-0.14, -0.04, 0.185);
+  const jadeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), jadeMat);
+  jadeOrb.position.set(-0.14, -0.11, 0.19);
+  const jadeRing = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.008, 6, 16), mats.trimGold);
+  jadeRing.position.set(-0.14, -0.11, 0.19);
+  pelvis.add(jadeCord, jadeOrb, jadeRing);
+
+  // Flowing Nghê Thường side silk skirts
+  for (const side of [-1, 1] as const) {
+    const skirtPanel = new THREE.Group();
+    skirtPanel.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    skirtPanel.position.set(side * 0.14, 0.04, -0.04);
+    const panel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.26, 0.48, 10, 1, true, 0, Math.PI * 0.92), silkPinkMat);
+    panel.position.y = -0.22;
+    panel.rotation.y = side === -1 ? -Math.PI * 0.6 : Math.PI * 0.12;
+    const goldHem = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 16, Math.PI * 0.9), mats.trimGold);
+    goldHem.rotation.x = Math.PI / 2;
+    goldHem.rotation.z = side === -1 ? -Math.PI * 0.6 : Math.PI * 0.12;
+    goldHem.position.y = -0.45;
+    skirtPanel.add(panel, goldHem);
+    pelvis.add(skirtPanel);
+    if (side === -1) joints.cloakL = skirtPanel;
+    else joints.cloakR = skirtPanel;
+  }
+
+  // 2. Nine Fluffy Layered White-to-Pink Silk Fox Tails behind pelvis
+  const humanTails = new THREE.Group();
+  humanTails.name = 'mico_human_tails';
+  humanTails.position.set(0, 0.08, -0.2);
+  for (let i = 0; i < 9; i++) {
+    const u = (i - 4) / 4; // -1..1
+    const tail = createFluffyFoxTail(tailWhiteMat, blushTipMat, 0.88 - Math.abs(u) * 0.14, 0.125, 0.24);
+    tail.rotation.set(-0.52 - Math.abs(u) * 0.18, u * 0.28, u * -0.96);
+    humanTails.add(tail);
+  }
+  pelvis.add(humanTails);
+
+  // 3. Nghê Thường Pastel Silk Torso & Collar
+  const torsoGrp = createContouredTorso(silkPinkMat, mats.skin, mats.whiteFabric, true);
+  torso.add(torsoGrp);
+  const collarGold = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 6, 16), mats.trimGold);
+  collarGold.rotation.x = Math.PI / 2 + 0.16;
+  collarGold.position.set(0, 0.42, 0.04);
+  torso.add(collarGold);
+
+  // Flowing translucent shoulder silk ribbon shawl
+  const shawlPts = [
+    new THREE.Vector3(-0.34, 0.22, 0.08),
+    new THREE.Vector3(-0.24, 0.44, -0.14),
+    new THREE.Vector3(0, 0.52, -0.26),
+    new THREE.Vector3(0.24, 0.44, -0.14),
+    new THREE.Vector3(0.34, 0.22, 0.08),
+  ];
+  const shawl = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(shawlPts), 20, 0.028, 6, false),
+    silkPinkMat
+  );
+  torso.add(shawl);
+
+  // 4. Sculpted Head, Long Flowing Dark Hair, Black Fox Ears & Sakura Hair Ribbon
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.06, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  // Black Fox Ears with soft blush inner fur
+  for (const side of [-1, 1] as const) {
+    const earGrp = new THREE.Group();
+    earGrp.position.set(side * 0.22, 0.62, -0.02);
+    earGrp.rotation.set(-0.08, side * 0.18, side * -0.32);
+    const outerEar = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 8), mats.hair);
+    outerEar.position.y = 0.14;
+    const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.23, 7), blushTipMat);
+    innerEar.position.set(0, 0.12, 0.048);
+    earGrp.add(outerEar, innerEar);
+    headGroup.add(earGrp);
+  }
+
+  // Sakura Blossom Hair Ornament & Flowing Pink Ribbon
+  const sakuraBow = createRibbonBow(silkPinkMat, 0.52);
+  sakuraBow.position.set(-0.24, 0.58, 0.02);
+  sakuraBow.rotation.set(0.1, -0.5, 0.4);
+  const hairGem = new THREE.Mesh(new THREE.DodecahedronGeometry(0.052, 0), mats.emissiveAccent);
+  hairGem.position.set(-0.24, 0.58, 0.05);
+  headGroup.add(sakuraBow, hairGem);
+
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  hairTail.position.set(0, 0.3, -0.31);
+  for (const [hx, hw, hl, rz] of [
+    [-0.19, 0.13, 0.62, -0.14],
+    [0, 0.18, 0.72, 0],
+    [0.19, 0.13, 0.62, 0.14],
+  ]) {
+    const lock = createCurvedHairSpike(hw, hl, 0.08, rz * 0.16, -0.08, mats.hair);
+    lock.position.set(hx, -0.28, -0.03);
+    lock.rotation.set(Math.PI - 0.12, 0, rz);
+    hairTail.add(lock);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 5. Flowing Wide Silk Bell-Sleeves + Floating Iridescent Vĩ Hồ Đan Spirit Orb above Right Palm
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), silkPinkMat));
+    armGrp.add(createSculptedLimbSegment(0.055, 0.048, 0.21, silkPinkMat));
+    const bellSleeve = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.27, 12, 1, true), silkPinkMat);
+    bellSleeve.position.y = -0.13;
+    const sleeveTrim = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.01, 6, 16), mats.trimGold);
+    sleeveTrim.rotation.x = Math.PI / 2;
+    sleeveTrim.position.y = -0.26;
+    fGrp.add(bellSleeve, sleeveTrim);
+
+    const hand = createSculptedHand(mats.skin, mats.trimGold, side, false);
+    hand.position.y = -0.195;
+    fGrp.add(hand);
+
+    if (side === 1) {
+      // Vĩ Hồ Đan — Floating Iridescent Spirit Orb + Swirling Aurora Ribbons
+      const orbPivot = new THREE.Group();
+      orbPivot.name = 'mico_orb_pivot';
+      orbPivot.position.set(0.08, -0.02, 0.26);
+
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 16), orbCoreMat);
+      const innerGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.195, 14, 12),
+        new THREE.MeshBasicMaterial({
+          color: 0xf9a8d4,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+        })
+      );
+      const ringPink = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.018, 8, 28), orbAuroraMat);
+      ringPink.rotation.set(Math.PI * 0.38, 0.4, 0.25);
+      const ringCyan = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.014, 8, 28), orbCyanRibbonMat);
+      ringCyan.rotation.set(-Math.PI * 0.32, 0.8, -0.45);
+      const starHalo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.008, 6, 28), mats.trimGold);
+      starHalo.rotation.x = Math.PI / 2;
+
+      orbPivot.add(core, innerGlow, ringPink, ringCyan, starHalo);
+      hand.add(orbPivot);
+    }
+  }
+
+  // 6. Slender Legs + Soft Pink & White Embroidered Silk Boots
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mats.skin));
+    legGrp.add(createSculptedLimbSegment(0.068, 0.056, 0.24, mats.skin));
+    shinGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), mats.skin));
+    const boot = createSculptedChibiBoot(mats.whiteFabric, blushTipMat, mats.trimGold, 0.17);
+    boot.position.y = -0.025;
+    shinGrp.add(boot);
+  }
+
+  // 7. Sibling Attachments on bodyRoot: Trận Pháp Anh Đào (Rune Circle) + Dạng Cáo (Spirit Fox Form)
+  if (pelvis.parent) {
+    const runeTex = createMicoSakuraRuneTexture();
+    const runeMat = new THREE.MeshBasicMaterial({
+      map: runeTex ?? undefined,
+      color: runeTex ? 0xffffff : 0xf472b6,
+      transparent: true,
+      opacity: runeTex ? 0.82 : 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const runeRing = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.72), runeMat);
+    runeRing.name = 'mico_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.062;
+    pelvis.parent.add(runeRing);
+
+    const foxForm = createMicoSpiritFoxForm(
+      tailWhiteMat,
+      blushTipMat,
+      orbAuroraMat,
+      mats.trimGold,
+      foxEyeMat
+    );
+    foxForm.visible = false;
+    pelvis.parent.add(foxForm);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// =============================================================================
+// 22. FISHAL — Dark Raven Mage (Sách Ma Pháp Ký Tự I & Quạ Đen Linh Hồn)
+// =============================================================================
+function createFishalRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 120);
+  glow.addColorStop(0, 'rgba(168, 85, 247, 0.42)');
+  glow.addColorStop(0.55, 'rgba(126, 34, 206, 0.22)');
+  glow.addColorStop(1, 'rgba(30, 22, 46, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(216, 180, 254, 0.92)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+  ctx.lineWidth = 2;
+  for (let p = 0; p < 2; p++) {
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + (p * Math.PI) / 4;
+      const x = cx + Math.cos(a) * 86;
+      const y = cy + Math.sin(a) * 86;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Stylized Raven Eye center glyph
+  ctx.strokeStyle = 'rgba(243, 232, 255, 0.95)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 34, cy);
+  ctx.quadraticCurveTo(cx, cy - 22, cx + 34, cy);
+  ctx.quadraticCurveTo(cx, cy + 22, cx - 34, cy);
+  ctx.stroke();
+  ctx.fillStyle = '#c084fc';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f0a1a';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 3.2, 8.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createFishalRavenCompanion(
+  featherMat: THREE.Material,
+  darkSheenMat: THREE.Material,
+  beakMat: THREE.Material,
+  eyeGlowMat: THREE.Material
+): THREE.Group {
+  const raven = new THREE.Group();
+  raven.name = 'fishal_raven_pivot';
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), featherMat);
+  body.scale.set(0.88, 0.78, 1.48);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), darkSheenMat);
+  chest.position.set(0, -0.02, 0.08);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), featherMat);
+  head.position.set(0, 0.075, 0.145);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.1, 6), beakMat);
+  beak.rotation.x = Math.PI / 2 + 0.12;
+  beak.position.set(0, 0.068, 0.24);
+  raven.add(body, chest, head, beak);
+
+  for (const s of [-1, 1] as const) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), eyeGlowMat);
+    eye.position.set(s * 0.044, 0.088, 0.188);
+    raven.add(eye);
+  }
+
+  const tailGrp = new THREE.Group();
+  tailGrp.position.set(0, -0.01, -0.15);
+  for (let i = -1; i <= 1; i++) {
+    const tf = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.22, 6), featherMat);
+    tf.scale.set(1.0, 1.0, 0.25);
+    tf.rotation.set(-Math.PI / 2 + 0.22, i * 0.24, 0);
+    tf.position.set(i * 0.032, 0, -0.09);
+    tailGrp.add(tf);
+  }
+  raven.add(tailGrp);
+
+  for (const side of [-1, 1] as const) {
+    const wing = new THREE.Group();
+    wing.name = side === -1 ? 'fishal_raven_wingL' : 'fishal_raven_wingR';
+    wing.position.set(side * 0.08, 0.04, 0.02);
+
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.15), darkSheenMat);
+    inner.position.set(side * 0.12, 0.01, -0.01);
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 6), featherMat);
+    outer.scale.set(0.32, 1.0, 1.0);
+    outer.rotation.z = side * -Math.PI * 0.56;
+    outer.rotation.y = side * -0.18;
+    outer.position.set(side * 0.28, 0.03, -0.04);
+    wing.add(inner, outer);
+
+    for (let f = 0; f < 3; f++) {
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.18, 5), featherMat);
+      tip.scale.set(0.3, 1.0, 1.0);
+      tip.rotation.z = side * (-Math.PI * 0.58 - f * 0.16);
+      tip.rotation.x = 0.25 + f * 0.1;
+      tip.position.set(side * (0.24 + f * 0.055), 0.01 - f * 0.015, -0.09 - f * 0.025);
+      wing.add(tip);
+    }
+    raven.add(wing);
+  }
+
+  return raven;
+}
+
+export function buildFishalChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x161224, roughness: 0.45, metalness: 0.15 });
+  const royalPlumMat = new THREE.MeshStandardMaterial({ color: 0x2e1f47, roughness: 0.48, metalness: 0.12, side: THREE.DoubleSide });
+  const deepVioletMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.42, metalness: 0.16 });
+  const featherSheenMat = new THREE.MeshStandardMaterial({
+    color: 0x241c3d,
+    emissive: new THREE.Color(0x3b0764),
+    emissiveIntensity: 0.28,
+    roughness: 0.36,
+    metalness: 0.24,
+    side: THREE.DoubleSide,
+  });
+  const tightsMat = new THREE.MeshStandardMaterial({ color: 0x241e33, roughness: 0.56, metalness: 0.08 });
+  const leatherDarkMat = new THREE.MeshStandardMaterial({ color: 0x1c1726, roughness: 0.42, metalness: 0.22 });
+  const runeGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xc084fc,
+    transparent: true,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const pageMat = new THREE.MeshStandardMaterial({
+    color: 0xf5f0ff,
+    emissive: new THREE.Color(0x7e22ce),
+    emissiveIntensity: 0.22,
+    roughness: 0.52,
+  });
+  const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe });
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0x2c2838, roughness: 0.38, metalness: 0.25 });
+
+  // 1. Pelvis, Gold-Filigree Corset Belt & High-Slit Gothic Skirt Panels
+  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.16, 16), obsidianMat);
+  hipBase.position.y = 0.04;
+  const waistTrim = new THREE.Mesh(new THREE.TorusGeometry(0.198, 0.015, 6, 20), mats.trimGold);
+  waistTrim.rotation.x = Math.PI / 2;
+  waistTrim.position.y = 0.115;
+  const buckleGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), eyeGlowMat);
+  buckleGem.position.set(0, 0.095, 0.212);
+  pelvis.add(hipBase, waistTrim, buckleGem);
+
+  for (const side of [-1, 1] as const) {
+    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.008, 6, 16, Math.PI * 0.9), mats.trimGold);
+    chain.rotation.set(0.32, side * 0.45, Math.PI);
+    chain.position.set(side * 0.13, 0.04, 0.14);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.025, 0), runeGlowMat);
+    gem.position.set(side * 0.17, -0.05, 0.16);
+    pelvis.add(chain, gem);
+  }
+
+  for (const side of [-1, 1] as const) {
+    const skirtPanel = new THREE.Group();
+    skirtPanel.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    skirtPanel.position.set(side * 0.14, 0.05, -0.04);
+    const panel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.27, 0.52, 10, 1, true, 0, Math.PI * 0.98),
+      royalPlumMat
+    );
+    panel.position.y = -0.24;
+    panel.rotation.y = side === -1 ? -Math.PI * 0.65 : Math.PI * 0.16;
+    const goldHem = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.013, 6, 16, Math.PI * 0.95), mats.trimGold);
+    goldHem.rotation.x = Math.PI / 2;
+    goldHem.rotation.z = side === -1 ? -Math.PI * 0.65 : Math.PI * 0.16;
+    goldHem.position.y = -0.49;
+    skirtPanel.add(panel, goldHem);
+    pelvis.add(skirtPanel);
+    if (side === -1) joints.cloakL = skirtPanel;
+    else joints.cloakR = skirtPanel;
+  }
+
+  // 2. Torso: Embroidered Gothic Corset, Raven Feather Mantle & Winged Cloak
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.155, 0.3, 14), obsidianMat);
+  bodice.position.y = 0.16;
+  const corsetV = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.132, 0.22, 12), deepVioletMat);
+  corsetV.position.set(0, 0.14, 0.032);
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), eyeGlowMat);
+  chestGem.position.set(0, 0.25, 0.168);
+  const collarTrim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.014, 6, 18), mats.trimGold);
+  collarTrim.rotation.x = Math.PI / 2;
+  collarTrim.position.y = 0.305;
+  torso.add(bodice, corsetV, chestGem, collarTrim);
+
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.17, 6), featherSheenMat);
+    plume.scale.set(0.65, 1.0, 0.38);
+    plume.position.set(Math.cos(ang) * 0.175, 0.295, Math.sin(ang) * 0.135);
+    plume.rotation.z = Math.cos(ang) * -0.82;
+    plume.rotation.x = Math.sin(ang) * 0.65;
+    torso.add(plume);
+  }
+
+  for (const side of [-1, 1] as const) {
+    const capeWing = new THREE.Group();
+    capeWing.name = side === -1 ? 'fishal_cloak_wingL' : 'fishal_cloak_wingR';
+    capeWing.position.set(side * 0.14, 0.27, -0.14);
+
+    for (let f = 0; f < 5; f++) {
+      const feather = new THREE.Mesh(
+        new THREE.ConeGeometry(0.072 - f * 0.008, 0.56 + (4 - f) * 0.08, 6),
+        f % 2 === 0 ? obsidianMat : featherSheenMat
+      );
+      feather.scale.set(0.85, 1.0, 0.22);
+      feather.position.set(side * (0.14 + f * 0.075), -0.16 - f * 0.06, -0.08 - f * 0.03);
+      feather.rotation.set(0.28 + f * 0.05, side * -0.25, side * (0.48 + f * 0.16));
+      capeWing.add(feather);
+    }
+    torso.add(capeWing);
+  }
+
+  // 3. Sculpted Head, Obsidian Updo Hair, Wavy Locks & Trâm Cài Mắt Quạ Đen
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.06, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), mats.hair);
+  bun.position.set(0, 0.34, -0.17);
+  const bunCrown = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.016, 6, 20), mats.trimGold);
+  bunCrown.rotation.x = Math.PI * 0.36;
+  bunCrown.position.set(0, 0.32, -0.13);
+  headGroup.add(bun, bunCrown);
+
+  // Trâm Cài Mắt Quạ Đen hairpin
+  const pinStick = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.006, 0.32, 6), mats.trimGold);
+  pinStick.rotation.z = -0.68;
+  pinStick.position.set(-0.14, 0.37, -0.12);
+  const pinEyeRing = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 6, 14), mats.trimGold);
+  pinEyeRing.position.set(-0.24, 0.44, -0.12);
+  const pinEyeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.025, 0), eyeGlowMat);
+  pinEyeGem.position.set(-0.24, 0.44, -0.115);
+  headGroup.add(pinStick, pinEyeRing, pinEyeGem);
+
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  hairTail.position.set(0, 0.3, -0.31);
+  for (const [hx, hw, hl, rz] of [
+    [-0.19, 0.13, 0.62, -0.14],
+    [0, 0.18, 0.72, 0],
+    [0.19, 0.13, 0.62, 0.14],
+  ]) {
+    const spike = createCurvedHairSpike(hw, hl, 0.08, rz * 0.16, -0.08, mats.hair);
+    spike.position.set(hx, -0.28, -0.03);
+    spike.rotation.set(Math.PI - 0.12, 0, rz);
+    hairTail.add(spike);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 4. Arms, Long Lace Gloves & Sách Ma Pháp Ký Tự I
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), obsidianMat));
+    armGrp.add(createSculptedLimbSegment(0.052, 0.044, 0.21, obsidianMat));
+    const sleeveCuff = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.16, 10, 1, true), royalPlumMat);
+    sleeveCuff.position.y = -0.07;
+    const goldWrist = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 6, 14), mats.trimGold);
+    goldWrist.rotation.x = Math.PI / 2;
+    goldWrist.position.y = -0.15;
+    fGrp.add(sleeveCuff, goldWrist);
+
+    const glove = createSculptedHand(leatherDarkMat, mats.trimGold, side, false);
+    glove.position.y = -0.195;
+    fGrp.add(glove);
+
+    if (side === 1) {
+      const bookPivot = new THREE.Group();
+      bookPivot.name = 'fishal_grimoire_pivot';
+      bookPivot.position.set(0.08, 0.04, 0.26);
+      bookPivot.rotation.set(-0.32, -0.35, 0.12);
+
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.28), obsidianMat);
+      const coverL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.26), deepVioletMat);
+      coverL.position.set(-0.095, 0.025, 0);
+      coverL.rotation.z = -0.28;
+      const coverR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.26), deepVioletMat);
+      coverR.position.set(0.095, 0.025, 0);
+      coverR.rotation.z = 0.28;
+
+      const pageL = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.018, 0.23), pageMat);
+      pageL.position.set(-0.09, 0.042, 0);
+      pageL.rotation.z = -0.28;
+      const pageR = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.018, 0.23), pageMat);
+      pageR.position.set(0.09, 0.042, 0);
+      pageR.rotation.z = 0.28;
+
+      const bookRune = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.125, 20), runeGlowMat);
+      bookRune.rotation.x = -Math.PI / 2;
+      bookRune.position.set(0, 0.16, 0.02);
+
+      const bookEye = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), eyeGlowMat);
+      bookEye.position.set(0, 0.165, 0.02);
+
+      bookPivot.add(spine, coverL, coverR, pageL, pageR, bookRune, bookEye);
+      glove.add(bookPivot);
+    } else {
+      const castOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 12, 10),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      castOrb.position.set(-0.04, -0.02, 0.12);
+      glove.add(castOrb);
+    }
+  }
+
+  // 5. Legs: Dark Sheer Tights & Tall Buckled Leather Boots
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), tightsMat));
+    legGrp.add(createSculptedLimbSegment(0.068, 0.056, 0.24, tightsMat));
+    shinGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), leatherDarkMat));
+    const boot = createSculptedChibiBoot(leatherDarkMat, royalPlumMat, mats.trimGold, 0.2);
+    boot.position.y = -0.025;
+    shinGrp.add(boot);
+  }
+
+  // 6. Companion Quạ Đen Linh Hồn, Orbiting Ancient Keys & Swirling Rune Ground Circle
+  const raven = createFishalRavenCompanion(obsidianMat, featherSheenMat, beakMat, eyeGlowMat);
+  raven.position.set(-0.56, 0.74, -0.04);
+  raven.rotation.y = 0.28;
+  torso.add(raven);
+
+  const keysPivot = new THREE.Group();
+  keysPivot.name = 'fishal_keys_pivot';
+  keysPivot.position.set(0, 0.18, 0);
+  for (let i = 0; i < 3; i++) {
+    const ang = (i * Math.PI * 2) / 3;
+    const key = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6), mats.trimGold);
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.009, 6, 12), mats.trimGold);
+    bow.position.y = 0.095;
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.018, 0.012), mats.trimGold);
+    tooth.position.set(0.02, -0.065, 0);
+    key.add(shaft, bow, tooth);
+    key.position.set(Math.cos(ang) * 0.56, (i - 1) * 0.12, Math.sin(ang) * 0.52);
+    key.rotation.set(0.25, ang, 0.35);
+    keysPivot.add(key);
+  }
+  torso.add(keysPivot);
+
+  if (pelvis.parent) {
+    const runeTex = createFishalRuneTexture();
+    const runeMat = new THREE.MeshBasicMaterial({
+      map: runeTex ?? undefined,
+      color: runeTex ? 0xffffff : 0xa855f7,
+      transparent: true,
+      opacity: runeTex ? 0.88 : 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const runeRing = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.78), runeMat);
+    runeRing.name = 'fishal_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.064;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// =============================================================================
+// 23. TARAA — Moon Clan Warrior (Búa Chiến Cổ Đại / Nhật Nguyệt Giao Hòa)
+// =============================================================================
+function createTaraaMoonRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const glow = ctx.createRadialGradient(cx, cy, 14, cx, cy, 118);
+  glow.addColorStop(0, 'rgba(52, 211, 153, 0.36)');
+  glow.addColorStop(0.55, 'rgba(16, 185, 129, 0.16)');
+  glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 98, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(217, 168, 78, 0.78)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Four cardinal tribal diamond crests
+  ctx.fillStyle = 'rgba(167, 243, 208, 0.9)';
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * 89, cy + Math.sin(a) * 89);
+    ctx.rotate(a + Math.PI / 4);
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.restore();
+  }
+
+  // Stylized Lunar Eclipse crescent inside ring
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.92)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 42, 0.35, Math.PI * 2 - 0.35);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createTaraaWarhammer(
+  stoneMat: THREE.Material,
+  bronzeMat: THREE.Material,
+  woodMat: THREE.Material,
+  leatherMat: THREE.Material,
+  runeMat: THREE.Material,
+  steelMat: THREE.Material
+): THREE.Group {
+  const hammer = new THREE.Group();
+  hammer.name = 'taraa_hammer_pivot';
+
+  // Long two-handed wrapped wooden shaft
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 1.48, 10), woodMat);
+  shaft.position.y = 0.28;
+  hammer.add(shaft);
+
+  // Leather grip wraps & pommel cap
+  for (const gy of [-0.28, -0.05, 0.18, 0.42]) {
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 6, 12), leatherMat);
+    wrap.rotation.x = Math.PI / 2;
+    wrap.position.y = gy;
+    hammer.add(wrap);
+  }
+  const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.044, 0.1, 8), bronzeMat);
+  pommel.position.y = -0.46;
+  const pommelGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), runeMat);
+  pommelGem.position.y = -0.52;
+  hammer.add(pommel, pommelGem);
+
+  // Glowing carved emerald runes circling neck of shaft
+  for (const ry of [0.64, 0.72]) {
+    const runeBand = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.01, 6, 12), runeMat);
+    runeBand.rotation.x = Math.PI / 2;
+    runeBand.position.y = ry;
+    hammer.add(runeBand);
+  }
+
+  // Massive carved-stone hammerhead (Búa Chiến Cổ Đại)
+  const headGrp = new THREE.Group();
+  headGrp.position.y = 0.94;
+  const coreBlock = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.36), stoneMat);
+  headGrp.add(coreBlock);
+
+  // Beveled stone striking faces & bronze collar straps
+  for (const side of [-1, 1] as const) {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.46, 0.4), stoneMat);
+    cap.position.x = side * 0.36;
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.385), bronzeMat);
+    strap.position.x = side * 0.24;
+    headGrp.add(cap, strap);
+  }
+
+  // Wicked steel spike on rear face + carved jade diamond rune cores on front/back
+  const spikeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.08, 6), bronzeMat);
+  spikeBase.rotation.z = -Math.PI / 2;
+  spikeBase.position.x = -0.44;
+  const spikeTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), steelMat);
+  spikeTip.rotation.z = Math.PI / 2;
+  spikeTip.position.x = -0.58;
+  headGrp.add(spikeBase, spikeTip);
+
+  for (const fz of [-1, 1] as const) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.03), bronzeMat);
+    frame.rotation.z = Math.PI / 4;
+    frame.position.set(0, 0, fz * 0.185);
+    const jadeCore = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.045), runeMat);
+    jadeCore.rotation.z = Math.PI / 4;
+    jadeCore.position.set(0, 0, fz * 0.195);
+    headGrp.add(frame, jadeCore);
+  }
+
+  // Glowing emerald rune crest on top of warhammer
+  const topStrip = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 0.08), runeMat);
+  topStrip.position.y = 0.215;
+  headGrp.add(topStrip);
+
+  hammer.add(headGrp);
+  return hammer;
+}
+
+export function buildTaraaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const tunicGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x36472c,
+    roughness: 0.62,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x8b673c,
+    roughness: 0.36,
+    metalness: 0.56,
+  });
+  const darkLeatherMat = new THREE.MeshStandardMaterial({
+    color: 0x3f2b1e,
+    roughness: 0.58,
+    metalness: 0.12,
+  });
+  const pantsMat = new THREE.MeshStandardMaterial({
+    color: 0x2f2b26,
+    roughness: 0.68,
+    metalness: 0.04,
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: 0x767f7c,
+    roughness: 0.82,
+    metalness: 0.12,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0xaab4b8,
+    roughness: 0.28,
+    metalness: 0.72,
+  });
+  const woodMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3c24,
+    roughness: 0.72,
+    metalness: 0.06,
+  });
+  const featherCreamMat = new THREE.MeshStandardMaterial({
+    color: 0xe7dfd2,
+    roughness: 0.55,
+    side: THREE.DoubleSide,
+  });
+  const runeMat = new THREE.MeshBasicMaterial({
+    color: 0x34d399,
+    transparent: true,
+    opacity: 0.94,
+  });
+
+  // 1. Pelvis, Heavy Tribal Belt, Side Pouch & Hanging Cloth Tassets
+  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.215, 0.18, 16), pantsMat);
+  hipBase.position.y = 0.04;
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.218, 0.085, 16), darkLeatherMat);
+  belt.position.y = 0.1;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.04), bronzeMat);
+  buckle.position.set(0, 0.1, 0.215);
+  const frontLoin = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.42, 0.032), tunicGreenMat);
+  frontLoin.position.set(0, -0.14, 0.2);
+  const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.04, 0.042), bronzeMat);
+  frontTrim.position.set(0, -0.32, 0.2);
+  const frontRune = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.045), runeMat);
+  frontRune.rotation.z = Math.PI / 4;
+  frontRune.position.set(0, -0.14, 0.205);
+  const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 0.085), darkLeatherMat);
+  pouch.position.set(-0.22, 0.02, 0.08);
+  pelvis.add(hipBase, belt, buckle, frontLoin, frontTrim, frontRune, pouch);
+
+  for (const side of [-1, 1] as const) {
+    const tasset = new THREE.Group();
+    tasset.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    tasset.position.set(side * 0.18, 0.06, -0.02);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.042), tunicGreenMat);
+    flap.position.y = -0.16;
+    flap.rotation.z = side * -0.16;
+    const flapEdge = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.04, 0.052), bronzeMat);
+    flapEdge.position.set(side * 0.025, -0.32, 0);
+    tasset.add(flap, flapEdge);
+    pelvis.add(tasset);
+    if (side === -1) joints.cloakL = tasset;
+    else joints.cloakR = tasset;
+  }
+
+  // 2. Torso: Forest-Green Tunic, Antique Bronze Chestplate & Rounded Pauldrons
+  const chestTunic = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.175, 0.34, 16), tunicGreenMat);
+  chestTunic.position.y = 0.17;
+  const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.18, 0.24, 14), bronzeMat);
+  cuirass.position.set(0, 0.18, 0.018);
+  const crossStrapL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.032), darkLeatherMat);
+  crossStrapL.rotation.z = 0.62;
+  crossStrapL.position.set(0, 0.19, 0.185);
+  const crossStrapR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.032), darkLeatherMat);
+  crossStrapR.rotation.z = -0.62;
+  crossStrapR.position.set(0, 0.19, 0.185);
+  const chestRune = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), runeMat);
+  chestRune.position.set(0, 0.25, 0.2);
+  torso.add(chestTunic, cuirass, crossStrapL, crossStrapR, chestRune);
+
+  // Heavy layered bronze shoulder pauldrons
+  for (const side of [-1, 1] as const) {
+    const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), bronzeMat);
+    pauldron.position.set(side * 0.23, 0.29, 0);
+    pauldron.rotation.z = side * -0.45;
+    const pauldronTrim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 6, 16), mats.trimGold);
+    pauldronTrim.rotation.x = Math.PI / 2;
+    pauldronTrim.rotation.y = side * -0.45;
+    pauldronTrim.position.set(side * 0.235, 0.26, 0);
+    torso.add(pauldron, pauldronTrim);
+  }
+
+  // 3. Sculpted Head, Tousled Chestnut Hair & Tribal Feather Braid (Bím tóc lông vũ bộ lạc)
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.08, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  // Wild spiky top warrior crown hair
+  for (const [sx, sy, sz, rz] of [
+    [-0.18, 0.56, 0.02, 0.42],
+    [0.0, 0.62, -0.02, 0.0],
+    [0.18, 0.56, 0.02, -0.42],
+  ]) {
+    const tuft = createCurvedHairSpike(0.12, 0.3, 0.07, rz * 0.15, -0.06, mats.hair);
+    tuft.position.set(sx, sy, sz);
+    tuft.rotation.set(0.25, 0, rz);
+    headGroup.add(tuft);
+  }
+
+  // Side tribal braid with cream feather dangling behind right ear
+  const braidTail = new THREE.Group();
+  braidTail.name = 'chibi_hairTail';
+  braidTail.position.set(0.24, 0.36, -0.22);
+  const braid = createCurvedHairSpike(0.068, 0.48, 0.065, 0.18, -0.05, mats.hair);
+  braid.position.set(0.06, -0.18, -0.02);
+  braid.rotation.set(Math.PI - 0.18, 0, 0.32);
+  const feather = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.24, 5), featherCreamMat);
+  feather.scale.set(0.9, 1.0, 0.24);
+  feather.position.set(0.16, -0.34, -0.04);
+  feather.rotation.set(0.22, 0.2, 0.68);
+  const featherTip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.1, 5), darkLeatherMat);
+  featherTip.scale.set(0.88, 1.0, 0.22);
+  featherTip.position.set(0.21, -0.42, -0.04);
+  featherTip.rotation.set(0.22, 0.2, 0.68);
+  braidTail.add(braid, feather, featherTip);
+  headGroup.add(braidTail);
+  joints.hairTail = braidTail;
+
+  // 4. Muscular Arms, Bronze/Leather Bracers & Massive Búa Chiến Cổ Đại
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mats.skin));
+    armGrp.add(createSculptedLimbSegment(0.068, 0.058, 0.22, mats.skin));
+    const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.058, 0.18, 10), bronzeMat);
+    bracer.position.y = -0.1;
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.011, 6, 14), darkLeatherMat);
+    strap.rotation.x = Math.PI / 2;
+    strap.position.y = -0.06;
+    fGrp.add(bracer, strap);
+
+    const hand = createSculptedHand(darkLeatherMat, bronzeMat, side, false);
+    hand.position.y = -0.2;
+    fGrp.add(hand);
+
+    if (side === 1) {
+      const hammer = createTaraaWarhammer(stoneMat, bronzeMat, woodMat, darkLeatherMat, runeMat, steelMat);
+      hammer.position.set(0.06, -0.04, 0.14);
+      hammer.rotation.set(Math.PI * 0.42, 0.2, -0.28);
+      hand.add(hammer);
+    }
+  }
+
+  // 5. Sturdy Trousers & Tall Strapped Warrior Boots
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.076, 10, 8), pantsMat));
+    legGrp.add(createSculptedLimbSegment(0.076, 0.064, 0.25, pantsMat));
+    shinGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), darkLeatherMat));
+    const boot = createSculptedChibiBoot(darkLeatherMat, bronzeMat, mats.trimGold, 0.21);
+    boot.position.y = -0.025;
+    shinGrp.add(boot);
+  }
+
+  // 6. Sibling Attachments: Lunar Rune Ground Circle & Toggleable Berserk Emerald Flame Aura
+  if (pelvis.parent) {
+    const runeTex = createTaraaMoonRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.82, 1.82),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0x34d399,
+        transparent: true,
+        opacity: runeTex ? 0.72 : 0.35,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'taraa_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.062;
+    pelvis.parent.add(runeRing);
+
+    const berserkAura = new THREE.Group();
+    berserkAura.name = 'taraa_berserk_aura';
+    berserkAura.visible = false;
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const goldFlameMat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.38,
+      wireframe: true,
+      depthWrite: false,
+    });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.15, 2.1, 14, 1, true), flameMat);
+    pillar.position.y = 1.05;
+    const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.065, 6, 24), goldFlameMat);
+    swirl.rotation.x = Math.PI / 2;
+    swirl.position.y = 0.9;
+    berserkAura.add(pillar, swirl);
+    pelvis.parent.add(berserkAura);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// =============================================================================
+// 24. PAYNA — Mystic Forest Centaur Advisor (Quyền Trượng Rừng Thiêng & Cú Linh Hồn)
+// =============================================================================
+
+function createPaynaForestRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, size * 0.48);
+  grad.addColorStop(0, 'rgba(52, 211, 153, 0.22)');
+  grad.addColorStop(0.58, 'rgba(134, 239, 172, 0.14)');
+  grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.9)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 206, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(217, 179, 98, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 182, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 8 sacred leaf petals around ring
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4;
+    ctx.save();
+    ctx.translate(cx + Math.cos(ang) * 194, cy + Math.sin(ang) * 194);
+    ctx.rotate(ang + Math.PI / 2);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(110, 231, 183, 0.92)' : 'rgba(253, 224, 71, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.quadraticCurveTo(9, 0, 0, 14);
+    ctx.quadraticCurveTo(-9, 0, 0, -14);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Inner sacred hexagram
+  ctx.strokeStyle = 'rgba(167, 243, 208, 0.58)';
+  ctx.lineWidth = 2;
+  for (let t = 0; t < 2; t++) {
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI * 2) / 3 + t * Math.PI - Math.PI / 2;
+      const x = cx + Math.cos(a) * 140;
+      const y = cy + Math.sin(a) * 140;
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createPaynaForestStaff(
+  woodMat: THREE.Material,
+  goldMat: THREE.Material,
+  leafMat: THREE.Material,
+  gemMat: THREE.Material
+): THREE.Group {
+  const staff = new THREE.Group();
+  staff.name = 'payna_staff_pivot';
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 1.85, 8), woodMat);
+  shaft.position.y = 0.08;
+  staff.add(shaft);
+
+  // Lower emerald tip ferrule
+  const bottomTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 6), gemMat);
+  bottomTip.rotation.x = Math.PI;
+  bottomTip.position.y = -0.88;
+  const bottomCollar = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.01, 6, 12), goldMat);
+  bottomCollar.rotation.x = Math.PI / 2;
+  bottomCollar.position.y = -0.78;
+  staff.add(bottomTip, bottomCollar);
+
+  // Twisted wooden crescent cradle at top + floating emerald forest gem
+  const cradleRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.026, 8, 18, Math.PI * 1.55), woodMat);
+  cradleRing.rotation.z = Math.PI * 0.72;
+  cradleRing.position.y = 1.05;
+  const goldWrap = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 6, 12), goldMat);
+  goldWrap.rotation.x = Math.PI / 2;
+  goldWrap.position.y = 0.89;
+  const gemCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), gemMat);
+  gemCore.scale.set(0.75, 1.25, 0.75);
+  gemCore.position.y = 1.05;
+  gemCore.name = 'payna_staff_gem';
+  staff.add(cradleRing, goldWrap, gemCore);
+
+  // Delicate leaves sprouting around the staff head
+  for (const [lx, ly, rz] of [
+    [-0.17, 1.06, 0.55],
+    [0.16, 1.12, -0.45],
+    [-0.12, 0.94, 0.85],
+  ] as const) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 5), leafMat);
+    leaf.position.set(lx, ly, 0.03);
+    leaf.rotation.z = rz;
+    staff.add(leaf);
+  }
+
+  return staff;
+}
+
+function createPaynaSpiritOwl(): THREE.Group {
+  const owl = new THREE.Group();
+  owl.name = 'payna_owl_pivot';
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xecfdf5,
+    emissive: 0x34d399,
+    emissiveIntensity: 0.48,
+    roughness: 0.35,
+  });
+  const featherTipMat = new THREE.MeshStandardMaterial({
+    color: 0x6ee7b7,
+    emissive: 0x10b981,
+    emissiveIntensity: 0.65,
+    roughness: 0.3,
+    side: THREE.DoubleSide,
+  });
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.4 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x059669 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), bodyMat);
+  body.scale.set(0.95, 1.15, 0.88);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), bodyMat);
+  head.position.set(0, 0.15, 0.02);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 5), beakMat);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 0.14, 0.13);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 5), featherTipMat);
+  tail.rotation.x = -Math.PI * 0.65;
+  tail.position.set(0, -0.11, -0.11);
+  owl.add(body, head, beak, tail);
+
+  for (const side of [-1, 1] as const) {
+    const earTuft = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.08, 4), featherTipMat);
+    earTuft.position.set(side * 0.07, 0.24, 0.02);
+    earTuft.rotation.z = side * -0.35;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
+    eye.position.set(side * 0.042, 0.16, 0.112);
+    owl.add(earTuft, eye);
+
+    const wing = new THREE.Group();
+    wing.name = side === -1 ? 'payna_owl_wingL' : 'payna_owl_wingR';
+    wing.position.set(side * 0.11, 0.06, -0.02);
+    const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.024, 0.16), featherTipMat);
+    wingBlade.position.x = side * 0.15;
+    wingBlade.rotation.y = side * -0.22;
+    const wingInner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.13), bodyMat);
+    wingInner.position.x = side * 0.09;
+    wing.add(wingBlade, wingInner);
+    owl.add(wing);
+  }
+
+  return owl;
+}
+
+export function buildPaynaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const deerFurMat = new THREE.MeshStandardMaterial({ color: 0xb97a45, roughness: 0.68, metalness: 0.02 });
+  const creamFurMat = new THREE.MeshStandardMaterial({ color: 0xf4e8d1, roughness: 0.65 });
+  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.52, metalness: 0.12 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.62 });
+  const forestGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x166534,
+    roughness: 0.45,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const whiteSilkMat = new THREE.MeshStandardMaterial({
+    color: 0xf8faf8,
+    roughness: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: 0x4ade80,
+    emissive: 0x16a34a,
+    emissiveIntensity: 0.28,
+    roughness: 0.38,
+    side: THREE.DoubleSide,
+  });
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    color: 0x86efac,
+    transparent: true,
+    opacity: 0.72,
+    roughness: 0.35,
+    side: THREE.DoubleSide,
+  });
+  const gemMat = new THREE.MeshBasicMaterial({
+    color: 0x34d399,
+    transparent: true,
+    opacity: 0.96,
+  });
+
+  // 1. Centaur Deer Hindquarters attached to pelvis (offset slightly higher to fit 4 graceful legs)
+  const centaurRoot = new THREE.Group();
+  centaurRoot.name = 'payna_centaur_body';
+  centaurRoot.position.set(0, 0.04, -0.06);
+  pelvis.add(centaurRoot);
+
+  const deerChest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), deerFurMat);
+  deerChest.scale.set(0.95, 0.88, 1.05);
+  deerChest.position.set(0, 0.0, 0.06);
+  const deerBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.48, 14), deerFurMat);
+  deerBarrel.rotation.x = Math.PI / 2;
+  deerBarrel.position.set(0, -0.02, -0.18);
+  const deerRump = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), deerFurMat);
+  deerRump.scale.set(0.96, 0.92, 1.0);
+  deerRump.position.set(0, -0.01, -0.4);
+  const deerBelly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), creamFurMat);
+  deerBelly.scale.set(0.9, 0.55, 1.55);
+  deerBelly.position.set(0, -0.14, -0.14);
+  // White fawn spots on back & flanks
+  for (const [sx, sy, sz] of [
+    [-0.18, 0.14, -0.24],
+    [0.18, 0.12, -0.3],
+    [-0.14, 0.17, -0.38],
+    [0.14, 0.16, -0.22],
+    [0, 0.21, -0.32],
+    [-0.16, 0.1, -0.46],
+  ] as const) {
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), creamFurMat);
+    spot.position.set(sx, sy, sz);
+    centaurRoot.add(spot);
+  }
+  // Cute fluffy fawn tail
+  const fawnTail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.2, 8), deerFurMat);
+  fawnTail.rotation.x = -Math.PI * 0.68;
+  fawnTail.position.set(0, 0.08, -0.62);
+  const fawnTailTip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), creamFurMat);
+  fawnTailTip.position.set(0, 0.13, -0.69);
+  centaurRoot.add(deerChest, deerBarrel, deerRump, deerBelly, fawnTail, fawnTailTip);
+
+  // Rear deer legs (left & right) directly on centaur hindquarters
+  for (const side of [-1, 1] as const) {
+    const rearLeg = new THREE.Group();
+    rearLeg.position.set(side * 0.16, -0.1, -0.42);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.052, 0.28, 10), deerFurMat);
+    thigh.position.y = -0.12;
+    thigh.rotation.x = -0.16;
+    const hock = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.24, 10), creamFurMat);
+    hock.position.set(0, -0.32, 0.03);
+    hock.rotation.x = 0.08;
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.07, 8), hoofMat);
+    hoof.position.set(0, -0.44, 0.02);
+    rearLeg.add(thigh, hock, hoof);
+    centaurRoot.add(rearLeg);
+  }
+
+  // Front deer legs wired into rig legL / legR joints so walk/run clips animate smoothly
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), deerFurMat));
+    legGrp.add(createSculptedLimbSegment(0.068, 0.046, 0.25, deerFurMat));
+    shinGrp.add(createSculptedLimbSegment(0.044, 0.034, 0.21, creamFurMat));
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.075, 8), hoofMat);
+    hoof.position.set(0, -0.22, 0.01);
+    shinGrp.add(hoof);
+  }
+
+  // Ornamental emerald & white waist sash draping over centaur front and sides
+  const frontTabard = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.44, 0.032), forestGreenMat);
+  frontTabard.position.set(0, -0.1, 0.24);
+  frontTabard.rotation.x = -0.22;
+  const frontGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.04, 0.04), mats.trimGold);
+  frontGoldTrim.position.set(0, -0.29, 0.28);
+  const hipBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.075, 16), mats.trimGold);
+  hipBelt.position.set(0, 0.12, 0.04);
+  pelvis.add(frontTabard, frontGoldTrim, hipBelt);
+
+  for (const side of [-1, 1] as const) {
+    const skirtDrape = new THREE.Group();
+    skirtDrape.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    skirtDrape.position.set(side * 0.19, 0.09, -0.02);
+    const whitePanel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.038), whiteSilkMat);
+    whitePanel.position.set(side * 0.04, -0.12, -0.04);
+    whitePanel.rotation.z = side * -0.45;
+    whitePanel.rotation.y = side * 0.4;
+    const goldEdge = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.03, 0.046), mats.trimGold);
+    goldEdge.position.set(side * 0.08, -0.24, -0.04);
+    goldEdge.rotation.z = side * -0.45;
+    goldEdge.rotation.y = side * 0.4;
+    const petalRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.018), ribbonMat);
+    petalRibbon.position.set(side * 0.18, -0.02, -0.34);
+    petalRibbon.rotation.set(0.55, side * -0.35, side * -0.32);
+    skirtDrape.add(whitePanel, goldEdge, petalRibbon);
+    pelvis.add(skirtDrape);
+    if (side === -1) joints.cloakL = skirtDrape;
+    else joints.cloakR = skirtDrape;
+  }
+
+  // 2. Human Torso: Emerald-White Forest Corset, Gold Filigree, Chest Gem
+  const corset = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.145, 0.32, 16), forestGreenMat);
+  corset.position.set(0, 0.18, 0.03);
+  const bodiceWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 0.14, 14), whiteSilkMat);
+  bodiceWhite.position.set(0, 0.27, 0.042);
+  const goldNeck = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 8, 18), mats.trimGold);
+  goldNeck.rotation.x = Math.PI / 2;
+  goldNeck.position.set(0, 0.34, 0.03);
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), gemMat);
+  chestGem.position.set(0, 0.26, 0.185);
+  torso.add(corset, bodiceWhite, goldNeck, chestGem);
+
+  // Flowing emerald translucent scarf ribbons behind shoulders
+  const scarfTrail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.2), ribbonMat);
+  scarfTrail.position.set(0, 0.28, -0.14);
+  torso.add(scarfTrail);
+
+  // 3. Arms + Golden Bracers + Right Hand holding Quyền Trượng Rừng Thiêng
+  const makeArm = (armGrp: THREE.Group, forearmGrp: THREE.Group, isRight: boolean) => {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), mats.skin));
+    armGrp.add(createSculptedLimbSegment(0.052, 0.042, 0.22, mats.skin));
+    const leafBand = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 12), leafMat);
+    leafBand.rotation.x = Math.PI / 2;
+    leafBand.position.y = -0.06;
+    armGrp.add(leafBand);
+
+    forearmGrp.add(createSculptedLimbSegment(0.042, 0.036, 0.2, mats.skin));
+    const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.1, 10), mats.trimGold);
+    bracer.position.y = -0.11;
+    forearmGrp.add(bracer);
+    const hand = createSculptedHand(mats.skin, mats.trimGold, isRight ? 1 : -1, false);
+    hand.position.y = -0.22;
+    forearmGrp.add(hand);
+
+    if (isRight) {
+      const staff = createPaynaForestStaff(woodMat, mats.trimGold, leafMat, gemMat);
+      staff.position.set(0.02, -0.2, 0.06);
+      staff.rotation.set(0.28, 0, -0.12);
+      forearmGrp.add(staff);
+    }
+  };
+  makeArm(armL, forearmL, false);
+  makeArm(armR, forearmR, true);
+
+  // 4. Sculpted Head, Emerald Hair, Elf Ears & Antler Crown
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.09, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  // Pointed elf ears
+  for (const side of [-1, 1] as const) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.17, 6), mats.skin);
+    ear.position.set(side * 0.29, 0.18, 0.0);
+    ear.rotation.z = side * -1.25;
+    headGroup.add(ear);
+  }
+
+  // Golden forehead circlet + central emerald jewel
+  const circlet = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.015, 6, 22, Math.PI * 1.1), mats.trimGold);
+  circlet.rotation.x = Math.PI / 2 - 0.14;
+  circlet.position.set(0, 0.3, 0.04);
+  const circletGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), gemMat);
+  circletGem.position.set(0, 0.28, 0.29);
+  headGroup.add(circlet, circletGem);
+
+  // Twin branching wooden antlers + leaf sprigs
+  for (const side of [-1, 1] as const) {
+    const antlerBase = new THREE.Group();
+    antlerBase.position.set(side * 0.15, 0.42, 0.02);
+    const mainBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.026, 0.32, 6), woodMat);
+    mainBeam.position.set(side * 0.08, 0.13, -0.02);
+    mainBeam.rotation.z = side * -0.48;
+    const tine1 = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.016, 0.15, 6), woodMat);
+    tine1.position.set(side * 0.09, 0.2, 0.03);
+    tine1.rotation.set(0.45, 0, side * 0.25);
+    const tine2 = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.12, 6), woodMat);
+    tine2.position.set(side * 0.17, 0.22, -0.02);
+    tine2.rotation.z = side * -0.15;
+    const antlerLeaf = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.1, 5), leafMat);
+    antlerLeaf.position.set(side * 0.11, 0.06, 0.06);
+    antlerLeaf.rotation.z = side * -0.75;
+    antlerBase.add(mainBeam, tine1, tine2, antlerLeaf);
+    headGroup.add(antlerBase);
+  }
+
+  // Flowing emerald hair tail wired into hairTail joint
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  hairTail.position.set(0, 0.18, -0.2);
+  for (let i = 0; i < 3; i++) {
+    const spike = createCurvedHairSpike(0.14 - i * 0.015, 0.56 + (i === 1 ? 0.1 : 0), 0.1, (i - 1) * 0.12, -0.12, mats.hair);
+    spike.position.set((i - 1) * 0.11, -0.02, -0.02);
+    hairTail.add(spike);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 5. Sibling Attachments: Spirit Owl Companion & Sacred Forest Ground Rune Circle
+  if (pelvis.parent) {
+    const owl = createPaynaSpiritOwl();
+    owl.position.set(-0.62, 1.85, 0.18);
+    pelvis.parent.add(owl);
+
+    const runeTex = createPaynaForestRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.92, 1.92),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0x34d399,
+        transparent: true,
+        opacity: runeTex ? 0.74 : 0.36,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'payna_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.058;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// =============================================================================
+// 25. ANNA — Fairy Princess of the Sea of Flowers (Đồng Hồ Cát Thời Gian)
+// =============================================================================
+
+function createAnnaClockRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, size * 0.48);
+  grad.addColorStop(0, 'rgba(253, 224, 71, 0.24)');
+  grad.addColorStop(0.55, 'rgba(244, 114, 182, 0.16)');
+  grad.addColorStop(1, 'rgba(134, 239, 172, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 206, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(249, 168, 212, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 176, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 12 Roman clock tick marks
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    const r0 = i % 3 === 0 ? 156 : 164;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(253, 224, 71, 0.95)' : 'rgba(255, 241, 242, 0.82)';
+    ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * 198, cy + Math.sin(a) * 198);
+    ctx.stroke();
+  }
+
+  // 6 blossom dots
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 + Math.PI / 6;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(244, 114, 182, 0.9)' : 'rgba(134, 239, 172, 0.9)';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * 124, cy + Math.sin(a) * 124, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createAnnaHourglass(goldMat: THREE.Material): THREE.Group {
+  const hg = new THREE.Group();
+  hg.name = 'anna_hourglass_pivot';
+
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    transparent: true,
+    opacity: 0.56,
+    roughness: 0.12,
+    metalness: 0.1,
+    depthWrite: false,
+  });
+  const sandMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.032, 14), goldMat);
+  capTop.position.y = 0.175;
+  const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.115, 0.032, 14), goldMat);
+  capBot.position.y = -0.175;
+
+  const bulbTop = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.16, 12), glassMat);
+  bulbTop.rotation.x = Math.PI;
+  bulbTop.position.y = 0.085;
+  const bulbBot = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.16, 12), glassMat);
+  bulbBot.position.y = -0.085;
+
+  const sandTop = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.085, 10), sandMat);
+  sandTop.rotation.x = Math.PI;
+  sandTop.position.y = 0.06;
+  const sandBot = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.095, 10), sandMat);
+  sandBot.position.y = -0.11;
+  const sandStream = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 6), sandMat);
+
+  hg.add(capTop, capBot, bulbTop, bulbBot, sandTop, sandBot, sandStream);
+
+  for (let i = 0; i < 3; i++) {
+    const ang = (i * Math.PI * 2) / 3;
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.34, 6), goldMat);
+    pillar.position.set(Math.cos(ang) * 0.1, 0, Math.sin(ang) * 0.1);
+    hg.add(pillar);
+  }
+  const starTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), sandMat);
+  starTop.position.y = 0.22;
+  hg.add(starTop);
+
+  return hg;
+}
+
+export function buildAnnaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const pinkSilkMat = new THREE.MeshStandardMaterial({
+    color: 0xf9a8d4,
+    roughness: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const mintTulleMat = new THREE.MeshStandardMaterial({
+    color: 0xbbf7d0,
+    roughness: 0.38,
+    side: THREE.DoubleSide,
+  });
+  const creamFrillMat = new THREE.MeshStandardMaterial({
+    color: 0xfffafb,
+    roughness: 0.4,
+    side: THREE.DoubleSide,
+  });
+  const flowerMat = new THREE.MeshBasicMaterial({ color: 0xfbcfe8 });
+  const leafRibbonMat = new THREE.MeshStandardMaterial({
+    color: 0x86efac,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+  });
+
+  // 1. Layered Flower-Petal Fairy Skirt
+  const innerSkirt = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.36, 16, 1, true), mintTulleMat);
+  innerSkirt.position.y = -0.02;
+  const frillHem = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.036, 6, 20), creamFrillMat);
+  frillHem.rotation.x = Math.PI / 2;
+  frillHem.position.y = -0.18;
+  pelvis.add(innerSkirt, frillHem);
+
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.024), pinkSilkMat);
+    petal.position.set(Math.sin(a) * 0.22, -0.02, Math.cos(a) * 0.22);
+    petal.rotation.set(Math.cos(a) * -0.45, a, Math.sin(a) * 0.45);
+    pelvis.add(petal);
+  }
+
+  for (const side of [-1, 1] as const) {
+    const ribbon = new THREE.Group();
+    ribbon.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    ribbon.position.set(side * 0.16, 0.02, -0.14);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.018), leafRibbonMat);
+    tail.position.set(side * 0.08, -0.22, -0.08);
+    tail.rotation.set(0.45, side * -0.3, side * -0.28);
+    ribbon.add(tail);
+    pelvis.add(ribbon);
+    if (side === -1) joints.cloakL = ribbon;
+    else joints.cloakR = ribbon;
+  }
+
+  // 2. Torso: Pastel Pink Flower Bodice + Gold Trim + Iridescent Butterfly Wings
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 0.3, 14), pinkSilkMat);
+  bodice.position.y = 0.16;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 16), creamFrillMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.31;
+  const chestBloom = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), flowerMat);
+  chestBloom.position.set(0, 0.24, 0.155);
+  torso.add(bodice, collar, chestBloom);
+
+  // Translucent iridescent butterfly wings (wired to wingL & wingR joints)
+  const wingUpperMat = new THREE.MeshBasicMaterial({
+    color: 0xf9a8d4,
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const wingLowerMat = new THREE.MeshBasicMaterial({
+    color: 0xa7f3d0,
+    transparent: true,
+    opacity: 0.58,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const wingRimMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.72,
+    wireframe: true,
+    depthWrite: false,
+  });
+
+  for (const side of [-1, 1] as const) {
+    const wingGrp = new THREE.Group();
+    wingGrp.name = side === -1 ? 'chibi_wingL' : 'chibi_wingR';
+    wingGrp.position.set(side * 0.1, 0.25, -0.14);
+
+    const upperWing = new THREE.Mesh(new THREE.CircleGeometry(0.46, 16), wingUpperMat);
+    upperWing.scale.set(1.25, 0.74, 1);
+    upperWing.position.set(side * 0.42, 0.2, -0.06);
+    upperWing.rotation.set(0.12, side * -0.35, side * 0.32);
+
+    const upperRim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.015, 6, 20), wingRimMat);
+    upperRim.scale.set(1.25, 0.74, 1);
+    upperRim.position.copy(upperWing.position);
+    upperRim.rotation.copy(upperWing.rotation);
+
+    const lowerWing = new THREE.Mesh(new THREE.CircleGeometry(0.32, 14), wingLowerMat);
+    lowerWing.scale.set(1.0, 0.85, 1);
+    lowerWing.position.set(side * 0.28, -0.12, -0.08);
+    lowerWing.rotation.set(0.15, side * -0.32, side * -0.38);
+
+    wingGrp.add(upperWing, upperRim, lowerWing);
+    torso.add(wingGrp);
+    if (side === -1) joints.wingL = wingGrp;
+    else joints.wingR = wingGrp;
+  }
+
+  // 3. Arms, Puff Sleeves & Right Hand holding Đồng Hồ Cát Thời Gian
+  const makeArm = (armGrp: THREE.Group, forearmGrp: THREE.Group, isRight: boolean) => {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), creamFrillMat);
+    puff.position.y = -0.04;
+    armGrp.add(puff);
+    armGrp.add(createSculptedLimbSegment(0.048, 0.04, 0.2, mats.skin));
+    forearmGrp.add(createSculptedLimbSegment(0.04, 0.034, 0.18, mats.skin));
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 12), creamFrillMat);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.y = -0.16;
+    forearmGrp.add(cuff);
+    const hand = createSculptedHand(mats.skin, creamFrillMat, isRight ? 1 : -1, false);
+    hand.position.y = -0.2;
+    forearmGrp.add(hand);
+
+    if (isRight) {
+      const hg = createAnnaHourglass(mats.trimGold);
+      hg.position.set(0.02, -0.24, 0.14);
+      hg.rotation.set(0.28, 0, -0.18);
+      forearmGrp.add(hg);
+    }
+  };
+  makeArm(armL, forearmL, false);
+  makeArm(armR, forearmR, true);
+
+  // 4. Sculpted Head, Fluffy Peach-Pink Twin Pigtails, Cherry Blossom Clips & Ahoge
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.09, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  const ahoge = createCurvedHairSpike(0.038, 0.18, 0.038, 0.14, 0.05, mats.hair);
+  ahoge.position.set(0, 0.56, 0.04);
+  headGroup.add(ahoge);
+
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  for (const side of [-1, 1] as const) {
+    const pig = createCurvedHairSpike(0.11, 0.36, 0.09, side * 0.24, -0.12, mats.hair);
+    pig.position.set(side * 0.32, 0.26, -0.08);
+    pig.rotation.z = side * -0.42;
+    const bloom = new THREE.Mesh(new THREE.OctahedronGeometry(0.056, 0), flowerMat);
+    bloom.position.set(side * 0.27, 0.35, 0.04);
+    const bloomLeaf = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 4), leafRibbonMat);
+    bloomLeaf.position.set(side * 0.32, 0.33, 0.03);
+    bloomLeaf.rotation.z = side * -0.8;
+    hairTail.add(pig, bloom, bloomLeaf);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 5. Delicate Bare Legs + Pink Ribbon Fairy Sandals
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), mats.skin));
+    legGrp.add(createSculptedLimbSegment(0.054, 0.044, 0.22, mats.skin));
+    shinGrp.add(createSculptedLimbSegment(0.042, 0.034, 0.2, mats.skin));
+    const ribbonWrap = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 6, 12), pinkSilkMat);
+    ribbonWrap.rotation.x = Math.PI / 2;
+    ribbonWrap.position.y = -0.14;
+    const sandalSole = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.028, 0.14), pinkSilkMat);
+    sandalSole.position.set(0, -0.22, 0.025);
+    shinGrp.add(ribbonWrap, sandalSole);
+  }
+
+  // 6. Sibling Attachments: Floating Golden Lanterns & Clockface Flower Ground Circle
+  if (pelvis.parent) {
+    const lanternsPivot = new THREE.Group();
+    lanternsPivot.name = 'anna_lanterns_pivot';
+    const lanternMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.9,
+    });
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.13, 8), lanternMat);
+      lantern.position.set(Math.cos(a) * 0.88, 1.35 + i * 0.18, Math.sin(a) * 0.88);
+      lanternsPivot.add(lantern);
+    }
+    pelvis.parent.add(lanternsPivot);
+
+    const runeTex = createAnnaClockRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.9),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0xfde047,
+        transparent: true,
+        opacity: runeTex ? 0.78 : 0.38,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'anna_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.06;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+// =============================================================================
+// 26. DOLIA — Mermaid Squad Leader of the Lantern Corps (Dual-Form Human / Mermaid)
+// =============================================================================
+function createDoliaLakeRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const cx = 128;
+  const cy = 128;
+
+  const halo = ctx.createRadialGradient(cx, cy, 18, cx, cy, 122);
+  halo.addColorStop(0, 'rgba(165, 243, 252, 0.24)');
+  halo.addColorStop(0.55, 'rgba(56, 189, 248, 0.28)');
+  halo.addColorStop(0.84, 'rgba(253, 186, 116, 0.34)');
+  halo.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(153, 246, 228, 0.92)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 8 lotus-wave petals around center
+  ctx.strokeStyle = 'rgba(254, 215, 170, 0.88)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.quadraticCurveTo(18, -46, 0, -76);
+    ctx.quadraticCurveTo(-18, -46, 0, -24);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Glowing starlight pearl dots
+  ctx.fillStyle = 'rgba(255, 237, 213, 0.95)';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * 101, cy + Math.sin(a) * 101, i % 3 === 0 ? 4.2 : 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDoliaLotusLantern(): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'dolia_lotus_pivot';
+
+  const outerPetalMat = new THREE.MeshBasicMaterial({
+    color: 0xfdba74,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const innerPetalMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.96,
+    side: THREE.DoubleSide,
+  });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xfed7aa,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), coreMat);
+  const aura = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), glowMat);
+  grp.add(core, aura);
+
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.14, 5), innerPetalMat);
+    petal.scale.set(1, 1, 0.35);
+    petal.position.set(Math.cos(a) * 0.068, 0.02, Math.sin(a) * 0.068);
+    petal.rotation.set(Math.sin(a) * 0.72, -a + Math.PI / 2, -Math.cos(a) * 0.72);
+    grp.add(petal);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.17, 5), outerPetalMat);
+    petal.scale.set(1, 1, 0.32);
+    petal.position.set(Math.cos(a) * 0.1, -0.015, Math.sin(a) * 0.1);
+    petal.rotation.set(Math.sin(a) * 1.05, -a + Math.PI / 2, -Math.cos(a) * 1.05);
+    grp.add(petal);
+  }
+
+  return grp;
+}
+
+export function buildDoliaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const aquaSilkMat = new THREE.MeshStandardMaterial({
+    color: 0x99f6e4,
+    roughness: 0.36,
+    metalness: 0.12,
+    side: THREE.DoubleSide,
+  });
+  const deepSeaMat = new THREE.MeshStandardMaterial({
+    color: 0x2dd4bf,
+    emissive: new THREE.Color(0x0f766e),
+    emissiveIntensity: 0.18,
+    roughness: 0.28,
+    metalness: 0.35,
+  });
+  const tailScaleMat = new THREE.MeshStandardMaterial({
+    color: 0x5eead4,
+    emissive: new THREE.Color(0x1d4ed8),
+    emissiveIntensity: 0.14,
+    roughness: 0.24,
+    metalness: 0.42,
+  });
+  const lavenderFinMat = new THREE.MeshStandardMaterial({
+    color: 0xc4b5fd,
+    emissive: new THREE.Color(0x38bdf8),
+    emissiveIntensity: 0.24,
+    transparent: true,
+    opacity: 0.84,
+    roughness: 0.22,
+    metalness: 0.2,
+    side: THREE.DoubleSide,
+  });
+  const pearlWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.22,
+    metalness: 0.32,
+  });
+  const coralMat = new THREE.MeshStandardMaterial({
+    color: 0xfb7185,
+    roughness: 0.45,
+    metalness: 0.08,
+  });
+  const shellMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    roughness: 0.38,
+    metalness: 0.12,
+  });
+  const waterRibbonMat = new THREE.MeshBasicMaterial({
+    color: 0x7dd3fc,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const waterBladeMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.82,
+    side: THREE.DoubleSide,
+  });
+
+  // 1. Torso: Royal Ancient-Sea Corset Bodice, Pearl Necklace & Gold Filigree Collar
+  const torsoGrp = createContouredTorso(aquaSilkMat, mats.skin, pearlWhiteMat, true);
+  torso.add(torsoGrp);
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), waterBladeMat);
+  chestGem.position.set(0, 0.24, 0.168);
+  const collarGold = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 6, 18), mats.trimGold);
+  collarGold.rotation.x = Math.PI / 2 + 0.16;
+  collarGold.position.set(0, 0.41, 0.03);
+  torso.add(chestGem, collarGold);
+
+  // Hip pearl belt + translucent ruffled waist fins (shared by both forms)
+  const hipBelt = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 6, 20), mats.trimGold);
+  hipBelt.rotation.x = Math.PI / 2;
+  hipBelt.position.y = 0.095;
+  pelvis.add(hipBelt);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), pearlWhiteMat);
+    pearl.position.set(Math.cos(a) * 0.215, 0.075, Math.sin(a) * 0.215);
+    pelvis.add(pearl);
+  }
+  for (const side of [-1, 1] as const) {
+    const hipFin = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 6), lavenderFinMat);
+    hipFin.scale.set(0.32, 1.0, 1.15);
+    hipFin.position.set(side * 0.23, -0.05, -0.02);
+    hipFin.rotation.set(0.25, side * -0.25, side * -0.68);
+    pelvis.add(hipFin);
+  }
+
+  // 2A. Human Form Flowing Slit Skirt (hidden in MERMAID form)
+  const humanSkirt = new THREE.Group();
+  humanSkirt.name = 'dolia_human_skirt';
+  for (const side of [-1, 1] as const) {
+    const panel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.28, 0.5, 10, 1, true, 0, Math.PI * 0.88),
+      aquaSilkMat
+    );
+    panel.position.set(side * 0.06, -0.2, -0.04);
+    panel.rotation.y = side === -1 ? -Math.PI * 0.65 : Math.PI * 0.22;
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.011, 6, 16, Math.PI * 0.86), mats.trimGold);
+    hem.rotation.x = Math.PI / 2;
+    hem.rotation.z = side === -1 ? -Math.PI * 0.65 : Math.PI * 0.22;
+    hem.position.set(side * 0.06, -0.44, -0.04);
+    humanSkirt.add(panel, hem);
+  }
+  const backDrape = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.54, 10, 1, true), lavenderFinMat);
+  backDrape.position.set(0, -0.22, -0.14);
+  backDrape.rotation.x = 0.22;
+  humanSkirt.add(backDrape);
+  pelvis.add(humanSkirt);
+
+  // 2B. Mermaid Form Shimmering Iridescent Tail (hidden in HUMAN form)
+  const mermaidTail = new THREE.Group();
+  mermaidTail.name = 'dolia_mermaid_tail';
+  mermaidTail.position.set(0, 0.02, 0);
+  const tailPts = [
+    new THREE.Vector2(0.01, -0.82),
+    new THREE.Vector2(0.075, -0.62),
+    new THREE.Vector2(0.125, -0.42),
+    new THREE.Vector2(0.165, -0.2),
+    new THREE.Vector2(0.185, 0.04),
+    new THREE.Vector2(0.01, 0.08),
+  ];
+  const tailGeo = new THREE.LatheGeometry(tailPts, 16);
+  const tPos = tailGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < tPos.count; i++) {
+    const y = tPos.getY(i);
+    const u = Math.min(1, Math.max(0, -y / 0.82));
+    tPos.setZ(i, tPos.getZ(i) - Math.pow(u, 1.55) * 0.34);
+  }
+  tailGeo.computeVertexNormals();
+  const tailBody = new THREE.Mesh(tailGeo, tailScaleMat);
+  mermaidTail.add(tailBody);
+
+  // Forked translucent caudal fins at tail tip
+  for (const side of [-1, 1] as const) {
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.48, 8), lavenderFinMat);
+    fin.scale.set(0.18, 1.0, 1.05);
+    fin.position.set(side * 0.14, -0.84, -0.42);
+    fin.rotation.set(0.62, side * 0.28, side * 0.52);
+    mermaidTail.add(fin);
+  }
+  mermaidTail.visible = false;
+  pelvis.add(mermaidTail);
+
+  // 3. Arms, Translucent Frill Sleeves, Water Blade (Right, Human) & Đèn Hoa Hồ Sao Đêm (Left)
+  const makeArm = (armGrp: THREE.Group, forearmGrp: THREE.Group, isRight: boolean) => {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), mats.skin));
+    armGrp.add(createSculptedLimbSegment(0.05, 0.042, 0.2, mats.skin));
+    const armlet = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 6, 12), shellMat);
+    armlet.rotation.x = Math.PI / 2;
+    armlet.position.y = -0.04;
+    armGrp.add(armlet);
+
+    const sleeve = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.24, 10, 1, true), lavenderFinMat);
+    sleeve.position.y = -0.11;
+    forearmGrp.add(sleeve);
+    forearmGrp.add(createSculptedLimbSegment(0.042, 0.036, 0.18, mats.skin));
+
+    const hand = createSculptedHand(mats.skin, aquaSilkMat, isRight ? 1 : -1, false);
+    hand.position.y = -0.2;
+    forearmGrp.add(hand);
+
+    if (isRight) {
+      // Water Blade (visible in Human melee form)
+      const bladeGrp = new THREE.Group();
+      bladeGrp.name = 'dolia_water_blade';
+      bladeGrp.position.set(0.04, -0.24, 0.16);
+      bladeGrp.rotation.set(-0.55, 0.12, -0.1);
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), mats.trimGold);
+      const guard = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.013, 6, 12), pearlWhiteMat);
+      guard.rotation.x = Math.PI / 2;
+      guard.position.y = 0.08;
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.72, 6), waterBladeMat);
+      blade.scale.set(0.28, 1.0, 1.15);
+      blade.position.y = 0.44;
+      bladeGrp.add(hilt, guard, blade);
+      forearmGrp.add(bladeGrp);
+    } else {
+      // Đèn Hoa Hồ Sao Đêm — Glowing Lotus Lantern hovering above left palm
+      const lotus = createDoliaLotusLantern();
+      lotus.position.set(-0.04, -0.14, 0.24);
+      forearmGrp.add(lotus);
+    }
+  };
+  makeArm(armL, forearmL, false);
+  makeArm(armR, forearmR, true);
+
+  // 4. Sculpted Head, Wavy Seafoam-Aqua Hair, Ear Fins, Coral & Seashell Ornaments
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, mats.hair, 1.08, mats.hairHighlight);
+  addStandardAnimeBangs(headGroup, mats.hair, mats.hairHighlight);
+
+  // Mermaid ear-fins + coral twigs + scallop shell hairpins
+  for (const side of [-1, 1] as const) {
+    const earFin = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 6), lavenderFinMat);
+    earFin.scale.set(0.24, 1.0, 1.05);
+    earFin.position.set(side * 0.34, 0.24, 0.02);
+    earFin.rotation.set(-0.18, side * 0.22, side * -1.12);
+    headGroup.add(earFin);
+
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8, 0, Math.PI), shellMat);
+    shell.scale.set(1.0, 1.0, 0.42);
+    shell.position.set(side * 0.26, 0.42, 0.08);
+    shell.rotation.set(0.2, side * -0.45, side * -0.42);
+    headGroup.add(shell);
+
+    const coralBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.19, 6), coralMat);
+    coralBranch.position.set(side * 0.29, 0.48, 0.02);
+    coralBranch.rotation.z = side * -0.48;
+    const coralTwig = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.014, 0.11, 6), coralMat);
+    coralTwig.position.set(side * 0.33, 0.51, 0.01);
+    coralTwig.rotation.z = side * -0.92;
+    headGroup.add(coralBranch, coralTwig);
+  }
+
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  hairTail.position.set(0, 0.3, -0.31);
+  for (const [hx, hw, hl, rz] of [
+    [-0.2, 0.14, 0.66, -0.16],
+    [0, 0.19, 0.78, 0],
+    [0.2, 0.14, 0.66, 0.16],
+  ]) {
+    const waveLock = createCurvedHairSpike(hw, hl, 0.09, rz * 0.22, -0.1, mats.hair);
+    waveLock.position.set(hx, -0.28, -0.02);
+    waveLock.rotation.set(Math.PI - 0.14, 0, rz);
+    hairTail.add(waveLock);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 5. Bare Legs + Aqua Ribbon Sandals (hidden in MERMAID form via legL/legR.visible)
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), mats.skin));
+    legGrp.add(createSculptedLimbSegment(0.056, 0.046, 0.22, mats.skin));
+    shinGrp.add(createSculptedLimbSegment(0.044, 0.036, 0.2, mats.skin));
+    const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 6, 12), deepSeaMat);
+    ribbon.rotation.x = Math.PI / 2;
+    ribbon.position.y = -0.14;
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.026, 0.145), aquaSilkMat);
+    sole.position.set(0, -0.22, 0.025);
+    shinGrp.add(ribbon, sole);
+  }
+
+  // 6. Sibling Attachments: Orbiting Water Ring (Vòng nước sinh mệnh) & Starlight Lake Rune Circle
+  if (pelvis.parent) {
+    const waterRingPivot = new THREE.Group();
+    waterRingPivot.name = 'dolia_water_ring';
+    waterRingPivot.position.y = 0.62;
+    const arcPts = [
+      new THREE.Vector3(-0.78, 0.1, 0.22),
+      new THREE.Vector3(-0.62, -0.18, 0.64),
+      new THREE.Vector3(0.15, -0.24, 0.72),
+      new THREE.Vector3(0.76, 0.08, 0.34),
+      new THREE.Vector3(0.58, 0.24, -0.58),
+      new THREE.Vector3(-0.34, 0.18, -0.68),
+      new THREE.Vector3(-0.78, 0.1, 0.22),
+    ];
+    const ribbon = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts, true), 36, 0.042, 8, true),
+      waterRibbonMat
+    );
+    waterRingPivot.add(ribbon);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), waterBladeMat);
+      drop.position.set(Math.cos(a) * 0.78, Math.sin(a * 2) * 0.18, Math.sin(a) * 0.78);
+      waterRingPivot.add(drop);
+    }
+    pelvis.parent.add(waterRingPivot);
+
+    const runeTex = createDoliaLakeRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.92, 1.92),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0x38bdf8,
+        transparent: true,
+        opacity: runeTex ? 0.8 : 0.38,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'dolia_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.06;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+
 
 
 

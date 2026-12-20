@@ -208,7 +208,7 @@ test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on reca
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -1192,7 +1192,7 @@ test('Raiven: 15 HP Fighter/Tank, Nhát Chém Phán Quyết (dash + 3 TRUE dmg p
 });
 
 test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE knockback/CC, and Defense Turret range + fortress soak', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_omega', 'char_ayumi', 'char_angela'],
@@ -1452,7 +1452,7 @@ test('Smart AI prioritizes lethal finish over healthy tank and performs support 
 });
 
 test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mưa Đạn Nhào Lộn 1->2->3->1 cycle + tumble evade', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_skai', 'char_ayumi', 'char_angela'],
@@ -1544,7 +1544,7 @@ test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mư
 });
 
 test('Upmax: 13 HP Marksman/Tech-Mage, Thiên Tài agile robot leap passive, and Công Nghệ Tân Tiến 2 ST turret + 1 ST personal shot', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_upmax', 'char_ayumi', 'char_angela'],
@@ -1751,7 +1751,7 @@ test('Skill Cooldown Balance: Skai Skill 1 is every turn (0 CD), former CD-2 ski
 });
 
 test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) + tumble evasion, and Súng Dây / Truy Kích grapple & lifesteal on kill', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_violet', 'char_ayumi', 'char_angela'],
@@ -1869,7 +1869,7 @@ test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) 
 });
 
 test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), and Thì Thầm Của Gió (push <=2 tiles, pull >=3 tiles + 1 ST MAGIC)', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_windy', 'char_ayumi', 'char_angela'],
@@ -1955,7 +1955,7 @@ test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), 
 });
 
 test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cước Liên Hoàn (3 ST AoE + STUN)', () => {
-  assert.equal(HERO_LIST.length, 20);
+  assert.equal(HERO_LIST.length, 26);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_sakura', 'char_akachi', 'char_windy'],
@@ -2037,6 +2037,708 @@ test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cư�
     'Sakura Skill 1 applies STUN'
   );
 });
+
+test('Mị Cơ dual-form kit: Tinh Cầu Sương Mai pull+siphon+overflow shield, Cửu Vĩ Hóa Hình 3-cast transform, Hồ Ảnh Táp Kích dash+heal+slow', () => {
+  assert.equal(HERO_LIST.length, 26);
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_mico', 'char_akachi', 'char_windy'],
+    ['char_raiven', 'char_olivia', 'char_nahida']
+  );
+  const mico = heroes[0];
+  const raiven = heroes[3];
+
+  assert.equal(mico.micoForm, 'HUMAN');
+  assert.equal(mico.micoSkillCount, 0);
+  assert.equal(CHARACTER_DATABASE.char_mico.weapon, 'FOX_ORB');
+  assert.equal(CHARACTER_DATABASE.char_mico.portraitUrl, '/assets/aistudio/image_ad80e882.png');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  mico.gridRow = 0;
+  mico.gridCol = 2;
+  raiven.gridRow = 0;
+  raiven.gridCol = 5; // 3 tiles away -> pull 2 tiles lands at col 3 (adjacent!)
+  raiven.def = 0;
+  raiven.mdef = 0;
+  raiven.maxHp = 40;
+  raiven.currentHp = 40;
+  heroes[1].gridRow = 3;
+  heroes[1].gridCol = 0;
+  heroes[2].gridRow = 2;
+  heroes[2].gridCol = 0;
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+
+  // Cast #1 (Human): Tinh Cầu Sương Mai (2 ST) + pull 2 steps -> adjacent -> Thuật Hút Hồn (+2 ST + overflow 2 Giáp ảo)
+  mico.hasActedThisTurn = false;
+  engine.activeHeroId = mico.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(raiven.gridCol, 3, 'Enemy should be pulled 2 tiles closer (5 -> 3)');
+  assert.equal(40 - raiven.currentHp, 4, 'Tinh Cầu (2) + Thuật Hút Hồn (2) should deal 4 ST');
+  const shieldAfterSiphon = mico.statuses.find((s) => s.type === 'SHIELD');
+  assert.equal(shieldAfterSiphon?.magnitude, 2, 'Overflow 2 HP heal at full HP converts to 2 Giáp ảo');
+  assert.equal(mico.micoSkillCount, 1);
+  assert.equal(mico.micoForm, 'HUMAN');
+
+  // Cast #2 (Human): count 2/3
+  mico.hasActedThisTurn = false;
+  engine.activeHeroId = mico.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(mico.micoSkillCount, 2);
+  assert.equal(mico.micoForm, 'HUMAN');
+
+  // Cast #3 (Human -> Fox!): triggers Cửu Vĩ Hóa Hình: 3 ST chuẩn + transforms to FOX!
+  const hpBeforeTransform = raiven.currentHp;
+  mico.hasActedThisTurn = false;
+  engine.activeHeroId = mico.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(mico.micoForm, 'FOX', 'Mị Cơ should transform to FOX after 3 skill casts');
+  assert.equal(mico.micoSkillCount, 0);
+  assert.equal(
+    hpBeforeTransform - raiven.currentHp,
+    4 + 3,
+    'Cast #3 deals Tinh Cầu(2)+Hút Hồn(2)+Cửu Vĩ Linh Đạn(3 ST chuẩn) = 7 ST'
+  );
+
+  // Move Raiven 3 tiles away so Fox pounce dashes adjacent
+  raiven.gridRow = 0;
+  raiven.gridCol = 5;
+  mico.currentHp = 8; // injured so we verify heals
+  mico.hasActedThisTurn = false;
+  engine.activeHeroId = mico.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: raiven.id,
+      aimCell: { row: raiven.gridRow, col: raiven.gridCol },
+    }),
+    true
+  );
+  assert.equal(gridDistance({ row: mico.gridRow, col: mico.gridCol }, { row: raiven.gridRow, col: raiven.gridCol }), 1, 'Fox pounce should dash adjacent');
+  assert.equal(mico.currentHp, 9, 'Hồ Ảnh Táp Kích heals +1 HP');
+  assert.equal(raiven.statuses.some((s) => s.type === 'SLOW'), true, 'Hồ Ảnh Táp Kích applies SLOW');
+  assert.equal(mico.micoSkillCount, 1);
+
+  // Cast #5 & #6 in Fox form -> transforms back to HUMAN (+2 HP + +1 Giáp ảo)
+  mico.hasActedThisTurn = false;
+  engine.activeHeroId = mico.id;
+  engine.executeActiveAction('SKILL_1', { targetHeroId: raiven.id, aimCell: { row: raiven.gridRow, col: raiven.gridCol } });
+  mico.hasActedThisTurn = false;
+  engine.activeHeroId = mico.id;
+  const shieldBeforeHuman = mico.statuses.find((s) => s.type === 'SHIELD')?.magnitude ?? 0;
+  engine.executeActiveAction('SKILL_1', { targetHeroId: raiven.id, aimCell: { row: raiven.gridRow, col: raiven.gridCol } });
+  assert.equal(mico.micoForm, 'HUMAN', 'Mị Cơ should transform back to HUMAN after 3 Fox casts');
+  assert.equal(mico.currentHp, 13, 'Hồ Ảnh(+1+1) + Fox->Human(+2) restores HP cleanly up to max');
+  assert.equal(
+    mico.statuses.find((s) => s.type === 'SHIELD')?.magnitude,
+    shieldBeforeHuman + 1,
+    'Fox -> Human grants +1 Giáp ảo'
+  );
+});
+
+test('Fishal kit: Nương Hồn Thuật line AoE + Mắt Quạ mark, Chú Thuật Bóng Tối cage, turn-end blast (1 ST), and >2 ST shatter backlash (2 ST)', () => {
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_fishal', 'char_akachi', 'char_windy'],
+    ['char_sakura', 'char_raiven', 'char_mico']
+  );
+  const fishal = heroes[0];
+  const sakura = heroes[3];
+  const raiven = heroes[4];
+
+  assert.equal(CHARACTER_DATABASE.char_fishal.weapon, 'DARK_GRIMOIRE');
+  assert.equal(CHARACTER_DATABASE.char_fishal.portraitUrl, '/assets/aistudio/image_533710bf.png');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  fishal.gridRow = 0;
+  fishal.gridCol = 2;
+  sakura.gridRow = 0;
+  sakura.gridCol = 4;
+  raiven.gridRow = 1;
+  raiven.gridCol = 5;
+  heroes[1].gridRow = 3;
+  heroes[1].gridCol = 0;
+  heroes[2].gridRow = 2;
+  heroes[2].gridCol = 0;
+  heroes[5].gridRow = 3;
+  heroes[5].gridCol = 9;
+
+  for (const e of [sakura, raiven]) {
+    e.def = 0;
+    e.mdef = 0;
+    e.maxHp = 30;
+    e.currentHp = 30;
+  }
+
+  // 1. Active Passive — Nương Hồn Thuật: straight line + adjacent = 3 ST MAGIC + 1 Mắt Quạ
+  engine.activeHeroId = fishal.id;
+  fishal.hasUsedPassiveThisTurn = false;
+  fishal.passiveIcdTurns = 0;
+  assert.equal(engine.executeActiveAction('PASSIVE', { aimCell: { row: 0, col: 6 } }), true);
+  assert.equal(30 - sakura.currentHp, 3, 'Nương Hồn Thuật hits enemy on straight line for 3 ST');
+  assert.equal(30 - raiven.currentHp, 3, 'Nương Hồn Thuật hits enemy adjacent to line for 3 ST');
+  assert.equal(sakura.ravenEyeMarks, 1, 'Sakura receives 1 Mắt Quạ');
+  assert.equal(raiven.ravenEyeMarks, 1, 'Raiven receives 1 Mắt Quạ');
+
+  // 2. Skill 1 — Chú Thuật Bóng Tối (close range 2): 2 ST + 2nd Mắt Quạ -> Quả Cầu Bóng Đêm!
+  fishal.hasActedThisTurn = false;
+  engine.activeHeroId = fishal.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: sakura.id,
+      aimCell: { row: sakura.gridRow, col: sakura.gridCol },
+    }),
+    true
+  );
+  assert.equal(30 - sakura.currentHp, 5, 'Nương Hồn Thuật (3) + Chú Thuật Bóng Tối (2) = 5 ST');
+  assert.equal(sakura.ravenEyeMarks, 0, 'Marks reset after triggering Quả Cầu Bóng Đêm');
+  assert.equal(
+    sakura.statuses.some((s) => s.type === 'SHADOW_CAGE'),
+    true,
+    'Sakura is trapped inside Quả Cầu Bóng Đêm'
+  );
+  assert.equal(engine.getReachableTiles(sakura.id).length, 0, 'Caged enemy cannot move');
+
+  // 3. Turn-end explosion (1 ST MAGIC) if enemy does NOT break out
+  const hpBeforeExplode = sakura.currentHp;
+  engine.activeHeroId = sakura.id;
+  engine.endActiveTurn();
+  assert.equal(
+    sakura.statuses.some((s) => s.type === 'SHADOW_CAGE'),
+    false,
+    'SHADOW_CAGE expires after 1 turn'
+  );
+  assert.equal(hpBeforeExplode - sakura.currentHp, 1, 'Expired Quả Cầu Bóng Đêm explodes for 1 ST');
+
+  // 4. Break-out mechanic (Đòn phá ngục > 2 ST): cage shatters & enemy takes 2 ST backlash!
+  raiven.statuses.push({
+    type: 'SHADOW_CAGE',
+    remainingSec: 4,
+    remainingTurns: 1,
+    magnitude: 1,
+    sourceId: fishal.id,
+  });
+  const raivenHpBeforeBreak = raiven.currentHp;
+  raiven.gridRow = 0;
+  raiven.gridCol = 3;
+  raiven.hasActedThisTurn = false;
+  raiven.skill1CooldownTurns = 0;
+  engine.activeHeroId = raiven.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: fishal.id,
+      aimCell: { row: fishal.gridRow, col: fishal.gridCol },
+    }),
+    true
+  );
+  assert.equal(
+    raiven.statuses.some((s) => s.type === 'SHADOW_CAGE'),
+    false,
+    'Casting > 2 ST skill shatters Quả Cầu Bóng Đêm immediately'
+  );
+  assert.equal(
+    raivenHpBeforeBreak - raiven.currentHp,
+    2,
+    'Breaking Quả Cầu Bóng Đêm inflicts 2 ST backlash'
+  );
+});
+
+test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cuồng Chiến CC berserk (+bonus ST, +2 Giáp ảo, -1 CC turn)', () => {
+  assert.equal(HERO_LIST.length, 26);
+  assert.equal(CHARACTER_DATABASE.char_taraa.weapon, 'WARHAMMER');
+  assert.equal(CHARACTER_DATABASE.char_taraa.portraitUrl, '/assets/aistudio/image_3dc5ce43.png');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_taraa', 'char_akachi', 'char_windy'],
+    ['char_fishal', 'char_mico', 'char_raiven']
+  );
+  const taraa = heroes[0];
+  const fishal = heroes[3];
+  const mico = heroes[4];
+  const raiven = heroes[5];
+
+  assert.equal(taraa.maxHp, 15);
+  assert.equal(taraa.role, 'FIGHTER');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  // Clear row 0 for Taraa vs Fishal (adjacent) + Mị Cơ (adjacent splash target)
+  taraa.gridRow = 0;
+  taraa.gridCol = 3;
+  fishal.gridRow = 0;
+  fishal.gridCol = 4;
+  mico.gridRow = 0;
+  mico.gridCol = 5;
+  raiven.gridRow = 3;
+  raiven.gridCol = 9;
+  heroes[1].gridRow = 3;
+  heroes[1].gridCol = 0;
+  heroes[2].gridRow = 2;
+  heroes[2].gridCol = 0;
+
+  for (const e of [fishal, mico]) {
+    e.def = 0;
+    e.mdef = 0;
+    e.maxHp = 30;
+    e.currentHp = 30;
+  }
+
+  // 1. Base Skill 1 — Công Kích Búa Chiến: 3 ST PHYSICAL to primary target + 1 ST splash to adjacent enemy
+  engine.activeHeroId = taraa.id;
+  taraa.hasActedThisTurn = false;
+  taraa.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: fishal.id,
+      aimCell: { row: fishal.gridRow, col: fishal.gridCol },
+    }),
+    true
+  );
+  assert.equal(30 - fishal.currentHp, 3, 'Base Công Kích Búa Chiến deals 3 ST to primary target');
+  assert.equal(30 - mico.currentHp, 1, 'Công Kích Búa Chiến splashes 1 ST to adjacent enemy');
+
+  // 2. Enemy applies negative CC (2-turn SLOW via applyStatus) -> triggers Cuồng Chiến (+1 stack, +2 ST bonus, +2 Giáp ảo, reduces CC duration by 1)
+  (engine as unknown as { applyStatus: (t: typeof taraa, s: { type: string; remainingSec: number; remainingTurns: number; magnitude: number; sourceId: string }) => void }).applyStatus(taraa, {
+    type: 'SLOW',
+    remainingSec: 4,
+    remainingTurns: 2,
+    magnitude: 0.3,
+    sourceId: fishal.id,
+  });
+  assert.equal(taraa.cuongChienStacks, 1);
+  assert.equal(taraa.cuongChienTurns, 2);
+  assert.equal(taraa.statuses.find((s) => s.type === 'SLOW')?.remainingTurns, 1, 'Cuồng Chiến reduces multi-turn CC by 1 turn');
+  assert.equal(taraa.statuses.find((s) => s.type === 'SHIELD')?.magnitude, 2, 'Cuồng Chiến grants +2 ST Giáp ảo');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'TARAA_BERSERK'));
+
+  // 3. Enraged Skill 1 deals 3 + 2 = 5 ST to primary + 1 ST splash
+  const fishalHpBeforeEnraged = fishal.currentHp;
+  const micoHpBeforeEnraged = mico.currentHp;
+  engine.activeHeroId = taraa.id;
+  taraa.hasActedThisTurn = false;
+  taraa.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: fishal.id,
+      aimCell: { row: fishal.gridRow, col: fishal.gridCol },
+    }),
+    true
+  );
+  assert.equal(fishalHpBeforeEnraged - fishal.currentHp, 5, 'Enraged (1 stack) Công Kích Búa Chiến deals 3 + 2 = 5 ST');
+  assert.equal(micoHpBeforeEnraged - mico.currentHp, 1, 'Splash remains 1 ST');
+
+  // 4. Second enemy CC stacks Cuồng Chiến to 2 (+3 ST bonus) and stacks Giáp ảo
+  (engine as unknown as { applyStatus: (t: typeof taraa, s: { type: string; remainingSec: number; remainingTurns: number; magnitude: number; sourceId: string }) => void }).applyStatus(taraa, {
+    type: 'STUN',
+    remainingSec: 2,
+    remainingTurns: 1,
+    magnitude: 1,
+    sourceId: mico.id,
+  });
+  assert.equal(taraa.cuongChienStacks, 2);
+  assert.equal(taraa.cuongChienTurns, 2);
+  assert.equal(taraa.statuses.find((s) => s.type === 'SHIELD')?.magnitude, 4, 'Second Cuồng Chiến stacks Giáp ảo to 4 ST');
+
+  // Verify +3 ST bonus on basic attack (1 + 3 = 4 ST)
+  taraa.statuses = taraa.statuses.filter((s) => s.type !== 'STUN');
+  taraa.state = 'Idle';
+  const fishalHpBeforeBasic = fishal.currentHp;
+  engine.activeHeroId = taraa.id;
+  taraa.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: fishal.id,
+      aimCell: { row: fishal.gridRow, col: fishal.gridCol },
+    }),
+    true
+  );
+  assert.equal(fishalHpBeforeBasic - fishal.currentHp, 4, 'Enraged (2 stacks) basic attack deals 1 + 3 = 4 ST');
+
+  // 5. Ending Taraa's turn twice clears Cuồng Chiến stacks cleanly
+  engine.activeHeroId = taraa.id;
+  engine.endActiveTurn();
+  assert.equal(taraa.cuongChienTurns, 1);
+  assert.equal(taraa.cuongChienStacks, 2);
+
+  engine.activeHeroId = taraa.id;
+  engine.endActiveTurn();
+  assert.equal(taraa.cuongChienTurns, 0);
+  assert.equal(taraa.cuongChienStacks, 0);
+});
+
+test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE + heal, and Thanh Cao full-damage reflect', () => {
+  assert.equal(HERO_LIST.length, 26);
+  assert.equal(CHARACTER_DATABASE.char_payna.weapon, 'FOREST_STAFF');
+  assert.equal(CHARACTER_DATABASE.char_payna.portraitUrl, '/assets/aistudio/image_d06ee323.png');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_payna', 'char_taraa', 'char_windy'],
+    ['char_fishal', 'char_mico', 'char_raiven']
+  );
+  const payna = heroes[0];
+  const ally = heroes[1];
+  const enemy = heroes[3];
+
+  assert.equal(payna.maxHp, 14);
+  assert.equal(payna.role, 'SUPPORT');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  payna.gridRow = 0;
+  payna.gridCol = 2;
+  ally.gridRow = 0;
+  ally.gridCol = 4;
+  ally.currentHp = 8; // injured ally inside storm
+  enemy.gridRow = 0;
+  enemy.gridCol = 5;
+  enemy.def = 0;
+  enemy.mdef = 0;
+  enemy.maxHp = 30;
+  enemy.currentHp = 30;
+  heroes[2].gridRow = 3;
+  heroes[2].gridCol = 0;
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+
+  // 1. Cast Cú Ma Pháp centered at (0, 4) -> covers ally (0,4) and enemy (0,5)
+  engine.activeHeroId = payna.id;
+  payna.hasActedThisTurn = false;
+  payna.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: 0, col: 4 },
+    }),
+    true
+  );
+  assert.equal(30 - enemy.currentHp, 1, 'Wave 1 deals 1 ST MAGIC to enemy');
+  assert.equal(enemy.statuses.some((s) => s.type === 'PARALYZE'), true, 'Wave 1 applies PARALYZE');
+  assert.equal(ally.currentHp, 9, 'Wave 1 heals ally +1 HP');
+  assert.equal(engine.starfallZones.length, 1);
+  assert.equal(engine.starfallZones[0].kind, 'OWL_STORM');
+  assert.equal(engine.starfallZones[0].remainingWaves, 2);
+
+  // Clear Wave 1 PARALYZE so we confirm Wave 2 alternates (NO PARALYZE)
+  enemy.statuses = enemy.statuses.filter((s) => s.type !== 'PARALYZE');
+
+  // Force Payna's next turn -> Wave 2 (damage 1, heal +1, NO PARALYZE)
+  for (const h of heroes) h.actionGauge = 0;
+  payna.actionGauge = 120;
+  engine.endActiveTurn();
+  assert.equal(engine.activeHeroId, payna.id);
+  assert.equal(30 - enemy.currentHp, 2, 'Wave 2 deals cumulative 2 ST');
+  assert.equal(enemy.statuses.some((s) => s.type === 'PARALYZE'), false, 'Wave 2 does NOT apply PARALYZE (alternating)');
+  assert.equal(ally.currentHp, 10, 'Wave 2 heals ally +1 HP');
+  assert.equal(engine.starfallZones[0].remainingWaves, 1);
+
+  // Force Payna's next turn -> Wave 3 (damage 1, heal +1, PARALYZE again, zone cleared)
+  for (const h of heroes) h.actionGauge = 0;
+  payna.actionGauge = 120;
+  engine.endActiveTurn();
+  assert.equal(engine.activeHeroId, payna.id);
+  assert.equal(30 - enemy.currentHp, 3, 'Wave 3 deals cumulative 3 ST');
+  assert.equal(enemy.statuses.some((s) => s.type === 'PARALYZE'), true, 'Wave 3 re-applies PARALYZE');
+  assert.equal(ally.currentHp, 11, 'Wave 3 heals ally +1 HP');
+  assert.equal(engine.starfallZones.length, 0, 'Owl storm expires after 3 waves');
+
+  // 2. Test Thanh Cao: lethal blow against low-HP Payna is completely negated and reflected as TRUE damage to attacker
+  payna.currentHp = 2;
+  payna.def = 0;
+  payna.mdef = 0;
+  payna.passiveIcdTurns = 0;
+  const attacker = heroes[3]; // Fishal (2 ST MAGIC, no self-heal)
+  attacker.maxHp = 20;
+  attacker.currentHp = 20;
+  attacker.gridRow = 0;
+  attacker.gridCol = 3;
+  engine.activeHeroId = attacker.id;
+  attacker.hasActedThisTurn = false;
+  attacker.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: payna.id,
+      aimCell: { row: payna.gridRow, col: payna.gridCol },
+    }),
+    true
+  );
+  assert.equal(payna.currentHp, 2, 'Thanh Cao negates lethal/low-HP hit completely');
+  assert.equal(payna.passiveIcdTurns, 2, 'Thanh Cao sets 2-turn cooldown after reflecting');
+  assert.equal(attacker.currentHp, 18, 'Thanh Cao reflects full 2 ST TRUE damage back to attacker');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'PAYNA_NOBLE_REFLECT'));
+  assert.ok(events.some((e) => e.type === 'DAMAGE_APPLIED' && e.sourceId === payna.id && e.targetId === attacker.id && e.damageType === 'TRUE' && e.amount === 2));
+});
+
+test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and Can Thiệp Thời Gian active rewind (full HP, cleanse, x2 dmg & +35% CC)', () => {
+  assert.equal(HERO_LIST.length, 26);
+  assert.equal(CHARACTER_DATABASE.char_anna.weapon, 'TIME_HOURGLASS');
+  assert.equal(CHARACTER_DATABASE.char_anna.portraitUrl, '/assets/aistudio/image_bfc4320c.png');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_anna', 'char_taraa', 'char_windy'],
+    ['char_fishal', 'char_mico', 'char_raiven']
+  );
+  const anna = heroes[0];
+  const ally = heroes[1];
+  const enemy = heroes[3];
+
+  assert.equal(anna.maxHp, 14);
+  assert.equal(anna.role, 'SUPPORT');
+
+  // rng = 0.7 -> base 50% root does NOT proc (0.7 >= 0.5), TIME_REVERSAL_MARK 85% DOES proc (0.7 < 0.85)
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.7,
+    true,
+    '3V3'
+  );
+  assert.equal(engine.hasActivePassive('char_anna'), true);
+
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  // Clear row 0: Anna (0,2), injured ally Taraa (0,3), enemy Fishal (0,5)
+  anna.gridRow = 0;
+  anna.gridCol = 2;
+  ally.gridRow = 0;
+  ally.gridCol = 3;
+  ally.currentHp = 6;
+  enemy.gridRow = 0;
+  enemy.gridCol = 5;
+  enemy.def = 0;
+  enemy.mdef = 0;
+  enemy.maxHp = 20;
+  enemy.currentHp = 20;
+  heroes[2].gridRow = 3;
+  heroes[2].gridCol = 0;
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+
+  // 1. Cast Gió Mùa Xuân along row 0 -> heals ally +3 HP, deals 2 ST MAGIC to enemy, no PARALYZE (rng 0.7 >= 0.5)
+  engine.activeHeroId = anna.id;
+  anna.hasActedThisTurn = false;
+  anna.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: 0, col: 5 },
+    }),
+    true
+  );
+  assert.equal(ally.currentHp, 9, 'Gió Mùa Xuân heals ally +3 HP');
+  assert.equal(enemy.currentHp, 18, 'Gió Mùa Xuân deals 2 ST MAGIC to enemy');
+  assert.equal(enemy.statuses.some((s) => s.type === 'PARALYZE'), false, 'Base 50% root does not proc at rng=0.7');
+
+  // 2. Apply CC to ally & enemy, then trigger active passive Can Thiệp Thời Gian
+  ally.statuses.push({ type: 'SLOW', remainingSec: 4, remainingTurns: 2, magnitude: 0.3, sourceId: enemy.id });
+  enemy.statuses.push({ type: 'SLOW', remainingSec: 4, remainingTurns: 2, magnitude: 0.3, sourceId: anna.id });
+  anna.hasUsedPassiveThisTurn = false;
+  anna.passiveIcdTurns = 0;
+  engine.activeHeroId = anna.id;
+  assert.equal(engine.executeActiveAction('PASSIVE', {}), true);
+  assert.equal(anna.passiveIcdTurns, 3, 'Can Thiệp Thời Gian sets 3-turn cooldown');
+  assert.equal(ally.currentHp, ally.maxHp, 'Rewinds ally to full HP');
+  assert.equal(enemy.currentHp, enemy.maxHp, 'Rewinds enemy to full HP');
+  assert.equal(ally.statuses.some((s) => s.type === 'SLOW'), false, 'Cleanses negative CC from ally');
+  assert.equal(enemy.statuses.some((s) => s.type === 'SLOW'), false, 'Cleanses negative CC from enemy');
+  assert.equal(
+    enemy.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK'),
+    true,
+    'Marks enemy with TIME_REVERSAL_MARK'
+  );
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'ANNA_TIME_REVERSAL'));
+
+  // 3. Re-cast Gió Mùa Xuân on TIME_REVERSAL_MARK enemy -> deals 2x2 = 4 ST & triggers PARALYZE (rng 0.7 < 0.85)
+  anna.hasActedThisTurn = false;
+  anna.skill1CooldownTurns = 0;
+  engine.activeHeroId = anna.id;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: 0, col: 5 },
+    }),
+    true
+  );
+  assert.equal(enemy.maxHp - enemy.currentHp, 4, 'TIME_REVERSAL_MARK doubles 2 ST MAGIC into 4 ST');
+  assert.equal(enemy.statuses.some((s) => s.type === 'PARALYZE'), true, 'TIME_REVERSAL_MARK boosts root chance to 85%');
+});
+
+test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mermaid), and dual-form Mã Khởi Thủy Ca', () => {
+  assert.equal(HERO_LIST.length, 26);
+  assert.equal(CHARACTER_DATABASE.char_dolia.weapon, 'LOTUS_LANTERN');
+  assert.equal(CHARACTER_DATABASE.char_dolia.portraitUrl, '/assets/aistudio/image_3698f240.png');
+  assert.equal(CHARACTER_DATABASE.char_dolia.role, 'SUPPORT');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_dolia', 'char_taraa', 'char_anna'],
+    ['char_fishal', 'char_mico', 'char_payna']
+  );
+  const dolia = heroes[0];
+  const ally1 = heroes[1];
+  const ally2 = heroes[2];
+  const enemy1 = heroes[3];
+  const enemy2 = heroes[4];
+  const enemy3 = heroes[5];
+
+  assert.equal(dolia.maxHp, 14);
+  assert.equal(dolia.doliaForm, 'HUMAN');
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.5,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  // Position heroes: enemy1 adjacent to Dolia; enemy2 & enemy3 far away across the board
+  dolia.gridRow = 1;
+  dolia.gridCol = 2;
+  ally1.gridRow = 2;
+  ally1.gridCol = 1;
+  ally1.currentHp = 8;
+  ally2.gridRow = 3;
+  ally2.gridCol = 1;
+  ally2.currentHp = 8;
+
+  for (const e of [enemy1, enemy2, enemy3]) {
+    e.def = 0;
+    e.mdef = 0;
+    e.maxHp = 20;
+    e.currentHp = 20;
+  }
+  enemy1.gridRow = 1;
+  enemy1.gridCol = 3;
+  enemy2.gridRow = 0;
+  enemy2.gridCol = 9;
+  enemy3.gridRow = 3;
+  enemy3.gridCol = 9;
+
+  // 1. Human form (>= 50% HP): BASIC range 1, SKILL_1 range 2, Sóng Nước Sắc Bén deals 2 ST MAGIC + PARALYZE (rng 0.5 < 0.7)
+  assert.equal(engine.getHeroSkillRangeTiles(dolia, 'BASIC'), 1);
+  assert.equal(engine.getHeroSkillRangeTiles(dolia, 'SKILL_1'), 2);
+  engine.activeHeroId = dolia.id;
+  dolia.hasActedThisTurn = false;
+  dolia.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy1.id,
+      aimCell: { row: enemy1.gridRow, col: enemy1.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy1.currentHp, 18, 'Human Sóng Nước Sắc Bén deals 2 ST MAGIC');
+  assert.equal(enemy1.statuses.some((s) => s.type === 'PARALYZE'), true, '70% paralyze procs at rng=0.5');
+
+  // 2. Taking damage below 50% HP (14 -> 6 < 7) auto-triggers Người Cá -> MERMAID form
+  engine.activeHeroId = enemy1.id;
+  enemy1.hasActedThisTurn = false;
+  enemy1.skill1CooldownTurns = 0;
+  dolia.def = 0;
+  dolia.mdef = 0;
+  dolia.statuses = [];
+  // Directly drive a hit via enemy basic/skill until Dolia drops to 6 HP: simulate clean 8 ST strike via engine internal cast? Use multiple attacks or set currentHp = 8 and hit with 2 ST Fishal skill.
+  dolia.currentHp = 8;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: dolia.id,
+      aimCell: { row: dolia.gridRow, col: dolia.gridCol },
+    }),
+    true
+  );
+  assert.equal(dolia.currentHp, 6, 'Dolia drops below 50% HP (6 < 7)');
+  assert.equal(dolia.doliaForm, 'MERMAID', 'Người Cá automatically shifts Dolia into MERMAID form');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'DOLIA_FORM_MERMAID'));
+  assert.equal(engine.getHeroSkillRangeTiles(dolia, 'BASIC'), 3);
+  assert.equal(engine.getHeroSkillRangeTiles(dolia, 'SKILL_1'), 10);
+
+  // 3. Mermaid form (< 50% HP): Sóng Thần Cuồng Nộ hits ALL 3 enemies for 1 ST each & heals ALL 3 allies by +3 HP
+  const e1Before = enemy1.currentHp;
+  const e2Before = enemy2.currentHp;
+  const e3Before = enemy3.currentHp;
+  engine.activeHeroId = dolia.id;
+  dolia.hasActedThisTurn = false;
+  dolia.skill1CooldownTurns = 0;
+  assert.equal(engine.executeActiveAction('SKILL_1', {}), true);
+  assert.equal(e1Before - enemy1.currentHp, 1, 'Tsunami hits enemy1 for 1 ST');
+  assert.equal(e2Before - enemy2.currentHp, 1, 'Tsunami hits enemy2 for 1 ST');
+  assert.equal(e3Before - enemy3.currentHp, 1, 'Tsunami hits enemy3 for 1 ST');
+  assert.equal(ally1.currentHp, 11, 'Tsunami heals ally1 by +3 HP (1 per enemy hit)');
+  assert.equal(ally2.currentHp, 11, 'Tsunami heals ally2 by +3 HP (1 per enemy hit)');
+  assert.equal(dolia.currentHp, 9, 'Tsunami heals Dolia from 6 -> 9 HP');
+  assert.equal(dolia.doliaForm, 'HUMAN', 'Healing back to >= 50% HP switches Dolia back to HUMAN form');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'DOLIA_FORM_HUMAN'));
+});
+
 
 
 

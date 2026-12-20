@@ -70,7 +70,13 @@ export type WeaponVisualType =
   | 'DUAL_PISTOLS'
   | 'TECH_MECH_BIKES'
   | 'SINGLE_PISTOL'
-  | 'WIND_CHIME';
+  | 'WIND_CHIME'
+  | 'FOX_ORB'
+  | 'DARK_GRIMOIRE'
+  | 'WARHAMMER'
+  | 'FOREST_STAFF'
+  | 'TIME_HOURGLASS'
+  | 'LOTUS_LANTERN';
 
 export interface SkillDefinition {
   id: string;
@@ -163,7 +169,9 @@ export type StatusEffectType =
   | 'MOVE_SPEED_BUFF'
   | 'PARALYZE'
   | 'MARCHING'
-  | 'OMEGA_DEFENSE';
+  | 'OMEGA_DEFENSE'
+  | 'SHADOW_CAGE'
+  | 'TIME_REVERSAL_MARK';
 
 export interface StatusEffect {
   type: StatusEffectType;
@@ -220,6 +228,9 @@ export interface StarfallZone {
   remainingWaves: number;
   totalWaves: number;
   damagePerWave: number;
+  healPerWave?: number;
+  waveIndex?: number;
+  kind?: 'STARFALL' | 'OWL_STORM';
   x: number;
   z: number;
 }
@@ -304,6 +315,12 @@ export interface CombatHero {
   prayerTurnCount?: number;
   omegaMode?: 'DESTRUCTION' | 'DEFENSE';
   upmaxTurretPos?: GridCoord | null;
+  micoForm?: 'HUMAN' | 'FOX';
+  micoSkillCount?: number;
+  ravenEyeMarks?: number;
+  cuongChienStacks?: number;
+  cuongChienTurns?: number;
+  doliaForm?: 'HUMAN' | 'MERMAID';
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;

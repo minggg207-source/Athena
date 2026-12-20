@@ -680,10 +680,11 @@ export class EclipseRenderer {
           (event.templateId === 'char_alan' ||
             event.templateId === 'char_butterfly' ||
             event.templateId === 'char_caroline' ||
-            event.templateId === 'char_nahida')
+            event.templateId === 'char_nahida' ||
+            (event.templateId === 'char_mico' && event.vfxVariant === 'MICO_FOX_POUNCE'))
         ) {
           rig.moveTrack = {
-            waypoints: [event.secondaryPos, event.targetPos],
+            waypoints: [event.secondaryPos, event.templateId === 'char_mico' ? event.casterPos : event.targetPos],
             elapsed: 0,
             duration: 0.24,
           };
@@ -1013,6 +1014,11 @@ export class EclipseRenderer {
         rig.templateId === 'char_ayumi' ||
         rig.templateId === 'char_babara' ||
         rig.templateId === 'char_minhy' ||
+        (rig.templateId === 'char_mico' && hero.micoForm !== 'FOX') ||
+        rig.templateId === 'char_fishal' ||
+        rig.templateId === 'char_payna' ||
+        rig.templateId === 'char_anna' ||
+        (rig.templateId === 'char_dolia' && hero.doliaForm === 'MERMAID') ||
         rig.templateId === 'char_musa' ||
         rig.templateId === 'char_captain' ||
         rig.templateId === 'char_koichi' ||
@@ -1183,7 +1189,11 @@ export class EclipseRenderer {
             isAngela ||
             rig.templateId === 'char_ayumi' ||
             rig.templateId === 'char_babara' ||
-            rig.templateId === 'char_minhy';
+            rig.templateId === 'char_minhy' ||
+            rig.templateId === 'char_fishal' ||
+            rig.templateId === 'char_anna' ||
+            (rig.templateId === 'char_dolia' && hero.doliaForm === 'MERMAID') ||
+            (rig.templateId === 'char_mico' && hero.micoForm !== 'FOX');
           const isOmegaTurret = rig.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE';
           rig.bodyPivot.position.y = isFloatHero
             ? (rig.templateId === 'char_ayumi' ? 0.24 : 0.18) + breath * 0.07
@@ -1208,6 +1218,257 @@ export class EclipseRenderer {
         const flap = Math.sin(this.animTime * flapSpeed + phaseOffset);
         rig.wingL.rotation.y = 0.35 + flap * 0.32;
         rig.wingR.rotation.y = -0.35 - flap * 0.32;
+      }
+
+      // Mị Cơ live Dual-Form switch (Human <-> Spirit Fox), Vĩ Hồ Đan spin, Trận Pháp Anh Đào & 9-tail sway
+      if (rig.templateId === 'char_mico') {
+        const isFox = hero.micoForm === 'FOX';
+        const humanPelvis = rig.bodyPivot.getObjectByName('chibi_pelvis');
+        const foxForm = rig.bodyPivot.getObjectByName('mico_fox_form');
+        const runeRing = rig.bodyPivot.getObjectByName('mico_rune_ring') as THREE.Mesh | undefined;
+        const orbPivot = rig.bodyPivot.getObjectByName('mico_orb_pivot');
+        const humanTails = rig.bodyPivot.getObjectByName('mico_human_tails');
+        const foxTails = rig.bodyPivot.getObjectByName('mico_fox_tails');
+        if (humanPelvis) humanPelvis.visible = !isFox;
+        if (foxForm) {
+          foxForm.visible = isFox;
+          if (isFox) {
+            foxForm.position.y = isMovingVisually
+              ? Math.abs(Math.sin(this.animTime * 11 + phaseOffset)) * 0.14
+              : Math.sin(this.animTime * 3.4 + phaseOffset) * 0.04;
+          }
+        }
+        if (runeRing) {
+          runeRing.rotation.z += dtSec * (isFox ? 1.85 : 0.72);
+          const runeScale = isFox ? 1.08 + Math.sin(this.animTime * 5) * 0.06 : 1.0;
+          runeRing.scale.setScalar(runeScale);
+        }
+        if (orbPivot && !isFox) {
+          orbPivot.rotation.y += dtSec * 2.4;
+          orbPivot.rotation.z = Math.sin(this.animTime * 2.6 + phaseOffset) * 0.18;
+          orbPivot.position.y = -0.02 + Math.sin(this.animTime * 3.2 + phaseOffset) * 0.065;
+        }
+        if (humanTails && !isFox) {
+          humanTails.children.forEach((tail, idx) => {
+            tail.rotation.x = -0.52 - Math.abs((idx - 4) / 4) * 0.18 + Math.sin(this.animTime * 2.4 + idx * 0.45 + phaseOffset) * 0.09;
+          });
+        }
+        if (foxTails && isFox) {
+          foxTails.children.forEach((tail, idx) => {
+            tail.rotation.x = -0.78 - Math.abs((idx - 4) / 4) * 0.22 + Math.sin(this.animTime * 3.8 + idx * 0.5 + phaseOffset) * 0.14;
+          });
+        }
+      }
+
+      // Fishal live companion Raven flap, floating Sách Ma Pháp Ký Tự I, orbiting keys & dark rune ring
+      if (rig.templateId === 'char_fishal') {
+        const raven = rig.bodyPivot.getObjectByName('fishal_raven_pivot');
+        const rWingL = rig.bodyPivot.getObjectByName('fishal_raven_wingL');
+        const rWingR = rig.bodyPivot.getObjectByName('fishal_raven_wingR');
+        const grimoire = rig.bodyPivot.getObjectByName('fishal_grimoire_pivot');
+        const keysPivot = rig.bodyPivot.getObjectByName('fishal_keys_pivot');
+        const fRune = rig.bodyPivot.getObjectByName('fishal_rune_ring');
+        const cWingL = rig.bodyPivot.getObjectByName('fishal_cloak_wingL');
+        const cWingR = rig.bodyPivot.getObjectByName('fishal_cloak_wingR');
+        if (raven) {
+          raven.position.y = 0.74 + Math.sin(this.animTime * 3.8 + phaseOffset) * 0.085;
+          raven.rotation.z = Math.sin(this.animTime * 2.2 + phaseOffset) * 0.08;
+        }
+        const ravenFlap = Math.sin(this.animTime * (isActionAnim ? 14 : 7.2) + phaseOffset) * 0.42;
+        if (rWingL) rWingL.rotation.z = ravenFlap;
+        if (rWingR) rWingR.rotation.z = -ravenFlap;
+        if (grimoire) {
+          grimoire.position.y = 0.04 + Math.sin(this.animTime * 3.1 + phaseOffset) * 0.055;
+          grimoire.rotation.z = 0.12 + Math.sin(this.animTime * 2.1 + phaseOffset) * 0.08;
+        }
+        if (keysPivot) {
+          keysPivot.rotation.y += dtSec * 1.15;
+        }
+        if (fRune) {
+          fRune.rotation.z -= dtSec * 0.68;
+        }
+        const capeSway = Math.sin(this.animTime * 2.6 + phaseOffset) * 0.08;
+        if (cWingL) cWingL.rotation.y = 0.1 + capeSway;
+        if (cWingR) cWingR.rotation.y = -0.1 - capeSway;
+      }
+
+      // Taraa live lunar rune circle & Cuồng Chiến roaring emerald flame aura
+      if (rig.templateId === 'char_taraa') {
+        const tRune = rig.bodyPivot.getObjectByName('taraa_rune_ring');
+        const berserkAura = rig.bodyPivot.getObjectByName('taraa_berserk_aura');
+        const isBerserk = (hero.cuongChienStacks ?? 0) > 0 && (hero.cuongChienTurns ?? 0) > 0;
+        if (tRune) {
+          tRune.rotation.z += dtSec * (isBerserk ? 2.1 : 0.45);
+          tRune.scale.setScalar(isBerserk ? 1.12 + Math.sin(this.animTime * 6) * 0.06 : 1.0);
+        }
+        if (berserkAura) {
+          berserkAura.visible = isBerserk;
+          if (isBerserk) {
+            berserkAura.rotation.y += dtSec * 3.2;
+            const pulse = 1.0 + Math.sin(this.animTime * 8 + phaseOffset) * 0.08;
+            berserkAura.scale.set(pulse, 0.95 + Math.sin(this.animTime * 9) * 0.12, pulse);
+          }
+        }
+      }
+
+      // Payna live spirit owl companion, glowing staff gem & forest ground rune circle
+      if (rig.templateId === 'char_payna') {
+        const owl = rig.bodyPivot.getObjectByName('payna_owl_pivot');
+        const oWingL = rig.bodyPivot.getObjectByName('payna_owl_wingL');
+        const oWingR = rig.bodyPivot.getObjectByName('payna_owl_wingR');
+        const staffGem = rig.bodyPivot.getObjectByName('payna_staff_gem');
+        const pRune = rig.bodyPivot.getObjectByName('payna_rune_ring');
+        if (owl) {
+          const orbit = this.animTime * 1.15 + phaseOffset;
+          owl.position.set(-0.62 + Math.cos(orbit) * 0.14, 1.85 + Math.sin(this.animTime * 2.8 + phaseOffset) * 0.16, 0.18 + Math.sin(orbit) * 0.12);
+          owl.rotation.y = Math.sin(orbit * 0.5) * 0.35;
+        }
+        const owlFlap = Math.sin(this.animTime * 7.6 + phaseOffset) * 0.42;
+        if (oWingL) oWingL.rotation.z = owlFlap;
+        if (oWingR) oWingR.rotation.z = -owlFlap;
+        if (staffGem) {
+          staffGem.rotation.y += dtSec * 1.8;
+        }
+        if (pRune) {
+          pRune.rotation.z += dtSec * 0.42;
+        }
+      }
+
+      // Anna live fairy butterfly wings, orbiting golden lanterns & clockface rune ring
+      if (rig.templateId === 'char_anna') {
+        const wL = rig.bodyPivot.getObjectByName('chibi_wingL');
+        const wR = rig.bodyPivot.getObjectByName('chibi_wingR');
+        const lanterns = rig.bodyPivot.getObjectByName('anna_lanterns_pivot');
+        const aRune = rig.bodyPivot.getObjectByName('anna_rune_ring');
+        const flutter = Math.sin(this.animTime * 9.5 + phaseOffset) * 0.34;
+        if (wL) wL.rotation.y = 0.18 + flutter;
+        if (wR) wR.rotation.y = -0.18 - flutter;
+        if (lanterns) {
+          lanterns.rotation.y += dtSec * 0.85;
+          lanterns.position.y = Math.sin(this.animTime * 2.2 + phaseOffset) * 0.1;
+        }
+        if (aRune) {
+          aRune.rotation.z -= dtSec * 0.55;
+        }
+      }
+
+      // Dolia live Dual-Form switch (Human legs/skirt/blade <-> Mermaid tail), lotus glow bob & water ring swirl
+      if (rig.templateId === 'char_dolia') {
+        const isMermaid = hero.doliaForm === 'MERMAID';
+        const humanSkirt = rig.bodyPivot.getObjectByName('dolia_human_skirt');
+        const mermaidTail = rig.bodyPivot.getObjectByName('dolia_mermaid_tail');
+        const waterBlade = rig.bodyPivot.getObjectByName('dolia_water_blade');
+        const legLObj = rig.bodyPivot.getObjectByName('chibi_legL');
+        const legRObj = rig.bodyPivot.getObjectByName('chibi_legR');
+        const lotus = rig.bodyPivot.getObjectByName('dolia_lotus_pivot');
+        const waterRing = rig.bodyPivot.getObjectByName('dolia_water_ring');
+        const dRune = rig.bodyPivot.getObjectByName('dolia_rune_ring');
+        if (humanSkirt) humanSkirt.visible = !isMermaid;
+        if (waterBlade) waterBlade.visible = !isMermaid;
+        if (legLObj) legLObj.visible = !isMermaid;
+        if (legRObj) legRObj.visible = !isMermaid;
+        if (mermaidTail) {
+          mermaidTail.visible = isMermaid;
+          if (isMermaid) {
+            mermaidTail.rotation.x = Math.sin(this.animTime * 3.8 + phaseOffset) * 0.14;
+            mermaidTail.rotation.z = Math.sin(this.animTime * 2.4 + phaseOffset) * 0.08;
+          }
+        }
+        if (lotus) {
+          lotus.rotation.y += dtSec * 1.4;
+          lotus.position.y = -0.14 + Math.sin(this.animTime * 3.0 + phaseOffset) * 0.04;
+        }
+        if (waterRing) {
+          waterRing.rotation.y += dtSec * (isMermaid ? 1.85 : 0.95);
+          waterRing.rotation.z = Math.sin(this.animTime * 2.1 + phaseOffset) * 0.08;
+        }
+        if (dRune) {
+          dRune.rotation.z += dtSec * (isMermaid ? 1.4 : 0.5);
+        }
+      }
+
+      // Live golden time-reversal ×2 mark halo on enemies affected by Can Thiệp Thời Gian
+      const isTimeMarked = hero.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK');
+      let timeHalo = rig.root.getObjectByName('anna_time_mark_halo') as THREE.Mesh | undefined;
+      if (isTimeMarked) {
+        if (!timeHalo) {
+          timeHalo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.84, 0.055, 6, 28),
+            new THREE.MeshBasicMaterial({
+              color: 0xfde047,
+              transparent: true,
+              opacity: 0.88,
+              depthWrite: false,
+            })
+          );
+          timeHalo.name = 'anna_time_mark_halo';
+          timeHalo.rotation.x = Math.PI / 2;
+          timeHalo.position.y = 1.05;
+          rig.root.add(timeHalo);
+        }
+        timeHalo.visible = true;
+        timeHalo.rotation.z -= dtSec * 2.4;
+        timeHalo.position.y = 1.05 + Math.sin(this.animTime * 4.5 + phaseOffset) * 0.14;
+      } else if (timeHalo) {
+        timeHalo.visible = false;
+      }
+
+      // Live Quả Cầu Bóng Đêm cage sphere on any hero imprisoned by SHADOW_CAGE
+      const isShadowCaged = hero.statuses.some((s) => s.type === 'SHADOW_CAGE');
+      let cageDome = rig.root.getObjectByName('fishal_active_cage') as THREE.Group | undefined;
+      if (isShadowCaged) {
+        if (!cageDome) {
+          cageDome = new THREE.Group();
+          cageDome.name = 'fishal_active_cage';
+          cageDome.position.y = 1.02;
+          const cageSphere = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(1.12, 1),
+            new THREE.MeshBasicMaterial({
+              color: 0x7e22ce,
+              transparent: true,
+              opacity: 0.42,
+              wireframe: true,
+              depthWrite: false,
+            })
+          );
+          const innerMist = new THREE.Mesh(
+            new THREE.SphereGeometry(1.06, 16, 12),
+            new THREE.MeshBasicMaterial({
+              color: 0x3b0764,
+              transparent: true,
+              opacity: 0.28,
+              depthWrite: false,
+            })
+          );
+          const orbitRing1 = new THREE.Mesh(
+            new THREE.TorusGeometry(1.12, 0.036, 6, 28),
+            new THREE.MeshBasicMaterial({
+              color: 0xd8b4fe,
+              transparent: true,
+              opacity: 0.85,
+              depthWrite: false,
+            })
+          );
+          orbitRing1.rotation.set(0.55, 0.2, 0.35);
+          const orbitRing2 = new THREE.Mesh(
+            new THREE.TorusGeometry(1.12, 0.03, 6, 28),
+            new THREE.MeshBasicMaterial({
+              color: 0xa855f7,
+              transparent: true,
+              opacity: 0.78,
+              depthWrite: false,
+            })
+          );
+          orbitRing2.rotation.set(-0.55, 0.4, -0.3);
+          cageDome.add(cageSphere, innerMist, orbitRing1, orbitRing2);
+          rig.root.add(cageDome);
+        }
+        cageDome.visible = true;
+        cageDome.rotation.y += dtSec * 1.65;
+        const pulse = 1.0 + Math.sin(this.animTime * 4.5 + phaseOffset) * 0.04;
+        cageDome.scale.setScalar(pulse);
+      } else if (cageDome) {
+        cageDome.visible = false;
       }
 
       const shieldStatus = hero.statuses.find((s) => s.type === 'SHIELD');
@@ -1309,12 +1570,12 @@ export class EclipseRenderer {
     for (const zone of starfallZones) {
       let grp = this.starfallMeshes.get(zone.id);
       if (!grp) {
-        grp = this.createStarfallZoneMesh();
+        grp = this.createStarfallZoneMesh(zone.kind === 'OWL_STORM');
         this.arenaGroup.add(grp);
         this.starfallMeshes.set(zone.id, grp);
       }
       grp.position.set(zone.x, 0.046, zone.z);
-      grp.rotation.y += dtSec * 0.95;
+      grp.rotation.y += dtSec * (zone.kind === 'OWL_STORM' ? 1.35 : 0.95);
       const pulse = 0.96 + Math.sin(this.animTime * 4.2) * 0.04;
       grp.scale.setScalar(pulse);
     }
@@ -3075,7 +3336,11 @@ export class EclipseRenderer {
       hero.templateId === 'char_angela' ||
       hero.templateId === 'char_ayumi' ||
       hero.templateId === 'char_babara' ||
-      hero.templateId === 'char_minhy';
+      hero.templateId === 'char_minhy' ||
+      hero.templateId === 'char_mico' ||
+      hero.templateId === 'char_fishal' ||
+      hero.templateId === 'char_anna' ||
+      hero.templateId === 'char_dolia';
 
     const shadowDisc = new THREE.Mesh(
       new THREE.CircleGeometry(isFloatHero ? 0.62 : 0.72, 24),
@@ -3453,6 +3718,48 @@ export class EclipseRenderer {
         rig.armR.rotation.set(-1.18 + breath * 0.05, -0.15, 0.22);
         rig.armL.rotation.set(-0.42 - breath * 0.08, 0.18, -0.28);
         break;
+      case 'char_mico':
+        // Graceful hovering stance raising Vĩ Hồ Đan spirit orb
+        rig.legL.rotation.x = -0.14 + breath * 0.04;
+        rig.legR.rotation.x = 0.16 - breath * 0.04;
+        rig.armR.rotation.set(-1.05 + breath * 0.06, -0.18, 0.4);
+        rig.armL.rotation.set(-0.46 - breath * 0.06, 0.22, -0.34);
+        break;
+      case 'char_fishal':
+        // Poised hovering dark raven mage holding Sách Ma Pháp Ký Tự I
+        rig.legL.rotation.x = -0.12 + breath * 0.04;
+        rig.legR.rotation.x = 0.14 - breath * 0.04;
+        rig.armR.rotation.set(-0.72 + breath * 0.05, -0.22, 0.34);
+        rig.armL.rotation.set(-0.78 - breath * 0.06, 0.22, -0.44);
+        break;
+      case 'char_taraa':
+        // Grounded Moon Clan warrior holding Búa Chiến Cổ Đại ready
+        rig.legL.rotation.x = 0.22;
+        rig.legR.rotation.x = -0.22;
+        rig.armR.rotation.set(-0.58 + breath * 0.05, -0.34, 0.32);
+        rig.armL.rotation.set(-0.64 + breath * 0.05, 0.48, -0.24);
+        break;
+      case 'char_payna':
+        // Regal centaur forest advisor holding Quyền Trượng Rừng Thiêng upright
+        rig.legL.rotation.x = -0.08;
+        rig.legR.rotation.x = 0.1;
+        rig.armR.rotation.set(-0.42 + breath * 0.04, -0.16, 0.26);
+        rig.armL.rotation.set(-0.62 - breath * 0.05, 0.22, -0.34);
+        break;
+      case 'char_anna':
+        // Playful hovering fairy princess raising Đồng Hồ Cát Thời Gian
+        rig.legL.rotation.x = -0.22 + breath * 0.04;
+        rig.legR.rotation.x = 0.12 - breath * 0.04;
+        rig.armR.rotation.set(-1.18 + breath * 0.06, -0.16, 0.42);
+        rig.armL.rotation.set(-0.36 - breath * 0.05, 0.26, -0.58);
+        break;
+      case 'char_dolia':
+        // Graceful mermaid squad leader cradling Đèn Hoa Hồ Sao Đêm & water blade
+        rig.legL.rotation.x = -0.14 + breath * 0.03;
+        rig.legR.rotation.x = 0.1 - breath * 0.03;
+        rig.armL.rotation.set(-0.88 + breath * 0.05, 0.24, -0.44);
+        rig.armR.rotation.set(-0.48 - breath * 0.04, -0.18, 0.34);
+        break;
       case 'char_olivia':
         // Agile medical dart blaster ready stance
         rig.legL.rotation.x = 0.16;
@@ -3670,15 +3977,15 @@ export class EclipseRenderer {
     return grp;
   }
 
-  private createStarfallZoneMesh(): THREE.Group {
+  private createStarfallZoneMesh(isOwlStorm = false): THREE.Group {
     const grp = new THREE.Group();
     const span = TILE_SIZE * 2.85;
     const disc = new THREE.Mesh(
       new THREE.CircleGeometry(span * 0.5, 32),
       new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: isOwlStorm ? 0x10b981 : 0x38bdf8,
         transparent: true,
-        opacity: 0.22,
+        opacity: isOwlStorm ? 0.25 : 0.22,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -3688,9 +3995,9 @@ export class EclipseRenderer {
     const outerRing = new THREE.Mesh(
       new THREE.RingGeometry(span * 0.45, span * 0.5, 36),
       new THREE.MeshBasicMaterial({
-        color: 0xfacc15,
+        color: isOwlStorm ? 0x34d399 : 0xfacc15,
         transparent: true,
-        opacity: 0.72,
+        opacity: isOwlStorm ? 0.8 : 0.72,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -3699,11 +4006,11 @@ export class EclipseRenderer {
     outerRing.position.y = 0.008;
 
     const innerStar = new THREE.Mesh(
-      new THREE.RingGeometry(span * 0.22, span * 0.25, 5),
+      new THREE.RingGeometry(span * 0.22, span * 0.25, isOwlStorm ? 6 : 5),
       new THREE.MeshBasicMaterial({
-        color: 0xfef08a,
+        color: isOwlStorm ? 0xfef08a : 0xfef08a,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.68,
         side: THREE.DoubleSide,
         depthWrite: false,
       })

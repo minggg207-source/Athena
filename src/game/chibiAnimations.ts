@@ -94,6 +94,10 @@ export function buildChibiAnimationClips(
     templateId === 'char_ayumi' ||
     templateId === 'char_babara' ||
     templateId === 'char_minhy' ||
+    templateId === 'char_mico' ||
+    templateId === 'char_fishal' ||
+    templateId === 'char_anna' ||
+    templateId === 'char_dolia' ||
     templateId === 'char_windy';
 
   const baseFloat = isFloater ? 0.14 : 0;
@@ -219,6 +223,84 @@ export function buildChibiAnimationClips(
           shinL: [0.16, 0, 0],
           legR: [0.1, 0, -0.04],
           shinR: [0.14, 0, 0],
+        };
+      case 'char_mico':
+        // Serene hovering nine-tailed fox stance raising Vĩ Hồ Đan orb on right hand
+        return {
+          torso: [-0.04, 0.14, 0],
+          armL: [-0.46, 0.24, -0.36],
+          forearmL: [-0.42, 0, 0.12],
+          armR: [-1.05, -0.18, 0.42],
+          forearmR: [-0.72, 0, -0.08],
+          legL: [-0.14, 0.04, 0.04],
+          shinL: [0.22, 0, 0],
+          legR: [0.16, -0.04, -0.04],
+          shinR: [0.18, 0, 0],
+        };
+      case 'char_fishal':
+        // Poised hovering dark raven mage holding Sách Ma Pháp Ký Tự I on right, conjuring crow soul on left
+        return {
+          torso: [-0.03, -0.14, 0],
+          armL: [-0.78, 0.22, -0.44],
+          forearmL: [-0.66, 0, 0.14],
+          armR: [-0.72, -0.22, 0.34],
+          forearmR: [-0.88, 0.12, -0.12],
+          legL: [-0.12, 0.06, 0.04],
+          shinL: [0.22, 0, 0],
+          legR: [0.14, -0.06, -0.04],
+          shinR: [0.16, 0, 0],
+        };
+      case 'char_taraa':
+        // Grounded wide warrior stance gripping giant Búa Chiến Cổ Đại diagonally across body
+        return {
+          torso: [0.1, -0.24, 0],
+          armL: [-0.64, 0.48, -0.24],
+          forearmL: [-0.52, 0.28, 0.14],
+          armR: [-0.58, -0.34, 0.32],
+          forearmR: [-0.68, -0.16, -0.12],
+          legL: [0.22, 0.14, 0.09],
+          shinL: [0.2, 0, 0],
+          legR: [-0.22, -0.14, -0.09],
+          shinR: [0.18, 0, 0],
+        };
+      case 'char_payna':
+        // Serene regal centaur advisor holding Quyền Trượng Rừng Thiêng upright in right hand, guiding owl with left
+        return {
+          torso: [-0.03, -0.1, 0],
+          armL: [-0.62, 0.22, -0.34],
+          forearmL: [-0.55, 0.1, 0.12],
+          armR: [-0.42, -0.16, 0.26],
+          forearmR: [-0.64, 0.08, -0.08],
+          legL: [-0.08, 0.04, 0.02],
+          shinL: [0.12, 0, 0],
+          legR: [0.1, -0.04, -0.02],
+          shinR: [0.14, 0, 0],
+        };
+      case 'char_anna':
+        // Playful hovering fairy princess raising Đồng Hồ Cát Thời Gian high in right hand
+        return {
+          torso: [-0.06, 0.12, -0.04],
+          armL: [-0.36, 0.26, -0.58],
+          forearmL: [-0.45, 0, 0.12],
+          armR: [-1.18, -0.16, 0.42],
+          forearmR: [-0.55, 0, -0.1],
+          legL: [-0.22, 0.08, 0.05],
+          shinL: [0.34, 0, 0],
+          legR: [0.12, -0.06, -0.04],
+          shinR: [0.22, 0, 0],
+        };
+      case 'char_dolia':
+        // Graceful mermaid squad leader holding glowing lotus lantern in left hand & water blade ready in right
+        return {
+          torso: [-0.04, 0.14, 0],
+          armL: [-0.88, 0.24, -0.44],
+          forearmL: [-0.62, 0, 0.14],
+          armR: [-0.48, -0.18, 0.34],
+          forearmR: [-0.52, 0, -0.08],
+          legL: [-0.14, 0.06, 0.04],
+          shinL: [0.26, 0, 0],
+          legR: [0.1, -0.04, -0.04],
+          shinR: [0.2, 0, 0],
         };
       case 'char_musa':
         return {

@@ -165,6 +165,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
     activeBadge?.id === 'badge_sao_doi_ngoi' || activeBadge?.id === 'badge_hoa_hong_mau';
   const isImmobilizedActive = Boolean(activeHero?.statuses.some((s) => s.type === 'IMMOBILIZED'));
   const isParalyzedActive = Boolean(activeHero?.statuses.some((s) => s.type === 'PARALYZE'));
+  const isShadowCagedActive = Boolean(activeHero?.statuses.some((s) => s.type === 'SHADOW_CAGE'));
   const canUseActiveBadge = Boolean(
     activeHero &&
       isActiveBadgeButtonShown &&
@@ -189,7 +190,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
               : 'Chế độ Phòng Thủ [4]'
             : activeHero?.templateId === 'char_upmax'
               ? 'Nhảy Robot [4]'
-              : `${pasDef?.name ?? 'Nội tại'} [4]`;
+              : activeHero?.templateId === 'char_fishal'
+                ? 'Nương Hồn Thuật [4]'
+                : activeHero?.templateId === 'char_anna'
+                  ? 'Can Thiệp Thời Gian [4]'
+                  : `${pasDef?.name ?? 'Nội tại'} [4]`;
   const isPlayerTurn =
     phase === 'COMBAT' &&
     mode === 'PLAYER_VS_AI' &&
@@ -986,6 +991,59 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   ST (Máu thấp tăng uy lực)
                 </span>
               )}
+              {activeHero.templateId === 'char_mico' && (
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono-num text-[10px] font-bold ${
+                    activeHero.micoForm === 'FOX'
+                      ? 'border-fuchsia-400/70 bg-fuchsia-950/75 text-fuchsia-200'
+                      : 'border-pink-400/70 bg-pink-950/75 text-pink-200'
+                  }`}
+                >
+                  {activeHero.micoForm === 'FOX'
+                    ? `Dạng Cáo (Đánh gần) · Hồ Ảnh Táp Kích · ${(activeHero.micoSkillCount ?? 0)}/3`
+                    : `Dạng Người (Đánh xa) · Tinh Cầu Sương Mai · ${(activeHero.micoSkillCount ?? 0)}/3`}
+                </span>
+              )}
+              {activeHero.templateId === 'char_dolia' && (
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono-num text-[10px] font-bold ${
+                    activeHero.doliaForm === 'MERMAID'
+                      ? 'border-cyan-400/80 bg-cyan-950/80 text-cyan-200'
+                      : 'border-teal-400/75 bg-teal-950/75 text-teal-200'
+                  }`}
+                >
+                  {activeHero.doliaForm === 'MERMAID'
+                    ? 'Dạng Cá (<50% HP) · Sóng Thần Cuồng Nộ (Toàn sân)'
+                    : 'Dạng Người (≥50% HP) · Sóng Nước Sắc Bén (Cận chiến)'}
+                </span>
+              )}
+              {(activeHero.ravenEyeMarks ?? 0) > 0 && (
+                <span className="rounded border border-purple-400/75 bg-purple-950/80 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-purple-200">
+                  Mắt Quạ: {activeHero.ravenEyeMarks}/2
+                </span>
+              )}
+              {(activeHero.cuongChienStacks ?? 0) > 0 && (activeHero.cuongChienTurns ?? 0) > 0 && (
+                <span className="rounded border border-emerald-400/80 bg-emerald-950/85 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-200">
+                  Cuồng Chiến +{Math.min(4, (activeHero.cuongChienStacks ?? 0) + 1)} ST ({activeHero.cuongChienTurns} lượt)
+                </span>
+              )}
+              {activeHero.templateId === 'char_payna' && (
+                <span className="rounded border border-emerald-400/80 bg-emerald-950/85 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-200">
+                  {(activeHero.passiveIcdTurns ?? 0) > 0
+                    ? `Thanh Cao hồi: ${activeHero.passiveIcdTurns} lượt`
+                    : 'Thanh Cao sẵn sàng'}
+                </span>
+              )}
+              {activeHero.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK') && (
+                <span className="rounded border border-amber-300/85 bg-amber-950/85 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-200">
+                  Can Thiệp ×2 ST · +35% KC
+                </span>
+              )}
+              {isShadowCagedActive && (
+                <span className="rounded border border-fuchsia-400/80 bg-fuchsia-950/85 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-fuchsia-200">
+                  Quả Cầu Bóng Đêm · Cấm di chuyển
+                </span>
+              )}
               {activeBadge && (
                 <span
                   data-testid="active-hero-badge-tag"
@@ -1015,6 +1073,10 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 ) : (
                   <span>Click ô xanh trên bàn cờ để di chuyển</span>
                 )
+              ) : actionMode === 'MOVE' && isShadowCagedActive ? (
+                <span className="text-fuchsia-300">
+                  Bị giam trong Quả Cầu Bóng Đêm · Đòn &gt; 2 ST phá ngục (phản phệ 2 ST)
+                </span>
               ) : actionMode === 'PASSIVE' && !pasUsed && pasCd <= 0 ? (
                 <span className="text-purple-300">
                   {activeHero.templateId === 'char_ayumi'
@@ -1025,9 +1087,13 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                         ? 'Click ô bất kỳ để Biến Đổi chế độ chiến đấu'
                         : activeHero.templateId === 'char_upmax'
                           ? 'Click ô tím để Nhảy cơ động giữa 2 xe robot (+1 MOV, +40% Né)'
-                          : activeHero.umbrellaPos
-                            ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
-                            : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
+                          : activeHero.templateId === 'char_fishal'
+                            ? 'Click hướng thẳng để phóng Nương Hồn Thuật (3 ST + ấn Mắt Quạ)'
+                            : activeHero.templateId === 'char_anna'
+                              ? 'Click ô bất kỳ để Đảo ngược thời gian (Đầy HP & ×2 ST địch)'
+                              : activeHero.umbrellaPos
+                              ? 'Click ô Chiếc Ô để Hoán đổi & Bộc phát Anh Đào'
+                              : 'Click ô tím để đặt Chiếc Ô Anh Đào'}
                 </span>
               ) : !activeHero.hasActedThisTurn ? (
                 <span className="text-amber-200">Click mục tiêu hoặc ô vàng để tung kỹ năng</span>
@@ -1042,7 +1108,12 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                disabled={Boolean(activeHero.hasMovedThisTurn) || isImmobilizedActive || isParalyzedActive}
+                disabled={
+                  Boolean(activeHero.hasMovedThisTurn) ||
+                  isImmobilizedActive ||
+                  isParalyzedActive ||
+                  isShadowCagedActive
+                }
                 onClick={() => onSelectActionMode('MOVE')}
                 className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors ${
                   activeHero.hasMovedThisTurn || isImmobilizedActive || isParalyzedActive

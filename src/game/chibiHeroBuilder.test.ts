@@ -5,8 +5,8 @@ import { HERO_LIST } from './characterDatabase';
 import { ALL_CHIBI_ANIMATION_STATES } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 
-test('All 19 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
-  assert.equal(HERO_LIST.length, 20);
+test('All 26 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
+  assert.equal(HERO_LIST.length, 26);
   for (const hero of HERO_LIST) {
     assert.equal(hasStylizedChibiUpgrade(hero.id), true, `${hero.id} should be upgraded`);
     const rig = buildStylizedChibiHero(hero.id);
@@ -62,6 +62,53 @@ test('All 19 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 Animat
         assert.ok(rig.joints.hairTail, 'Sakura should expose high ponytail hairTail joint');
         assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Sakura should expose side tunic flap joints');
         assert.ok(meshCount >= 45, `Sakura should have ponytail, red sash, frog-button tunic, forearm/ankle wraps & martial shoes, got ${meshCount}`);
+      }
+      if (hero.id === 'char_mico') {
+        assert.ok(rig.bodyRoot.getObjectByName('mico_orb_pivot'), 'Mị Cơ should expose floating Vĩ Hồ Đan orb pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('mico_human_tails'), 'Mị Cơ should expose 9 human-form fox tails');
+        assert.ok(rig.bodyRoot.getObjectByName('mico_fox_form'), 'Mị Cơ should expose toggleable Dạng Cáo spirit fox form');
+        assert.ok(rig.bodyRoot.getObjectByName('mico_rune_ring'), 'Mị Cơ should expose Trận Pháp Anh Đào ground circle');
+        assert.ok(meshCount >= 70, `Mị Cơ should have dual-form Human + 9-tailed Fox + Vĩ Hồ Đan parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_fishal') {
+        assert.ok(rig.bodyRoot.getObjectByName('fishal_grimoire_pivot'), 'Fishal should expose Sách Ma Pháp Ký Tự I grimoire pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('fishal_raven_pivot'), 'Fishal should expose Quạ Đen Linh Hồn companion raven');
+        assert.ok(rig.bodyRoot.getObjectByName('fishal_keys_pivot'), 'Fishal should expose orbiting ancient keys');
+        assert.ok(rig.bodyRoot.getObjectByName('fishal_rune_ring'), 'Fishal should expose dark raven-eye ground rune ring');
+        assert.ok(meshCount >= 65, `Fishal should have gothic dress, raven cloak, grimoire, raven companion & keys, got ${meshCount}`);
+      }
+      if (hero.id === 'char_taraa') {
+        assert.ok(rig.bodyRoot.getObjectByName('taraa_hammer_pivot'), 'Taraa should expose ancient warhammer pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('taraa_rune_ring'), 'Taraa should expose lunar rune ground ring');
+        assert.ok(rig.bodyRoot.getObjectByName('taraa_berserk_aura'), 'Taraa should expose toggleable Cuồng Chiến emerald flame aura');
+        assert.ok(rig.joints.hairTail, 'Taraa should expose tribal feather braid hairTail joint');
+        assert.ok(meshCount >= 55, `Taraa should have bronze armor, leather straps, tassets, warhammer & aura parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_payna') {
+        assert.ok(rig.bodyRoot.getObjectByName('payna_centaur_body'), 'Payna should expose centaur deer hindquarters');
+        assert.ok(rig.bodyRoot.getObjectByName('payna_staff_pivot'), 'Payna should expose Quyền Trượng Rừng Thiêng staff');
+        assert.ok(rig.bodyRoot.getObjectByName('payna_owl_pivot'), 'Payna should expose Cú Linh Hồn companion owl');
+        assert.ok(rig.bodyRoot.getObjectByName('payna_rune_ring'), 'Payna should expose sacred forest ground rune ring');
+        assert.ok(rig.joints.hairTail, 'Payna should expose emerald hair tail joint');
+        assert.ok(meshCount >= 65, `Payna should have centaur body, antlers, elf ears, staff, owl & rune parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_anna') {
+        assert.ok(rig.bodyRoot.getObjectByName('anna_hourglass_pivot'), 'Anna should expose Đồng Hồ Cát Thời Gian pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('anna_lanterns_pivot'), 'Anna should expose orbiting golden fairy lanterns');
+        assert.ok(rig.bodyRoot.getObjectByName('anna_rune_ring'), 'Anna should expose clockface rune ground ring');
+        assert.ok(rig.joints.wingL && rig.joints.wingR, 'Anna should expose iridescent butterfly wings');
+        assert.ok(rig.joints.hairTail, 'Anna should expose twin pigtails hairTail joint');
+        assert.ok(meshCount >= 55, `Anna should have petal skirt, butterfly wings, hourglass, lanterns & clock ring parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_dolia') {
+        assert.ok(rig.bodyRoot.getObjectByName('dolia_human_skirt'), 'Dolia should expose human-form flowing skirt');
+        assert.ok(rig.bodyRoot.getObjectByName('dolia_mermaid_tail'), 'Dolia should expose toggleable mermaid tail');
+        assert.ok(rig.bodyRoot.getObjectByName('dolia_water_blade'), 'Dolia should expose human-form water blade');
+        assert.ok(rig.bodyRoot.getObjectByName('dolia_lotus_pivot'), 'Dolia should expose Đèn Hoa Hồ Sao Đêm lotus pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('dolia_water_ring'), 'Dolia should expose orbiting water ring');
+        assert.ok(rig.bodyRoot.getObjectByName('dolia_rune_ring'), 'Dolia should expose starlight lake rune ring');
+        assert.ok(rig.joints.hairTail, 'Dolia should expose wavy aqua hair tail joint');
+        assert.ok(meshCount >= 50, `Dolia should have dual-form human/mermaid, lotus lantern, water ring & lake rune parts, got ${meshCount}`);
       }
     } finally {
       rig.dispose();
