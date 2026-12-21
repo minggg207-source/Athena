@@ -302,6 +302,19 @@ export function buildChibiAnimationClips(
           legR: [0.1, -0.04, -0.04],
           shinR: [0.2, 0, 0],
         };
+      case 'char_azuzu':
+        // Mischievous leaping spirit fox assassin cocking emerald leaf boomerang in right hand
+        return {
+          torso: [0.06, -0.18, 0.03],
+          armL: [-0.62, 0.24, -0.54],
+          forearmL: [-0.56, 0, 0.12],
+          armR: [-0.95, -0.22, 0.56],
+          forearmR: [-0.64, 0.1, -0.16],
+          legL: [-0.36, 0.14, 0.08],
+          shinL: [0.52, 0, 0],
+          legR: [0.24, -0.12, -0.06],
+          shinR: [0.28, 0, 0],
+        };
       case 'char_musa':
         return {
           torso: [-0.03, 0.14, 0],

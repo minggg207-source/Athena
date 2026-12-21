@@ -1387,6 +1387,23 @@ export class EclipseRenderer {
         }
       }
 
+      // Azuzu swirling emerald leaf-wind aura, forest rune ring & buoyant boomerang spin
+      if (rig.templateId === 'char_azuzu') {
+        const windRing = rig.bodyPivot.getObjectByName('azuzu_wind_ring');
+        const aRune = rig.bodyPivot.getObjectByName('azuzu_rune_ring');
+        const boom = rig.bodyPivot.getObjectByName('azuzu_boomerang_pivot');
+        if (windRing) {
+          windRing.rotation.y += dtSec * 2.2;
+          windRing.rotation.z = Math.sin(this.animTime * 2.8 + phaseOffset) * 0.1;
+        }
+        if (aRune) {
+          aRune.rotation.z += dtSec * 0.9;
+        }
+        if (boom) {
+          boom.rotation.z = -0.68 + Math.sin(this.animTime * 3.2 + phaseOffset) * 0.16;
+        }
+      }
+
       // Live golden time-reversal ×2 mark halo on enemies affected by Can Thiệp Thời Gian
       const isTimeMarked = hero.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK');
       let timeHalo = rig.root.getObjectByName('anna_time_mark_halo') as THREE.Mesh | undefined;
@@ -3759,6 +3776,13 @@ export class EclipseRenderer {
         rig.legR.rotation.x = 0.1 - breath * 0.03;
         rig.armL.rotation.set(-0.88 + breath * 0.05, 0.24, -0.44);
         rig.armR.rotation.set(-0.48 - breath * 0.04, -0.18, 0.34);
+        break;
+      case 'char_azuzu':
+        // Agile mischievous spirit fox assassin cocking emerald leaf boomerang
+        rig.legL.rotation.x = -0.36 + breath * 0.05;
+        rig.legR.rotation.x = 0.24 - breath * 0.04;
+        rig.armR.rotation.set(-0.95 + breath * 0.06, -0.22, 0.56);
+        rig.armL.rotation.set(-0.62 - breath * 0.05, 0.24, -0.54);
         break;
       case 'char_olivia':
         // Agile medical dart blaster ready stance

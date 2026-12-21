@@ -47,6 +47,7 @@ import {
   buildPaynaChibiBody,
   buildAnnaChibiBody,
   buildDoliaChibiBody,
+  buildAzuzuChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -657,6 +658,16 @@ function getHeroMaterialConfig(templateId: string): {
         trimGoldHex: 0xfbbf24,
         expression: 'serene',
       };
+    case 'char_azuzu':
+      return {
+        outfitPrimaryHex: 0x3f6212,
+        outfitSecondaryHex: 0xea580c,
+        whiteFabricHex: 0xfff7ed,
+        accentColorHex: 0x4ade80,
+        leatherHex: 0x6b4423,
+        trimGoldHex: 0xd9b362,
+        expression: 'cheerful',
+      };
     default: // char_alan
       return {
         outfitPrimaryHex: 0x3b281d,
@@ -849,6 +860,9 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
       break;
     case 'char_dolia':
       built = buildDoliaChibiBody(joints, mats);
+      break;
+    case 'char_azuzu':
+      built = buildAzuzuChibiBody(joints, mats);
       break;
     default:
       built = buildAlanChibiBody(joints, mats);

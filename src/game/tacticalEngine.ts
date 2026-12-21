@@ -733,6 +733,11 @@ export class EclipseTacticalEngine {
       if (slot === 'SKILL_1') return isMermaid ? 10 : 2;
       return 0;
     }
+    if (hero.templateId === 'char_azuzu') {
+      if (slot === 'BASIC') return 2;
+      if (slot === 'SKILL_1') return 4;
+      return 2;
+    }
     return this.getSkillRangeTiles(hero.templateId, slot);
   }
 
@@ -1665,6 +1670,65 @@ export class EclipseTacticalEngine {
       return true;
     }
 
+    if (hero.templateId === 'char_azuzu') {
+      // Bão Lá: Launch target (2 ST PHYSICAL + STUN 1 turn), then auto-throw boomerang follow-up (+1 ST PHYSICAL)
+      const rangeTiles = this.getHeroSkillRangeTiles(hero, 'PASSIVE');
+      const livingEnemies = this.heroes.filter(
+        (h) => h.teamId !== hero.teamId && h.state !== 'Defeated'
+      );
+      const picked =
+        livingEnemies.find((e) => e.gridRow === aimCell.row && e.gridCol === aimCell.col) ??
+        this.findClosestEnemyInTileRange(hero, rangeTiles);
+      if (!picked || gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: picked.gridRow, col: picked.gridCol }) > rangeTiles) {
+        return false;
+      }
+
+      this.faceToward(hero, picked.x, picked.z);
+      hero.hasUsedPassiveThisTurn = true;
+      hero.passiveIcdTurns = this.getSkillCooldownTurns(hero.templateId, 'PASSIVE');
+      if ((hero.passiveIcdTurns ?? 0) > 0) this.freshPassiveCdHeroIds.add(hero.id);
+
+      const dmgU = this.balance.scale.damagePerUnit;
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: picked.x, y: 0, z: picked.z },
+        vfxVariant: 'AZUZU_LEAF_STORM',
+        colorHex: def.palette.primaryHex,
+        radius: 2.0,
+        durationSec: 0.72,
+      });
+
+      // Step 1: Launch kick (2 ST PHYSICAL + STUN)
+      this.applyDamage(hero, picked, 2 * dmgU, 'PHYSICAL');
+      if (picked.currentHp > 0) {
+        this.applyStatus(picked, {
+          type: 'STUN',
+          remainingSec: 2.4,
+          remainingTurns: 1,
+          magnitude: 1,
+          sourceId: hero.id,
+        });
+        // Step 2: Automatic World Tree Leaf Boomerang follow-up (+1 ST PHYSICAL into airborne target)
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          passiveKey: 'AZUZU_BOOMERANG_FOLLOWUP',
+          casterPos: { x: hero.x, y: 0, z: hero.z },
+          targetPos: { x: picked.x, y: 0, z: picked.z },
+          colorHex: 0x4ade80,
+        });
+        this.applyDamage(hero, picked, 1 * dmgU, 'PHYSICAL');
+      }
+      this.checkWinCondition();
+      return true;
+    }
+
     return false;
   }
 
@@ -1870,6 +1934,20 @@ export class EclipseTacticalEngine {
       if (endangeredAlly) {
         this.executeActivePassive(hero, {
           aimCell: { row: hero.gridRow, col: hero.gridCol },
+        });
+      }
+    }
+
+    // Azuzu smart Bão Lá: launch + boomerang follow-up when an enemy is within 2 tiles
+    if (
+      hero.templateId === 'char_azuzu' &&
+      !hero.hasUsedPassiveThisTurn &&
+      (hero.passiveIcdTurns ?? 0) <= 0
+    ) {
+      const victim = this.findClosestEnemyInTileRange(hero, 2);
+      if (victim) {
+        this.executeActivePassive(hero, {
+          aimCell: { row: victim.gridRow, col: victim.gridCol },
         });
       }
     }
@@ -2440,6 +2518,10 @@ export class EclipseTacticalEngine {
 
     if (hero.templateId === 'char_dolia') {
       vfxVariant = hero.doliaForm === 'MERMAID' ? 'DOLIA_MERMAID_BOLT' : 'DOLIA_WATER_SLASH_BASIC';
+    }
+
+    if (hero.templateId === 'char_azuzu') {
+      vfxVariant = 'AZUZU_BOOMERANG_SNAP';
     }
 
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
@@ -3451,6 +3533,46 @@ export class EclipseTacticalEngine {
           vfxRadius = 2.1;
           vfxVariant = 'DOLIA_WATER_SLASH';
         }
+        break;
+      }
+
+      case 'char_azuzu': {
+        // Phi Đao Lá Cây: Throw boomerang piercing all enemies along line (2 ST PHYSICAL), then return to heal Azuzu (+1 HP)
+        hero.skill1CooldownTurns = cd;
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const dest = target ? { row: target.gridRow, col: target.gridCol } : aim;
+        const dRow = dest.row - hero.gridRow;
+        const dCol = dest.col - hero.gridCol;
+        const dirLen = Math.hypot(dRow, dCol) || 1;
+        const ur = dRow / dirLen;
+        const uc = dCol / dirLen;
+        const maxLen = Math.min(rangeTiles, Math.max(dirLen, rangeTiles));
+        const endRow = Math.max(0, Math.min(BOARD_ROWS - 1, Math.round(hero.gridRow + ur * maxLen)));
+        const endCol = Math.max(0, Math.min(BOARD_COLS - 1, Math.round(hero.gridCol + uc * maxLen)));
+        const endWorld = gridToWorld(endRow, endCol);
+
+        const hitEnemies = this.heroes.filter((h) => {
+          if (h.teamId === hero.teamId || h.state === 'Defeated') return false;
+          if (target && h.id === target.id) return true;
+          const er = h.gridRow - hero.gridRow;
+          const ec = h.gridCol - hero.gridCol;
+          const proj = er * ur + ec * uc;
+          const perp = Math.abs(er * uc - ec * ur);
+          return proj >= -0.1 && proj <= maxLen + 0.5 && perp <= 0.95;
+        });
+
+        for (const enemy of hitEnemies) {
+          this.applyDamage(hero, enemy, 2 * dmgU, 'PHYSICAL');
+        }
+        // Boomerang returns to Azuzu's hand and restores a small amount of HP (+1 HP)
+        if (hero.currentHp > 0) {
+          this.healHero(hero, hero, 1 * healU);
+        }
+
+        vfxX = endWorld.x;
+        vfxZ = endWorld.z;
+        vfxRadius = 2.2;
+        vfxVariant = 'AZUZU_BOOMERANG_LINE';
         break;
       }
     }
@@ -4572,6 +4694,10 @@ export class EclipseTacticalEngine {
         case 'char_dolia':
           raw = (source.doliaForm === 'MERMAID' ? 1 : 2) * dmgU;
           damageType = 'MAGIC';
+          break;
+        case 'char_azuzu':
+          raw = 2 * dmgU;
+          damageType = 'PHYSICAL';
           break;
         default:
           raw = 0;

@@ -5,8 +5,8 @@ import { HERO_LIST } from './characterDatabase';
 import { ALL_CHIBI_ANIMATION_STATES } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 
-test('All 26 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
-  assert.equal(HERO_LIST.length, 26);
+test('All 27 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
+  assert.equal(HERO_LIST.length, 27);
   for (const hero of HERO_LIST) {
     assert.equal(hasStylizedChibiUpgrade(hero.id), true, `${hero.id} should be upgraded`);
     const rig = buildStylizedChibiHero(hero.id);
@@ -109,6 +109,13 @@ test('All 26 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 Animat
         assert.ok(rig.bodyRoot.getObjectByName('dolia_rune_ring'), 'Dolia should expose starlight lake rune ring');
         assert.ok(rig.joints.hairTail, 'Dolia should expose wavy aqua hair tail joint');
         assert.ok(meshCount >= 50, `Dolia should have dual-form human/mermaid, lotus lantern, water ring & lake rune parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_azuzu') {
+        assert.ok(rig.bodyRoot.getObjectByName('azuzu_boomerang_pivot'), 'Azuzu should expose Boomerang Lá Cây Thế Giới pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('azuzu_wind_ring'), 'Azuzu should expose swirling emerald leaf-wind ring');
+        assert.ok(rig.bodyRoot.getObjectByName('azuzu_rune_ring'), 'Azuzu should expose forest rune ground circle');
+        assert.ok(rig.joints.hairTail, 'Azuzu should expose articulated fluffy fox tail joint');
+        assert.ok(meshCount >= 45, `Azuzu should have fox ears, tail, ranger vest, pouches, wraps, boomerang & wind ring parts, got ${meshCount}`);
       }
     } finally {
       rig.dispose();

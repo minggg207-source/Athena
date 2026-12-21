@@ -208,7 +208,7 @@ test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on reca
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -1192,7 +1192,7 @@ test('Raiven: 15 HP Fighter/Tank, Nhát Chém Phán Quyết (dash + 3 TRUE dmg p
 });
 
 test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE knockback/CC, and Defense Turret range + fortress soak', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_omega', 'char_ayumi', 'char_angela'],
@@ -1452,7 +1452,7 @@ test('Smart AI prioritizes lethal finish over healthy tank and performs support 
 });
 
 test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mưa Đạn Nhào Lộn 1->2->3->1 cycle + tumble evade', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_skai', 'char_ayumi', 'char_angela'],
@@ -1544,7 +1544,7 @@ test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mư
 });
 
 test('Upmax: 13 HP Marksman/Tech-Mage, Thiên Tài agile robot leap passive, and Công Nghệ Tân Tiến 2 ST turret + 1 ST personal shot', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_upmax', 'char_ayumi', 'char_angela'],
@@ -1751,7 +1751,7 @@ test('Skill Cooldown Balance: Skai Skill 1 is every turn (0 CD), former CD-2 ski
 });
 
 test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) + tumble evasion, and Súng Dây / Truy Kích grapple & lifesteal on kill', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_violet', 'char_ayumi', 'char_angela'],
@@ -1869,7 +1869,7 @@ test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) 
 });
 
 test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), and Thì Thầm Của Gió (push <=2 tiles, pull >=3 tiles + 1 ST MAGIC)', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_windy', 'char_ayumi', 'char_angela'],
@@ -1955,7 +1955,7 @@ test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), 
 });
 
 test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cước Liên Hoàn (3 ST AoE + STUN)', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_sakura', 'char_akachi', 'char_windy'],
@@ -2039,7 +2039,7 @@ test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cư�
 });
 
 test('Mị Cơ dual-form kit: Tinh Cầu Sương Mai pull+siphon+overflow shield, Cửu Vĩ Hóa Hình 3-cast transform, Hồ Ảnh Táp Kích dash+heal+slow', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_mico', 'char_akachi', 'char_windy'],
@@ -2279,7 +2279,7 @@ test('Fishal kit: Nương Hồn Thuật line AoE + Mắt Quạ mark, Chú Thuậ
 });
 
 test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cuồng Chiến CC berserk (+bonus ST, +2 Giáp ảo, -1 CC turn)', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   assert.equal(CHARACTER_DATABASE.char_taraa.weapon, 'WARHAMMER');
   assert.equal(CHARACTER_DATABASE.char_taraa.portraitUrl, '/assets/aistudio/image_3dc5ce43.png');
 
@@ -2413,7 +2413,7 @@ test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cu
 });
 
 test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE + heal, and Thanh Cao full-damage reflect', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   assert.equal(CHARACTER_DATABASE.char_payna.weapon, 'FOREST_STAFF');
   assert.equal(CHARACTER_DATABASE.char_payna.portraitUrl, '/assets/aistudio/image_d06ee323.png');
 
@@ -2528,7 +2528,7 @@ test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE
 });
 
 test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and Can Thiệp Thời Gian active rewind (full HP, cleanse, x2 dmg & +35% CC)', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   assert.equal(CHARACTER_DATABASE.char_anna.weapon, 'TIME_HOURGLASS');
   assert.equal(CHARACTER_DATABASE.char_anna.portraitUrl, '/assets/aistudio/image_bfc4320c.png');
 
@@ -2628,7 +2628,7 @@ test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and 
 });
 
 test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mermaid), and dual-form Mã Khởi Thủy Ca', () => {
-  assert.equal(HERO_LIST.length, 26);
+  assert.equal(HERO_LIST.length, 27);
   assert.equal(CHARACTER_DATABASE.char_dolia.weapon, 'LOTUS_LANTERN');
   assert.equal(CHARACTER_DATABASE.char_dolia.portraitUrl, '/assets/aistudio/image_3698f240.png');
   assert.equal(CHARACTER_DATABASE.char_dolia.role, 'SUPPORT');
@@ -2737,6 +2737,89 @@ test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mer
   assert.equal(dolia.currentHp, 9, 'Tsunami heals Dolia from 6 -> 9 HP');
   assert.equal(dolia.doliaForm, 'HUMAN', 'Healing back to >= 50% HP switches Dolia back to HUMAN form');
   assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'DOLIA_FORM_HUMAN'));
+});
+
+test('Azuzu: 14 HP Spirit Fox Assassin, Bão Lá (2 ST launch + STUN + auto 1 ST boomerang follow-up), and Phi Đao Lá Cây (2 ST piercing line + return heal)', () => {
+  assert.equal(HERO_LIST.length, 27);
+  assert.equal(CHARACTER_DATABASE.char_azuzu.weapon, 'LEAF_BOOMERANG');
+  assert.equal(CHARACTER_DATABASE.char_azuzu.portraitUrl, '/assets/aistudio/image_9c41e873.png');
+  assert.equal(CHARACTER_DATABASE.char_azuzu.role, 'ASSASSIN');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_azuzu', 'char_dolia', 'char_anna'],
+    ['char_fishal', 'char_mico', 'char_payna']
+  );
+  const azuzu = heroes[0];
+  const enemy1 = heroes[3];
+  const enemy2 = heroes[4];
+  const enemy3 = heroes[5];
+
+  assert.equal(azuzu.maxHp, 14);
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.9,
+    true,
+    '3V3'
+  );
+  assert.equal(engine.hasActivePassive('char_azuzu'), true);
+  assert.equal(engine.getHeroSkillRangeTiles(azuzu, 'BASIC'), 2);
+  assert.equal(engine.getHeroSkillRangeTiles(azuzu, 'SKILL_1'), 4);
+  assert.equal(engine.getHeroSkillRangeTiles(azuzu, 'PASSIVE'), 2);
+
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  azuzu.gridRow = 1;
+  azuzu.gridCol = 2;
+  azuzu.currentHp = 10;
+  heroes[1].gridRow = 3;
+  heroes[1].gridCol = 0;
+  heroes[2].gridRow = 2;
+  heroes[2].gridCol = 0;
+
+  for (const e of [enemy1, enemy2, enemy3]) {
+    e.def = 0;
+    e.mdef = 0;
+    e.maxHp = 20;
+    e.currentHp = 20;
+  }
+  enemy1.gridRow = 1;
+  enemy1.gridCol = 4; // 2 tiles away (in line & in Bão Lá range)
+  enemy2.gridRow = 1;
+  enemy2.gridCol = 6; // 4 tiles away along same row (pierced by Phi Đao Lá Cây)
+  enemy3.gridRow = 3;
+  enemy3.gridCol = 9; // far off-line
+
+  // 1. Bão Lá (Active Passive): 2 ST launch + STUN + auto 1 ST boomerang follow-up = 3 ST total
+  engine.activeHeroId = azuzu.id;
+  azuzu.hasUsedPassiveThisTurn = false;
+  azuzu.passiveIcdTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('PASSIVE', { aimCell: { row: enemy1.gridRow, col: enemy1.gridCol } }),
+    true
+  );
+  assert.equal(enemy1.currentHp, 17, 'Bão Lá deals 2 ST launch + 1 ST auto boomerang follow-up = 3 ST');
+  assert.equal(enemy1.statuses.some((s) => s.type === 'STUN'), true, 'Bão Lá stuns airborne target');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'AZUZU_BOOMERANG_FOLLOWUP'));
+
+  // 2. Phi Đao Lá Cây (Skill 1): piercing line hits enemy1 & enemy2 for 2 ST each, heals Azuzu +1 HP on return
+  azuzu.hasActedThisTurn = false;
+  azuzu.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy2.id,
+      aimCell: { row: enemy2.gridRow, col: enemy2.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy1.currentHp, 15, 'Phi Đao Lá Cây pierces enemy1 for 2 ST PHYSICAL');
+  assert.equal(enemy2.currentHp, 18, 'Phi Đao Lá Cây hits enemy2 for 2 ST PHYSICAL');
+  assert.equal(enemy3.currentHp, 20, 'Off-line enemy3 is untouched');
+  assert.equal(azuzu.currentHp, 11, 'Returning boomerang heals Azuzu +1 HP (10 -> 11)');
 });
 
 

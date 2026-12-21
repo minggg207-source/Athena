@@ -6396,6 +6396,342 @@ export function buildDoliaChibiBody(
   return { headMesh: faceMesh };
 }
 
+// === 27. AZUZU (SPIRIT FOX ASSASSIN) ===
+function createAzuzuForestRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, 124);
+  grad.addColorStop(0, 'rgba(74, 222, 128, 0.22)');
+  grad.addColorStop(0.6, 'rgba(34, 197, 94, 0.14)');
+  grad.addColorStop(1, 'rgba(20, 83, 45, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = 'rgba(134, 239, 172, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(217, 179, 98, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([12, 8]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 8 wind-leaf glyphs radiating around the forest circle
+  ctx.fillStyle = 'rgba(187, 247, 208, 0.92)';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * 99, cy + Math.sin(a) * 99);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createAzuzuLeafBoomerang(
+  woodMat: THREE.Material,
+  vineMat: THREE.Material,
+  goldMat: THREE.Material,
+  ropeMat: THREE.Material
+): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'azuzu_boomerang_pivot';
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.02, 0.02);
+  shape.quadraticCurveTo(0.28, 0.08, 0.56, 0.34);
+  shape.quadraticCurveTo(0.62, 0.38, 0.58, 0.43);
+  shape.quadraticCurveTo(0.28, 0.24, -0.02, 0.14);
+  shape.quadraticCurveTo(-0.3, 0.24, -0.58, 0.43);
+  shape.quadraticCurveTo(-0.62, 0.38, -0.56, 0.34);
+  shape.quadraticCurveTo(-0.28, 0.08, -0.02, 0.02);
+
+  const bladeGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.048,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+  });
+  bladeGeo.center();
+  const blade = new THREE.Mesh(bladeGeo, woodMat);
+  grp.add(blade);
+
+  // Glowing emerald World-Tree vine carvings along both arms
+  for (const side of [-1, 1] as const) {
+    const vein = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.028, 0.068), vineMat);
+    vein.position.set(side * 0.28, 0.05, 0);
+    vein.rotation.z = side * 0.42;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), vineMat);
+    gem.position.set(side * 0.48, 0.16, 0.02);
+    grp.add(vein, gem);
+  }
+  const centerCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), goldMat);
+  centerCrest.position.set(0, -0.06, 0.025);
+  grp.add(centerCrest);
+
+  // Wrapped cord wrist-loop near center grip
+  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.012, 6, 12), ropeMat);
+  cord.position.set(0, -0.14, 0);
+  grp.add(cord);
+
+  return grp;
+}
+
+export function buildAzuzuChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const foxOrangeMat = new THREE.MeshStandardMaterial({
+    color: 0xea580c,
+    roughness: 0.62,
+    metalness: 0.02,
+  });
+  const creamFurMat = new THREE.MeshStandardMaterial({
+    color: 0xfff7ed,
+    roughness: 0.65,
+    metalness: 0.0,
+  });
+  const darkTipMat = new THREE.MeshStandardMaterial({
+    color: 0x3b1f14,
+    roughness: 0.7,
+  });
+  const vestGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x3f6212,
+    roughness: 0.6,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  const hoodGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x4d7c0f,
+    roughness: 0.58,
+    side: THREE.DoubleSide,
+  });
+  const leatherMat = new THREE.MeshStandardMaterial({
+    color: 0x6b4423,
+    roughness: 0.62,
+    metalness: 0.08,
+  });
+  const darkPantsMat = new THREE.MeshStandardMaterial({
+    color: 0x292524,
+    roughness: 0.72,
+  });
+  const woodBoomMat = new THREE.MeshStandardMaterial({
+    color: 0x714424,
+    roughness: 0.55,
+    metalness: 0.12,
+  });
+  const vineGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x4ade80,
+    transparent: true,
+    opacity: 0.94,
+  });
+  const windMat = new THREE.MeshBasicMaterial({
+    color: 0x86efac,
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  // 1. Pelvis, Ranger Belt, Satchel Pouches & Big Fluffy Fox Tail
+  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.2, 0.17, 14), darkPantsMat);
+  hipBase.position.y = 0.04;
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.21, 0.075, 16), leatherMat);
+  belt.position.y = 0.1;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.075, 0.036), mats.trimGold);
+  buckle.position.set(0, 0.1, 0.205);
+  const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.08), leatherMat);
+  pouchR.position.set(0.21, 0.04, 0.07);
+  const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.068), leatherMat);
+  pouchL.position.set(-0.2, 0.04, 0.06);
+  const skirtFlap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.27, 0.2, 12, 1, true), vestGreenMat);
+  skirtFlap.position.y = -0.05;
+  pelvis.add(hipBase, belt, buckle, pouchR, pouchL, skirtFlap);
+
+  // Articulated fluffy orange fox tail with cream tip
+  const tailPivot = new THREE.Group();
+  tailPivot.name = 'chibi_hairTail';
+  tailPivot.position.set(0, 0.02, -0.18);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.06, -0.04, -0.32),
+    new THREE.Vector3(0.16, 0.08, -0.62),
+    new THREE.Vector3(0.12, 0.34, -0.74),
+  ]);
+  const tailBody = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 18, 0.14, 10, false), foxOrangeMat);
+  const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.28, 10), creamFurMat);
+  tailTip.position.set(0.1, 0.44, -0.74);
+  tailTip.rotation.set(0.32, 0, -0.14);
+  const tailFluff = new THREE.Mesh(new THREE.SphereGeometry(0.175, 10, 8), foxOrangeMat);
+  tailFluff.position.set(0.13, 0.14, -0.58);
+  tailFluff.scale.set(0.95, 1.1, 1.25);
+  tailPivot.add(tailBody, tailFluff, tailTip);
+  pelvis.add(tailPivot);
+  joints.hairTail = tailPivot;
+
+  // 2. Torso: Forest-Green Sleeveless Ranger Vest, Hood Collar & Cross-Strap
+  const furChest = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.16, 0.32, 14), creamFurMat);
+  furChest.position.set(0, 0.17, 0.02);
+  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.18, 0.34, 16), vestGreenMat);
+  vest.position.y = 0.17;
+  const hoodCollar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.055, 8, 16), hoodGreenMat);
+  hoodCollar.rotation.x = Math.PI / 2 + 0.12;
+  hoodCollar.position.set(0, 0.34, -0.02);
+  const crossStrap = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.36, 0.032), leatherMat);
+  crossStrap.rotation.z = 0.56;
+  crossStrap.position.set(0, 0.18, 0.185);
+  const leafPin = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), vineGlowMat);
+  leafPin.position.set(-0.08, 0.25, 0.2);
+  torso.add(furChest, vest, hoodCollar, crossStrap, leafPin);
+
+  // 3. Sculpted Head, Fox Cheek Tufts, Spiky Orange Hair & Tall Pointed Fox Ears
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, foxOrangeMat, 1.08, creamFurMat);
+  addStandardAnimeBangs(headGroup, foxOrangeMat, creamFurMat);
+
+  // Cream fox cheek fluff & tiny dark snout nose
+  for (const side of [-1, 1] as const) {
+    const cheek = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.18, 5), creamFurMat);
+    cheek.position.set(side * 0.29, -0.02, 0.14);
+    cheek.rotation.set(0.25, side * 0.3, side * -1.35);
+    headGroup.add(cheek);
+  }
+  const foxNose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), darkTipMat);
+  foxNose.scale.set(1.2, 0.85, 0.9);
+  foxNose.position.set(0, -0.03, 0.42);
+  headGroup.add(foxNose);
+
+  // Tall agile pointed fox ears
+  for (const side of [-1, 1] as const) {
+    const earGrp = new THREE.Group();
+    earGrp.position.set(side * 0.23, 0.46, 0.04);
+    earGrp.rotation.set(0.12, side * 0.18, side * -0.34);
+    const outerEar = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.38, 6), foxOrangeMat);
+    outerEar.scale.set(0.85, 1.0, 0.55);
+    outerEar.position.y = 0.18;
+    const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 5), creamFurMat);
+    innerEar.scale.set(0.75, 1.0, 0.4);
+    innerEar.position.set(0, 0.16, 0.038);
+    const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.12, 6), darkTipMat);
+    earTip.scale.set(0.82, 1.0, 0.5);
+    earTip.position.y = 0.33;
+    earGrp.add(outerEar, innerEar, earTip);
+    headGroup.add(earGrp);
+  }
+
+  // 4. Agile Orange Fur Arms, Leather Forearm Wraps & World Tree Leaf Boomerang (Right Hand)
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), foxOrangeMat));
+    armGrp.add(createSculptedLimbSegment(0.062, 0.052, 0.21, foxOrangeMat));
+    const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.17, 10), leatherMat);
+    wrap.position.y = -0.1;
+    const hand = createSculptedHand(creamFurMat, leatherMat, side, false);
+    hand.position.y = -0.2;
+    fGrp.add(wrap, hand);
+
+    if (side === 1) {
+      const boom = createAzuzuLeafBoomerang(woodBoomMat, vineGlowMat, mats.trimGold, leatherMat);
+      boom.position.set(0.18, -0.02, 0.18);
+      boom.rotation.set(0.28, -0.45, -0.68);
+      boom.scale.setScalar(0.92);
+      hand.add(boom);
+    }
+  }
+
+  // 5. Ranger Trousers, Leaf Knee-Guards & Laced Brown Boots
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), darkPantsMat));
+    legGrp.add(createSculptedLimbSegment(0.072, 0.06, 0.24, darkPantsMat));
+    const kneeGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.066, 0.08, 10), vestGreenMat);
+    kneeGuard.position.set(0, -0.22, 0.02);
+    legGrp.add(kneeGuard);
+    shinGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), leatherMat));
+    const boot = createSculptedChibiBoot(leatherMat, vestGreenMat, mats.trimGold, 0.21);
+    boot.position.y = -0.025;
+    shinGrp.add(boot);
+  }
+
+  // 6. Sibling Attachments: Swirling Emerald Wind-Leaf Ring & Forest Rune Circle
+  if (pelvis.parent) {
+    const windRing = new THREE.Group();
+    windRing.name = 'azuzu_wind_ring';
+    windRing.position.y = 0.85;
+    const arcPts = [
+      new THREE.Vector3(-0.74, -0.14, 0.24),
+      new THREE.Vector3(0.05, 0.02, 0.78),
+      new THREE.Vector3(0.76, 0.16, 0.28),
+      new THREE.Vector3(0.56, 0.28, -0.56),
+      new THREE.Vector3(-0.34, 0.12, -0.7),
+      new THREE.Vector3(-0.76, -0.06, 0.18),
+    ];
+    const ribbon = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts, true), 34, 0.036, 8, true),
+      windMat
+    );
+    windRing.add(ribbon);
+    const leafGeo = new THREE.ConeGeometry(0.055, 0.16, 4);
+    leafGeo.scale(1.0, 1.0, 0.22);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? vineGlowMat : foxOrangeMat);
+      leaf.position.set(Math.cos(a) * 0.76, Math.sin(a * 2) * 0.18, Math.sin(a) * 0.76);
+      leaf.rotation.set(a, i * 0.8, 0.6);
+      windRing.add(leaf);
+    }
+    pelvis.parent.add(windRing);
+
+    const runeTex = createAzuzuForestRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.86, 1.86),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0x4ade80,
+        transparent: true,
+        opacity: runeTex ? 0.76 : 0.36,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'azuzu_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.06;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
 
 
 

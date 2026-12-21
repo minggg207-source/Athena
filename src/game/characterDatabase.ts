@@ -1052,6 +1052,49 @@ export const SKILL_DATABASE: Record<string, SkillDefinition> = {
     description:
       'Dạng Người — Sóng Nước Sắc Bén: Chém sóng nước mãnh liệt gây 2 ST phép (tầm 2 ô, tỷ lệ 70% gây Tê liệt). Dạng Cá — Sóng Thần Cuồng Nộ: Triệu hồi sóng thần gây 1 ST phép lên toàn bộ kẻ địch trên sân và hồi phục HP cho tất cả đồng đội theo tổng sát thương gây ra.',
   },
+
+  // === 27. AZUZU (MISCHIEVOUS SPIRIT FOX ASSASSIN) ===
+  ba_azuzu: {
+    id: 'ba_azuzu',
+    name: 'Trảo Gió Lá Rừng',
+    slot: 'BASIC_ATTACK',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    rangeMeters: 4.5,
+    castTimeSec: 0.22,
+    cooldownSec: 0,
+    description: 'Phóng boomerang lá nhẹ gây 1 ST vật lý tầm gần-trung.',
+  },
+  pas_azuzu: {
+    id: 'pas_azuzu',
+    name: 'Bão Lá',
+    slot: 'PASSIVE',
+    isActivePassive: true,
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 2,
+    rangeMeters: 4.5,
+    castTimeSec: 0.36,
+    cooldownSec: 8.0,
+    cooldownTurns: 2,
+    crowdControl: 'STUN',
+    description:
+      'Chủ động kích hoạt: Lao tới hất tung mục tiêu gây 2 ST vật lý kèm Choáng 1 lượt, sau đó lập tức tự động phóng Boomerang Lá Cây Thế Giới bồi thêm 1 ST vật lý lên kẻ địch đang lơ lửng.',
+  },
+  s1_azuzu: {
+    id: 's1_azuzu',
+    name: 'Phi Đao Lá Cây',
+    slot: 'SKILL_1',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 2,
+    baseHealUnits: 1,
+    rangeMeters: 8.5,
+    aoeRadiusMeters: 2.2,
+    castTimeSec: 0.42,
+    cooldownSec: 5.5,
+    cooldownTurns: 1,
+    description:
+      'Ném Boomerang Lá Cây Thế Giới xuyên đường bay gây 2 ST vật lý lên toàn bộ kẻ địch trúng phải, rồi quay ngược về tay giúp Azuzu hồi +1 HP.',
+  },
 };
 
 export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
@@ -1682,6 +1725,37 @@ export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
       attackRange: 6.2,
     },
     skillIds: { basicAttack: 'ba_dolia', passive: 'pas_dolia', skill1: 's1_dolia' },
+  },
+  char_azuzu: {
+    id: 'char_azuzu',
+    name: 'Azuzu',
+    role: 'ASSASSIN',
+    roleLabelVi: 'Sát thủ / Cáo Tinh Linh',
+    weapon: 'LEAF_BOOMERANG',
+    weaponLabelVi: 'Boomerang Lá Cây Thế Giới',
+    bioVi:
+      'Chú cáo tinh linh tinh nghịch và nhanh nhạy sống tự do trong Rừng Bí Ẩn — sử dụng chiếc Boomerang chế tác từ Lá Cây Thế Giới để hất tung, bồi đòn liên hoàn và hồi phục khi vũ khí bay trở về tay.',
+    portraitUrl: '/assets/aistudio/image_9c41e873.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 24%',
+    palette: {
+      primaryHex: 0x4ade80,
+      outfitHex: 0x3f6212,
+      hairHex: 0xea580c,
+      skinCss: '#fed7aa',
+      eyeCss: '#d97706',
+      lash: false,
+      cat: true,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('ASSASSIN'),
+      def: 12,
+      mdef: 14,
+      moveSpeed: 5.5,
+      attackSpeed: 1.4,
+      attackRange: 4.5,
+    },
+    skillIds: { basicAttack: 'ba_azuzu', passive: 'pas_azuzu', skill1: 's1_azuzu' },
   },
 };
 

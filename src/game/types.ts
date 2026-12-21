@@ -76,7 +76,8 @@ export type WeaponVisualType =
   | 'WARHAMMER'
   | 'FOREST_STAFF'
   | 'TIME_HOURGLASS'
-  | 'LOTUS_LANTERN';
+  | 'LOTUS_LANTERN'
+  | 'LEAF_BOOMERANG';
 
 export interface SkillDefinition {
   id: string;

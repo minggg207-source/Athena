@@ -619,6 +619,12 @@ export class SkillVfxManager {
       return;
     }
 
+    // Azuzu Basic Attack (Trảo Gió Lá Rừng): snappy emerald leaf boomerang toss
+    if (templateId === 'char_azuzu') {
+      this.spawnAzuzuBasicBoomerangVfx(casterPos, targetPos);
+      return;
+    }
+
     const isMelee =
       templateId === 'char_akachi' ||
       templateId === 'char_alan' ||
@@ -826,6 +832,9 @@ export class SkillVfxManager {
           this.spawnDoliaWaterSlashVfx(casterPos, targetPos);
         }
         return;
+      case 'char_azuzu':
+        this.spawnAzuzuBoomerangLineVfx(casterPos, targetPos);
+        return;
       default: {
         // Fallback radial burst
         const mat = new THREE.MeshBasicMaterial({
@@ -915,6 +924,10 @@ export class SkillVfxManager {
     }
     if (templateId === 'char_upmax') {
       this.spawnUpmaxGeniusLeapVfx(casterPos, targetPos);
+      return;
+    }
+    if (templateId === 'char_azuzu') {
+      this.spawnAzuzuLeafStormLaunchVfx(casterPos, targetPos);
       return;
     }
 
@@ -1188,6 +1201,11 @@ export class SkillVfxManager {
 
     if (passiveKey === 'DOLIA_FORM_MERMAID' || passiveKey === 'DOLIA_FORM_HUMAN') {
       this.spawnDoliaFormShiftVfx(casterPos, passiveKey === 'DOLIA_FORM_MERMAID');
+      return;
+    }
+
+    if (passiveKey === 'AZUZU_BOOMERANG_FOLLOWUP') {
+      this.spawnAzuzuBasicBoomerangVfx(casterPos, targetPos ?? casterPos);
       return;
     }
 
@@ -6571,5 +6589,181 @@ export class SkillVfxManager {
       grp
     );
     this.spawnDoliaWaterDropletBurst(pos, 14, 2.2, 0.68, col);
+  }
+
+  // === 27. AZUZU: Boomerang Lá Cây Thế Giới & Bão Lá VFX ===
+  private spawnAzuzuLeafBurst(pos: Vec3, count: number, speed: number, duration: number): void {
+    const grp = new THREE.Group();
+    const leafGeo = new THREE.ConeGeometry(0.11, 0.28, 4);
+    leafGeo.scale(1.0, 1.0, 0.2);
+    const greenMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.94, side: THREE.DoubleSide });
+    const autumnMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const parts: Array<{ mesh: THREE.Mesh; vx: number; vy: number; vz: number; rot: number }> = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (i % 3) * 0.25;
+      const m = new THREE.Mesh(leafGeo, i % 3 === 0 ? autumnMat : greenMat);
+      m.position.set(pos.x, 0.75 + (i % 3) * 0.25, pos.z);
+      grp.add(m);
+      parts.push({
+        mesh: m,
+        vx: Math.cos(a) * speed * (0.65 + (i % 3) * 0.25),
+        vy: 1.8 + (i % 4) * 0.55,
+        vz: Math.sin(a) * speed * (0.65 + (i % 3) * 0.25),
+        rot: (i % 2 === 0 ? 1 : -1) * 7.5,
+      });
+    }
+    this.pushVfx(
+      duration,
+      (t, dt) => {
+        const fade = 1 - t;
+        greenMat.opacity = 0.94 * fade;
+        autumnMat.opacity = 0.9 * fade;
+        for (const p of parts) {
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.vy -= 2.4 * dt;
+          p.mesh.rotation.z += p.rot * dt;
+          p.mesh.rotation.x += p.rot * 0.5 * dt;
+        }
+      },
+      grp
+    );
+  }
+
+  private createVfxBoomerangMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const woodMat = new THREE.MeshBasicMaterial({ color: 0x854d0e, transparent: true, opacity: 0.96 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.14), woodMat);
+    armL.position.set(-0.24, 0, 0.08);
+    armL.rotation.y = 0.48;
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.14), woodMat);
+    armR.position.set(0.24, 0, 0.08);
+    armR.rotation.y = -0.48;
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.54, 0.72, 20), glowMat);
+    halo.rotation.x = -Math.PI / 2;
+    g.add(armL, armR, halo);
+    return g;
+  }
+
+  private spawnAzuzuBasicBoomerangVfx(from: Vec3, to: Vec3): void {
+    const grp = new THREE.Group();
+    const boom = this.createVfxBoomerangMesh();
+    boom.scale.setScalar(0.85);
+    boom.position.set(from.x, 1.05, from.z);
+    grp.add(boom);
+
+    this.pushVfx(
+      0.46,
+      (t, dt) => {
+        const arc = Math.sin(t * Math.PI);
+        boom.position.set(
+          THREE.MathUtils.lerp(from.x, to.x, arc),
+          1.05 + Math.sin(t * Math.PI) * 0.35,
+          THREE.MathUtils.lerp(from.z, to.z, arc)
+        );
+        boom.rotation.y += dt * 22;
+        if (t > 0.85) boom.scale.setScalar(0.85 * ((1 - t) / 0.15));
+      },
+      grp
+    );
+    this.spawnAzuzuLeafBurst(to, 7, 2.2, 0.48);
+  }
+
+  private spawnAzuzuBoomerangLineVfx(from: Vec3, to: Vec3): void {
+    const grp = new THREE.Group();
+    const boom = this.createVfxBoomerangMesh();
+    boom.scale.setScalar(1.12);
+    boom.position.set(from.x, 1.05, from.z);
+    grp.add(boom);
+
+    const trailMat = new THREE.MeshBasicMaterial({
+      color: 0x4ade80,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const dist = Math.max(2.0, Math.hypot(dx, dz));
+    const ang = Math.atan2(dx, dz);
+    const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.15, dist + 0.8), trailMat);
+    trail.rotation.order = 'YXZ';
+    trail.rotation.x = -Math.PI / 2;
+    trail.rotation.y = ang;
+    trail.position.set((from.x + to.x) * 0.5, 0.14, (from.z + to.z) * 0.5);
+    grp.add(trail);
+
+    const healRingMat = new THREE.MeshBasicMaterial({
+      color: 0x86efac,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const healRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.9, 24), healRingMat);
+    healRing.rotation.x = -Math.PI / 2;
+    healRing.position.set(from.x, 0.12, from.z);
+    grp.add(healRing);
+
+    const perpX = Math.cos(ang);
+    const perpZ = -Math.sin(ang);
+
+    this.pushVfx(
+      0.86,
+      (t, dt) => {
+        const outBack = Math.sin(t * Math.PI);
+        const sideArc = Math.sin(t * Math.PI * 2) * 0.58;
+        boom.position.set(
+          THREE.MathUtils.lerp(from.x, to.x, outBack) + perpX * sideArc,
+          1.05 + outBack * 0.25,
+          THREE.MathUtils.lerp(from.z, to.z, outBack) + perpZ * sideArc
+        );
+        boom.rotation.y += dt * 26;
+        trailMat.opacity = (1 - t) * 0.72;
+        if (t > 0.7) {
+          const ht = (t - 0.7) / 0.3;
+          healRing.scale.setScalar(0.8 + ht * 1.4);
+          healRingMat.opacity = (1 - ht) * 0.9;
+        }
+      },
+      grp
+    );
+    this.spawnAzuzuLeafBurst(to, 12, 3.0, 0.65);
+    this.spawnHealCrossesVfx(from, 0x4ade80, 4);
+  }
+
+  private spawnAzuzuLeafStormLaunchVfx(from: Vec3, to: Vec3): void {
+    const grp = new THREE.Group();
+    const vortexMat = new THREE.MeshBasicMaterial({
+      color: 0x4ade80,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const vortex = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.42, 2.5, 16, 1, true), vortexMat);
+    vortex.position.set(to.x, 1.25, to.z);
+    const shockRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.085, 6, 24), vortexMat);
+    shockRing.rotation.x = Math.PI / 2;
+    shockRing.position.set(to.x, 0.35, to.z);
+    grp.add(vortex, shockRing);
+
+    this.pushVfx(
+      0.72,
+      (t, dt) => {
+        const fade = 1 - t;
+        vortex.rotation.y += dt * 11;
+        vortex.scale.set(0.85 + t * 0.65, 0.7 + t * 0.55, 0.85 + t * 0.65);
+        shockRing.position.y = 0.25 + t * 2.2;
+        shockRing.scale.setScalar(0.8 + Math.sin(t * Math.PI) * 0.55);
+        vortexMat.opacity = 0.82 * fade;
+      },
+      grp
+    );
+    this.spawnAzuzuLeafBurst(to, 16, 3.1, 0.75);
+    void from;
   }
 }
