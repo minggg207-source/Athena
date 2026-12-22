@@ -82,7 +82,9 @@ export type WeaponVisualType =
   | 'DIVINE_BOW'
   | 'TWIN_CELESTIAL_SWORDS'
   | 'BUDDHA_CYMBALS'
-  | 'CALLIGRAPHY_SCROLL';
+  | 'CALLIGRAPHY_SCROLL'
+  | 'IMMORTAL_SWORD'
+  | 'GLAZED_LOTUS';
 
 export interface SkillDefinition {
   id: string;
@@ -177,7 +179,8 @@ export type StatusEffectType =
   | 'MARCHING'
   | 'OMEGA_DEFENSE'
   | 'SHADOW_CAGE'
-  | 'TIME_REVERSAL_MARK';
+  | 'TIME_REVERSAL_MARK'
+  | 'HEAL_BLOCK';
 
 export interface StatusEffect {
   type: StatusEffectType;
@@ -339,6 +342,9 @@ export interface CombatHero {
   buddhaSealSourceId?: string | null;
   daitienScriptStacks?: number;
   daitienDoubleCastCharges?: number;
+  vuonglamSwordQi?: number;
+  taythiBlessedAllyIds?: string[];
+  taythiBlessSwapCharges?: number;
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;

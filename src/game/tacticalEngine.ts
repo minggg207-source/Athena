@@ -166,6 +166,9 @@ function buildCombatHero(
     buddhaSealSourceId: null,
     daitienScriptStacks: 0,
     daitienDoubleCastCharges: 0,
+    vuonglamSwordQi: 0,
+    taythiBlessedAllyIds: [],
+    taythiBlessSwapCharges: 0,
     badgeId,
     badgeUsed: false,
     badgeConsumed: false,
@@ -367,6 +370,18 @@ export class EclipseTacticalEngine {
       h.buddhaSealSourceId = null;
       h.daitienScriptStacks = 0;
       h.daitienDoubleCastCharges = 0;
+      h.vuonglamSwordQi = 0;
+      if (h.taythiBlessedAllyIds && h.taythiBlessedAllyIds.length > 0) {
+        for (const blessedId of h.taythiBlessedAllyIds) {
+          const prevBlessed = this.heroes.find((x) => x.id === blessedId);
+          if (prevBlessed) {
+            prevBlessed.maxHp = Math.max(1, prevBlessed.maxHp - 2 * this.balance.scale.healPerUnit);
+            prevBlessed.currentHp = Math.min(prevBlessed.currentHp, prevBlessed.maxHp);
+          }
+        }
+      }
+      h.taythiBlessedAllyIds = [];
+      h.taythiBlessSwapCharges = 0;
       if (h.state === 'Defeated') continue;
       if (h.templateId === 'char_angela') {
         this.createAngelaLightPath(h);
@@ -379,6 +394,40 @@ export class EclipseTacticalEngine {
           magnitude: 3 * this.balance.scale.shieldPerUnit,
           sourceId: h.id,
         });
+      }
+    }
+    // Apply Tây Thi's Chúc Phúc Mỹ Nhân (+2 max HP & +2 current HP to 2 allies, or self + 1 ally) after all resets
+    for (const h of this.heroes) {
+      if (h.templateId === 'char_taythi' && h.state !== 'Defeated') {
+        const otherAllies = this.heroes.filter(
+          (x) => x.teamId === h.teamId && x.id !== h.id && x.state !== 'Defeated'
+        );
+        const initialTargets: CombatHero[] = [];
+        for (const ally of otherAllies) {
+          if (initialTargets.length < 2) initialTargets.push(ally);
+        }
+        if (initialTargets.length < 2) {
+          initialTargets.push(h);
+        }
+        const bonusHp = 2 * this.balance.scale.healPerUnit;
+        for (const ally of initialTargets) {
+          ally.maxHp += bonusHp;
+          ally.currentHp = Math.min(ally.maxHp, ally.currentHp + bonusHp);
+        }
+        h.taythiBlessedAllyIds = initialTargets.map((a) => a.id);
+        h.taythiBlessSwapCharges = otherAllies.length >= 1 ? 2 : 0;
+        const primaryTarget = initialTargets[0];
+        if (primaryTarget) {
+          this.emit({
+            type: 'PASSIVE_TRIGGERED',
+            heroId: h.id,
+            templateId: h.templateId,
+            passiveKey: 'TAYTHI_BEAUTY_BLESSING',
+            casterPos: { x: h.x, y: 0, z: h.z },
+            targetPos: { x: primaryTarget.x, y: 0, z: primaryTarget.z },
+            colorHex: 0x5eead4,
+          });
+        }
       }
     }
   }
@@ -471,6 +520,7 @@ export class EclipseTacticalEngine {
       h.buddhaSealSourceId = null;
       h.daitienScriptStacks = 0;
       h.daitienDoubleCastCharges = 0;
+      h.vuonglamSwordQi = 0;
       h.badgeUsed = false;
       h.badgeConsumed = false;
       h.badgePermanentlyDisabled = false;
@@ -804,6 +854,16 @@ export class EclipseTacticalEngine {
       if (slot === 'BASIC') return 3;
       if (slot === 'SKILL_1') return 4;
       return 0;
+    }
+    if (hero.templateId === 'char_vuonglam') {
+      if (slot === 'BASIC') return 2;
+      if (slot === 'SKILL_1') return 3;
+      return 0;
+    }
+    if (hero.templateId === 'char_taythi') {
+      if (slot === 'BASIC') return 3;
+      if (slot === 'SKILL_1') return 4;
+      return 10;
     }
     return this.getSkillRangeTiles(hero.templateId, slot);
   }
@@ -1205,7 +1265,12 @@ export class EclipseTacticalEngine {
         hero.templateId === 'char_daitien' ||
         (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE'));
 
-    if (!isSelfOrTeamSkill && tileDist > rangeTiles) {
+    const checkDist =
+      slot === 'SKILL_1' && hero.templateId === 'char_taythi' && targetHero
+        ? gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: targetHero.gridRow, col: targetHero.gridCol })
+        : tileDist;
+
+    if (!isSelfOrTeamSkill && checkDist > rangeTiles) {
       return false;
     }
 
@@ -1808,6 +1873,55 @@ export class EclipseTacticalEngine {
         this.applyDamage(hero, picked, 1 * dmgU, 'PHYSICAL');
       }
       this.checkWinCondition();
+      return true;
+    }
+
+    if (hero.templateId === 'char_taythi') {
+      // Chúc Phúc Mỹ Nhân: allow up to 2 picks to bless 2 allies OR self + 1 ally (+2 max HP each)
+      if ((hero.taythiBlessSwapCharges ?? 0) <= 0) return false;
+      const chosen =
+        (targetHero && targetHero.teamId === hero.teamId ? targetHero : null) ??
+        this.findLivingHeroAtTile(aimCell.row, aimCell.col, hero.teamId);
+      if (!chosen || chosen.teamId !== hero.teamId) return false;
+      const bonusHp = 2 * healU;
+      const blessedIds = [...(hero.taythiBlessedAllyIds ?? [])];
+      if (!blessedIds.includes(chosen.id)) {
+        if (blessedIds.length >= 2) {
+          const evictedId = blessedIds.shift();
+          const evicted = evictedId ? this.heroes.find((x) => x.id === evictedId) : undefined;
+          if (evicted) {
+            evicted.maxHp = Math.max(1, evicted.maxHp - bonusHp);
+            evicted.currentHp = Math.min(evicted.currentHp, evicted.maxHp);
+          }
+        }
+        blessedIds.push(chosen.id);
+        chosen.maxHp += bonusHp;
+        chosen.currentHp = Math.min(chosen.maxHp, chosen.currentHp + bonusHp);
+      }
+      hero.taythiBlessedAllyIds = blessedIds;
+      hero.taythiBlessSwapCharges = Math.max(0, (hero.taythiBlessSwapCharges ?? 1) - 1);
+      hero.hasUsedPassiveThisTurn = hero.taythiBlessSwapCharges <= 0;
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'TAYTHI_BEAUTY_BLESSING',
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: chosen.x, y: 0, z: chosen.z },
+        colorHex: 0x5eead4,
+      });
+      this.emit({
+        type: 'CINEMATIC_SKILL',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        skillSlot: 'PASSIVE',
+        skillName: pas.name,
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: chosen.x, y: 0, z: chosen.z },
+        colorHex: 0x5eead4,
+        radius: 1.6,
+        durationSec: 0.72,
+      });
       return true;
     }
 
@@ -2777,6 +2891,15 @@ export class EclipseTacticalEngine {
 
     if (hero.templateId === 'char_daitien') {
       vfxVariant = 'DAITIEN_INK_BOLT';
+    }
+
+    if (hero.templateId === 'char_vuonglam') {
+      vfxVariant = 'VUONGLAM_BASIC_SLASH';
+      this.grantVuongLamSwordQi(hero, { row: target.gridRow, col: target.gridCol });
+    }
+
+    if (hero.templateId === 'char_taythi') {
+      vfxVariant = 'TAYTHI_LOTUS_BOLT';
     }
 
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
@@ -4026,6 +4149,73 @@ export class EclipseTacticalEngine {
         }
         break;
       }
+
+      case 'char_vuonglam': {
+        // Kiếm Tiên Thuật: deals 2 ST PHYSICAL & builds +1 Kiếm Khí (3 -> Tru Tiên Kiếm 4 ST AoE + HEAL_BLOCK)
+        hero.skill1CooldownTurns = cd;
+        const primary =
+          (target && target.teamId !== hero.teamId && target.state !== 'Defeated' ? target : null) ??
+          this.heroes
+            .filter(
+              (h) =>
+                h.teamId !== hero.teamId &&
+                h.state !== 'Defeated' &&
+                gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: h.gridRow, col: h.gridCol }) <=
+                  this.getHeroSkillRangeTiles(hero, 'SKILL_1')
+            )
+            .sort(
+              (a, b) =>
+                gridDistance(aim, { row: a.gridRow, col: a.gridCol }) -
+                gridDistance(aim, { row: b.gridRow, col: b.gridCol })
+            )[0] ??
+          null;
+
+        if (primary) {
+          this.applyDamage(hero, primary, 2 * dmgU, 'PHYSICAL');
+          this.grantVuongLamSwordQi(hero, { row: primary.gridRow, col: primary.gridCol });
+          vfxX = primary.x;
+          vfxZ = primary.z;
+        } else {
+          vfxX = aimWorld.x;
+          vfxZ = aimWorld.z;
+        }
+        vfxRadius = 2.0;
+        vfxVariant = 'VUONGLAM_SWORD_ART';
+        break;
+      }
+
+      case 'char_taythi': {
+        // Tuyệt Tình Mỹ Nhân Thủ: 1 ST MAGIC + 50% PARALYZE (1 turn) + forces enemy to move up to 2 tiles in the explicitly specified direction (never pulls like Mị Cơ)
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const enemyTeam = hero.teamId === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A';
+        const victim =
+          (target && target.teamId !== hero.teamId && target.state !== 'Defeated' ? target : null) ??
+          this.findLivingHeroAtTile(aim.row, aim.col, enemyTeam) ??
+          this.findClosestEnemyInTileRange(hero, rangeTiles);
+        if (!victim) {
+          return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, aborted: true };
+        }
+        hero.skill1CooldownTurns = cd;
+        this.faceToward(hero, victim.x, victim.z);
+        this.applyDamage(hero, victim, 1 * dmgU, 'MAGIC');
+        if (victim.state !== 'Defeated') {
+          if (this.rng() < this.getEffectiveProcChance(hero, 0.5)) {
+            this.applyStatus(victim, {
+              type: 'PARALYZE',
+              remainingSec: 2.2,
+              remainingTurns: 1,
+              magnitude: 1,
+              sourceId: hero.id,
+            });
+          }
+          this.controlMoveEnemy(hero, victim, aim, 2);
+        }
+        vfxX = victim.x;
+        vfxZ = victim.z;
+        vfxRadius = 1.9;
+        vfxVariant = 'TAYTHI_CONTROL_LOTUS';
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -4532,6 +4722,72 @@ export class EclipseTacticalEngine {
     return true;
   }
 
+  private controlMoveEnemy(source: CombatHero, target: CombatHero, aim: GridCoord, maxSteps = 2): boolean {
+    if (target.state === 'Defeated') return false;
+    if (target.statuses.some((s) => s.type === 'CC_IMMUNE')) return false;
+
+    const useAimDir = aim.row !== target.gridRow || aim.col !== target.gridCol;
+    let stepDirR = 0;
+    let stepDirC = 0;
+    let goalRow = target.gridRow;
+    let goalCol = target.gridCol;
+
+    if (useAimDir) {
+      // Strictly follow the player's explicitly specified direction/tile
+      goalRow = aim.row;
+      goalCol = aim.col;
+      stepDirR = Math.sign(aim.row - target.gridRow);
+      stepDirC = Math.sign(aim.col - target.gridCol);
+    } else {
+      // When AI casts without an explicit direction, drive the enemy AWAY / laterally (distinct from Mị Cơ's pull)
+      const awayR = Math.sign(target.gridRow - source.gridRow);
+      const awayC = Math.sign(target.gridCol - source.gridCol);
+      stepDirR = awayR !== 0 ? awayR : target.gridRow <= 1 ? 1 : -1;
+      stepDirC = awayC !== 0 ? awayC : 1;
+      goalRow = Math.max(0, Math.min(this.map.rows - 1, target.gridRow + stepDirR * maxSteps));
+      goalCol = Math.max(0, Math.min(this.map.cols - 1, target.gridCol + stepDirC * maxSteps));
+    }
+
+    const from: Vec3 = { x: target.x, y: 0, z: target.z };
+    let curRow = target.gridRow;
+    let curCol = target.gridCol;
+    let movedAny = false;
+
+    for (let step = 0; step < maxSteps; step++) {
+      const dr = Math.sign(goalRow - curRow);
+      const dc = Math.sign(goalCol - curCol);
+      if (dr === 0 && dc === 0) break;
+
+      const candidates: Array<[number, number]> = [];
+      if (dr !== 0 && dc !== 0) candidates.push([curRow + dr, curCol + dc]);
+      if (dc !== 0) candidates.push([curRow, curCol + dc]);
+      if (dr !== 0) candidates.push([curRow + dr, curCol]);
+
+      const next = candidates.find(
+        ([r, c]) => isValidGridCoord(r, c) && this.isTileFree(r, c, target.id)
+      );
+      if (!next) break;
+      curRow = next[0];
+      curCol = next[1];
+      movedAny = true;
+    }
+
+    if (!movedAny) return false;
+    this.setHeroGridTile(target, curRow, curCol);
+    if (target.state !== 'Stunned') {
+      target.state = 'Knocked Back';
+      target.stateTimerSec = 0.35;
+    }
+    this.emit({
+      type: 'HERO_MOVE_ANIM',
+      heroId: target.id,
+      from,
+      to: { x: target.x, y: 0, z: target.z },
+      durationSec: 0.32,
+    });
+    return true;
+  }
+
   private triggerMusaHarmonyPulse(musa: CombatHero, focusTarget?: CombatHero): void {
     if (musa.templateId !== 'char_musa' || musa.state === 'Defeated' || (musa.passiveIcdTurns ?? 0) > 0) {
       return;
@@ -4813,8 +5069,55 @@ export class EclipseTacticalEngine {
     }
   }
 
+  private grantVuongLamSwordQi(hero: CombatHero, center: GridCoord): void {
+    if (hero.state === 'Defeated') return;
+    hero.vuonglamSwordQi = (hero.vuonglamSwordQi ?? 0) + 1;
+    if (hero.vuonglamSwordQi < 3) return;
+
+    hero.vuonglamSwordQi = 0;
+    const dmgU = this.balance.scale.damagePerUnit;
+    const span = 4;
+    const rowStart = Math.max(0, Math.min(this.map.rows - span, center.row - 1));
+    const rowEnd = Math.min(this.map.rows - 1, rowStart + span - 1);
+    const colStart = Math.max(0, Math.min(this.map.cols - span, center.col - 1));
+    const colEnd = Math.min(this.map.cols - 1, colStart + span - 1);
+    const centerWorld = gridToWorld((rowStart + rowEnd) / 2, (colStart + colEnd) / 2);
+    this.emit({
+      type: 'PASSIVE_TRIGGERED',
+      heroId: hero.id,
+      templateId: hero.templateId,
+      passiveKey: 'VUONGLAM_TRU_TIEN_SWORD_FORMATION',
+      casterPos: { x: hero.x, y: 0, z: hero.z },
+      targetPos: { x: centerWorld.x, y: 0, z: centerWorld.z },
+      colorHex: 0xfde047,
+    });
+
+    const targets = this.heroes.filter(
+      (h) =>
+        h.teamId !== hero.teamId &&
+        h.state !== 'Defeated' &&
+        h.gridRow >= rowStart &&
+        h.gridRow <= rowEnd &&
+        h.gridCol >= colStart &&
+        h.gridCol <= colEnd
+    );
+    for (const enemy of targets) {
+      this.applyDamage(hero, enemy, 4 * dmgU, 'PHYSICAL');
+      if (enemy.state !== 'Defeated') {
+        this.applyStatus(enemy, {
+          type: 'HEAL_BLOCK',
+          remainingSec: 6,
+          remainingTurns: 2,
+          magnitude: 1,
+          sourceId: hero.id,
+        });
+      }
+    }
+  }
+
   private healHero(source: CombatHero, target: CombatHero, amount: number): void {
     if (target.state === 'Defeated') return;
+    if (target.statuses.some((s) => s.type === 'HEAL_BLOCK')) return;
     let totalHeal = amount;
     // Olivia Passive (Y Đức / Chăm sóc): +50% heal efficiency (min +1 HP) for allies while Olivia lives
     const olivia =
@@ -5297,6 +5600,14 @@ export class EclipseTacticalEngine {
           break;
         case 'char_daitien':
           raw = (source.daitienScriptStacks ?? 0) >= 2 ? 3 * dmgU : 0;
+          damageType = 'MAGIC';
+          break;
+        case 'char_vuonglam':
+          raw = ((source.vuonglamSwordQi ?? 0) >= 2 ? 6 : 2) * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_taythi':
+          raw = 1 * dmgU;
           damageType = 'MAGIC';
           break;
         default:

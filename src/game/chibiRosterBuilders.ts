@@ -8539,11 +8539,611 @@ export function buildDaiTienChibiBody(
   return { headMesh: faceMesh };
 }
 
+function createVuongLamRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
 
+  ctx.clearRect(0, 0, size, size);
+  const cx = size / 2;
+  const cy = size / 2;
 
+  const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 120);
+  grad.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+  grad.addColorStop(0.55, 'rgba(52, 211, 153, 0.22)');
+  grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+  ctx.fill();
 
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 104, 0, Math.PI * 2);
+  ctx.stroke();
 
+  // Hexagram Tru Tiên sword star
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+  ctx.lineWidth = 3;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + (pass * Math.PI) / 3 - Math.PI / 2;
+      const x = cx + Math.cos(a) * 86;
+      const y = cy + Math.sin(a) * 86;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
 
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+  ctx.stroke();
 
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
+function createVuongLamSword(
+  bladeMat: THREE.Material,
+  goldMat: THREE.Material,
+  jadeMat: THREE.Material,
+  scale = 1
+): THREE.Group {
+  const grp = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.22, 8), jadeMat);
+  const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), goldMat);
+  pommel.position.y = -0.12;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.032, 0.048), goldMat);
+  guard.position.y = 0.11;
+  const guardGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), jadeMat);
+  guardGem.position.set(0, 0.11, 0.026);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.78, 0.018), bladeMat);
+  blade.position.y = 0.5;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 4), bladeMat);
+  tip.scale.set(1.0, 1.0, 0.35);
+  tip.position.y = 0.98;
+  grp.add(grip, pommel, guard, guardGem, blade, tip);
+  grp.scale.setScalar(scale);
+  return grp;
+}
 
+export function buildVuongLamChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const whiteRobeMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.52,
+    metalness: 0.08,
+  });
+  const jadeMat = new THREE.MeshStandardMaterial({
+    color: 0x0f766e,
+    roughness: 0.34,
+    metalness: 0.24,
+  });
+  const celadonGourdMat = new THREE.MeshStandardMaterial({
+    color: 0x99f6e4,
+    emissive: 0x10b981,
+    emissiveIntensity: 0.14,
+    roughness: 0.28,
+    metalness: 0.18,
+  });
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xd9b362,
+    roughness: 0.26,
+    metalness: 0.72,
+  });
+  const swordBladeMat = new THREE.MeshStandardMaterial({
+    color: 0xfef9c3,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 0.58,
+    roughness: 0.16,
+    metalness: 0.78,
+  });
+  const flyingSwordMat = new THREE.MeshBasicMaterial({
+    color: 0xfde047,
+    transparent: true,
+    opacity: 0.92,
+  });
+  const hairBlackMat = new THREE.MeshStandardMaterial({
+    color: 0x1e242b,
+    roughness: 0.48,
+    metalness: 0.12,
+  });
+  const leatherMat = new THREE.MeshStandardMaterial({
+    color: 0x453528,
+    roughness: 0.68,
+    metalness: 0.12,
+  });
+  const crimsonTasselMat = new THREE.MeshStandardMaterial({
+    color: 0xb91c1c,
+    roughness: 0.58,
+  });
+
+  // 1. Torso: White-Gold Immortal Swordsman Tunic with Crossed Gold Lapel & Jade Sash
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.2, 0.42, 12), whiteRobeMat);
+  chest.position.y = 0.22;
+  torso.add(chest);
+
+  const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.35, 0.036), goldTrimMat);
+  lapelL.position.set(-0.065, 0.25, 0.16);
+  lapelL.rotation.z = -0.46;
+  const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.35, 0.036), whiteRobeMat);
+  lapelR.position.set(0.065, 0.25, 0.155);
+  lapelR.rotation.z = 0.46;
+  torso.add(lapelL, lapelR);
+
+  for (const side of [-1, 1] as const) {
+    const pauldron = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
+      whiteRobeMat
+    );
+    pauldron.scale.set(1.16, 0.62, 1.0);
+    pauldron.position.set(side * 0.22, 0.36, 0);
+    pauldron.rotation.z = side * -0.42;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.014, 6, 14), goldTrimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(side * 0.22, 0.34, 0);
+    rim.rotation.z = side * -0.42;
+    torso.add(pauldron, rim);
+  }
+
+  // Jade belt + celadon wine gourd (Bình hồ lô ngọc bích) with crimson tassel
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.215, 0.1, 14), jadeMat);
+  belt.position.y = 0.06;
+  const beltBuckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), goldTrimMat);
+  beltBuckle.position.set(0, 0.06, 0.21);
+  pelvis.add(belt, beltBuckle);
+
+  const gourd = new THREE.Group();
+  gourd.position.set(-0.22, -0.05, 0.14);
+  gourd.rotation.z = -0.22;
+  const gourdBot = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), celadonGourdMat);
+  gourdBot.position.y = -0.045;
+  const gourdTop = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), celadonGourdMat);
+  gourdTop.position.y = 0.045;
+  const gourdBand = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 12), crimsonTasselMat);
+  gourdBand.rotation.x = Math.PI / 2;
+  gourdBand.position.y = 0.005;
+  const gourdTassel = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.1, 6), crimsonTasselMat);
+  gourdTassel.position.set(0.03, -0.11, 0);
+  gourdTassel.rotation.z = Math.PI + 0.2;
+  gourd.add(gourdBot, gourdTop, gourdBand, gourdTassel);
+  pelvis.add(gourd);
+
+  // Flowing front panel & split wind-swept coat tails
+  const tabard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.024), whiteRobeMat);
+  tabard.position.set(0, -0.23, 0.16);
+  const tabardBorder = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.04, 0.028), celadonGourdMat);
+  tabardBorder.position.set(0, -0.46, 0.162);
+  pelvis.add(tabard, tabardBorder);
+
+  const cloakL = new THREE.Group();
+  cloakL.position.set(-0.18, 0.02, -0.04);
+  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.54, 0.04), whiteRobeMat);
+  tailL.position.set(-0.08, -0.24, -0.04);
+  tailL.rotation.set(0.18, 0, -0.28);
+  const tailTrimL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.54, 0.044), goldTrimMat);
+  tailTrimL.position.set(-0.18, -0.24, -0.04);
+  tailTrimL.rotation.set(0.18, 0, -0.28);
+  cloakL.add(tailL, tailTrimL);
+  pelvis.add(cloakL);
+  joints.cloakL = cloakL;
+
+  const cloakR = new THREE.Group();
+  cloakR.position.set(0.18, 0.02, -0.04);
+  const tailR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.54, 0.04), whiteRobeMat);
+  tailR.position.set(0.08, -0.24, -0.04);
+  tailR.rotation.set(0.18, 0, 0.28);
+  const tailTrimR = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.54, 0.044), goldTrimMat);
+  tailTrimR.position.set(0.18, -0.24, -0.04);
+  tailTrimR.rotation.set(0.18, 0, 0.28);
+  cloakR.add(tailR, tailTrimR);
+  pelvis.add(cloakR);
+  joints.cloakR = cloakR;
+
+  // 2. Arms: Bracers + Golden Tiên Kiếm (Right) & Sword Seal Mudra (Left)
+  const makeSwordArm = (armGrp: THREE.Group, forearmGrp: THREE.Group, isRight: boolean) => {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), whiteRobeMat));
+    armGrp.add(createSculptedLimbSegment(0.056, 0.048, 0.2, whiteRobeMat));
+    const sleeve = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.22, 10, 1, true), whiteRobeMat);
+    sleeve.position.y = -0.06;
+    const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.14, 10), leatherMat);
+    bracer.position.y = -0.11;
+    const cuffGold = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.01, 6, 12), goldTrimMat);
+    cuffGold.rotation.x = Math.PI / 2;
+    cuffGold.position.y = -0.05;
+    forearmGrp.add(sleeve, bracer, cuffGold);
+    const hand = createSculptedHand(mats.skin, goldTrimMat, isRight ? 1 : -1, false);
+    hand.position.y = -0.2;
+    forearmGrp.add(hand);
+
+    if (isRight) {
+      const mainSword = createVuongLamSword(swordBladeMat, goldTrimMat, celadonGourdMat, 0.96);
+      mainSword.name = 'vuonglam_main_sword';
+      mainSword.position.set(0.04, -0.22, 0.14);
+      mainSword.rotation.set(-0.78, 0.18, -0.18);
+      forearmGrp.add(mainSword);
+    }
+  };
+  makeSwordArm(armL, forearmL, false);
+  makeSwordArm(armR, forearmR, true);
+
+  // 3. Sculpted Head, High Ponytail & White Jade Crown
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, hairBlackMat, 1.07, jadeMat);
+  addStandardAnimeBangs(headGroup, hairBlackMat, jadeMat);
+
+  const topknot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), hairBlackMat);
+  topknot.position.set(0, 0.44, -0.06);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.09, 8), whiteRobeMat);
+  crown.position.set(0, 0.43, -0.05);
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.34, 8), goldTrimMat);
+  pin.rotation.z = Math.PI / 2;
+  pin.position.set(0, 0.45, -0.05);
+  headGroup.add(topknot, crown, pin);
+
+  const hairTail = new THREE.Group();
+  hairTail.position.set(0, 0.36, -0.2);
+  for (let i = -2; i <= 2; i++) {
+    const strand = createCurvedHairSpike(0.125, 0.62 - Math.abs(i) * 0.07, 0.07, i * 0.05, -0.22, hairBlackMat);
+    strand.position.set(i * 0.075, -0.08, -0.04);
+    strand.rotation.set(0.32, 0, i * -0.16);
+    hairTail.add(strand);
+  }
+  headPivot.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 4. Legs & Dark Bronze-Trimmed Immortal Boots
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(createSculptedLimbSegment(0.068, 0.054, 0.22, whiteRobeMat));
+    const boot = createSculptedChibiBoot(leatherMat, celadonGourdMat, goldTrimMat, 0.145);
+    boot.position.y = -0.06;
+    shinGrp.add(boot);
+  }
+
+  // 5. Sibling Attachments: 3 Orbiting Golden Flying Spirit Swords & Tru Tiên Rune Ring
+  if (pelvis.parent) {
+    const swordsPivot = new THREE.Group();
+    swordsPivot.name = 'vuonglam_flying_swords_pivot';
+    swordsPivot.position.y = 0.94;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const fs = createVuongLamSword(flyingSwordMat, goldTrimMat, celadonGourdMat, 0.68);
+      fs.name = `vuonglam_flying_sword_${i}`;
+      fs.position.set(Math.cos(a) * 0.88, Math.sin(i * 2.1) * 0.16, Math.sin(a) * 0.88);
+      fs.rotation.set(Math.PI * 0.78, -a, 0.2);
+      swordsPivot.add(fs);
+    }
+    pelvis.parent.add(swordsPivot);
+
+    const runeTex = createVuongLamRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.08, 2.08),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0xfde047,
+        transparent: true,
+        opacity: runeTex ? 0.86 : 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'vuonglam_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.06;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
+function createTayThiLotusTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.translate(128, 128);
+
+  const ringGrad = ctx.createRadialGradient(0, 0, 22, 0, 0, 118);
+  ringGrad.addColorStop(0, 'rgba(153, 246, 228, 0.28)');
+  ringGrad.addColorStop(0.7, 'rgba(45, 212, 191, 0.14)');
+  ringGrad.addColorStop(1, 'rgba(45, 212, 191, 0)');
+  ctx.fillStyle = ringGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 118, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 86, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 8-petal glazed lotus mandala
+  for (let i = 0; i < 8; i++) {
+    ctx.save();
+    ctx.rotate((i / 8) * Math.PI * 2);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(94, 234, 212, 0.55)' : 'rgba(224, 242, 254, 0.55)';
+    ctx.strokeStyle = 'rgba(217, 179, 98, 0.82)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.quadraticCurveTo(22, -48, 0, -78);
+    ctx.quadraticCurveTo(-22, -48, 0, -18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGlazedLotus(petalMat: THREE.Material, innerMat: THREE.Material, coreMat: THREE.Material, scale = 1): THREE.Group {
+  const lotus = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 * scale, 1), coreMat);
+  core.position.y = 0.04 * scale;
+  lotus.add(core);
+
+  // Outer 8 aqua crystal lotus petals
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.068 * scale, 0.19 * scale, 4), petalMat);
+    petal.scale.set(1, 1, 0.38);
+    petal.position.set(Math.cos(a) * 0.115 * scale, 0.02 * scale, Math.sin(a) * 0.115 * scale);
+    petal.rotation.set(0, -a + Math.PI / 2, -1.02);
+    lotus.add(petal);
+  }
+  // Inner 6 luminous petals
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.25;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.052 * scale, 0.145 * scale, 4), innerMat);
+    petal.scale.set(1, 1, 0.42);
+    petal.position.set(Math.cos(a) * 0.065 * scale, 0.055 * scale, Math.sin(a) * 0.065 * scale);
+    petal.rotation.set(0, -a + Math.PI / 2, -0.58);
+    lotus.add(petal);
+  }
+  return lotus;
+}
+
+export function buildTayThiChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const tealDressMat = new THREE.MeshStandardMaterial({ color: 0x4fd1c5, roughness: 0.45, metalness: 0.08 });
+  const deepTealMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.48, metalness: 0.12 });
+  const whiteSilkMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.52, metalness: 0.05 });
+  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xe6c16d, roughness: 0.32, metalness: 0.68 });
+  const hairDarkMat = new THREE.MeshStandardMaterial({ color: 0x20222a, roughness: 0.46, metalness: 0.08 });
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    color: 0xccfbf1,
+    emissive: 0x2dd4bf,
+    emissiveIntensity: 0.18,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    roughness: 0.3,
+  });
+  const lotusPetalMat = new THREE.MeshStandardMaterial({
+    color: 0x5eead4,
+    emissive: 0x14b8a6,
+    emissiveIntensity: 0.68,
+    transparent: true,
+    opacity: 0.88,
+    roughness: 0.18,
+    metalness: 0.2,
+  });
+  const lotusInnerMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0x67e8f9,
+    emissiveIntensity: 0.82,
+    transparent: true,
+    opacity: 0.92,
+    roughness: 0.15,
+  });
+  const lotusCoreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const waterAuraMat = new THREE.MeshBasicMaterial({
+    color: 0x67e8f9,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const pearlMat = new THREE.MeshStandardMaterial({ color: 0xfef9f3, roughness: 0.18, metalness: 0.2 });
+
+  // 1. Torso & Layered Glazed-Lotus Hanfu Dress
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.2, 0.34, 14), tealDressMat);
+  bodice.position.y = 0.17;
+  const innerChest = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.24, 0.14), whiteSilkMat);
+  innerChest.position.set(0, 0.2, 0.11);
+  const collarGold = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.016, 6, 16, Math.PI * 1.15), goldTrimMat);
+  collarGold.rotation.set(Math.PI / 2, 0, Math.PI * 0.92);
+  collarGold.position.set(0, 0.31, 0.03);
+  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.205, 0.095, 14), deepTealMat);
+  sash.position.y = 0.04;
+  const buckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), goldTrimMat);
+  buckle.position.set(0, 0.045, 0.205);
+  torso.add(bodice, innerChest, collarGold, sash, buckle);
+
+  // Layered flared aqua dress skirt + pleated white underskirt
+  const underSkirt = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.42, 16, 1, true), whiteSilkMat);
+  underSkirt.position.y = -0.18;
+  const outerSkirt = new THREE.Mesh(new THREE.ConeGeometry(0.39, 0.34, 16, 1, true), tealDressMat);
+  outerSkirt.position.y = -0.12;
+  const hemGold = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 6, 20), goldTrimMat);
+  hemGold.rotation.x = Math.PI / 2;
+  hemGold.position.y = -0.285;
+  const frontTab = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.028), tealDressMat);
+  frontTab.position.set(0, -0.26, 0.23);
+  frontTab.rotation.x = -0.22;
+  const frontTabTrim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.032), goldTrimMat);
+  frontTabTrim.position.set(0, -0.52, 0.29);
+  const tasselL = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.14, 8), deepTealMat);
+  tasselL.position.set(-0.22, -0.14, 0.18);
+  const tasselR = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.14, 8), deepTealMat);
+  tasselR.position.set(0.22, -0.14, 0.18);
+  const hipPearlL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), pearlMat);
+  hipPearlL.position.set(-0.18, -0.04, 0.2);
+  const hipPearlR = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), pearlMat);
+  hipPearlR.position.set(0.18, -0.04, 0.2);
+  pelvis.add(underSkirt, outerSkirt, hemGold, frontTab, frontTabTrim, tasselL, tasselR, hipPearlL, hipPearlR);
+
+  // Flowing translucent celestial ribbons (cloakL / cloakR)
+  const cloakL = new THREE.Group();
+  cloakL.position.set(-0.2, 0.14, -0.12);
+  const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.68, 0.018), ribbonMat);
+  ribL.position.set(-0.12, -0.24, -0.08);
+  ribL.rotation.set(0.28, -0.35, -0.45);
+  cloakL.add(ribL);
+  torso.add(cloakL);
+  joints.cloakL = cloakL;
+
+  const cloakR = new THREE.Group();
+  cloakR.position.set(0.2, 0.14, -0.12);
+  const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.68, 0.018), ribbonMat);
+  ribR.position.set(0.12, -0.24, -0.08);
+  ribR.rotation.set(0.28, 0.35, 0.45);
+  cloakR.add(ribR);
+  torso.add(cloakR);
+  joints.cloakR = cloakR;
+
+  // 2. Arms: Wide Aqua Sleeves & Floating Glazed Lotus (Hoa Lưu Ly) on Right Palm
+  const makeLotusArm = (armGrp: THREE.Group, forearmGrp: THREE.Group, isRight: boolean) => {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), tealDressMat));
+    armGrp.add(createSculptedLimbSegment(0.048, 0.042, 0.19, tealDressMat));
+    const wideSleeve = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.24, 10, 1, true), tealDressMat);
+    wideSleeve.position.y = -0.07;
+    const sleeveGold = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.01, 6, 14), goldTrimMat);
+    sleeveGold.rotation.x = Math.PI / 2;
+    sleeveGold.position.y = -0.18;
+    forearmGrp.add(wideSleeve, sleeveGold);
+    const hand = createSculptedHand(mats.skin, goldTrimMat, isRight ? 1 : -1, false);
+    hand.position.y = -0.19;
+    forearmGrp.add(hand);
+
+    if (isRight) {
+      const lotusWeapon = createGlazedLotus(lotusPetalMat, lotusInnerMat, lotusCoreMat, 1.32);
+      lotusWeapon.name = 'taythi_glazed_lotus';
+      lotusWeapon.position.set(0.05, -0.14, 0.2);
+      forearmGrp.add(lotusWeapon);
+    }
+  };
+  makeLotusArm(armL, forearmL, false);
+  makeLotusArm(armR, forearmR, true);
+
+  // 3. Sculpted Head, Twin Loop Buns, Gold Crown & Crystal Lotus Hairpin
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, hairDarkMat, 1.07, lotusPetalMat);
+  addStandardAnimeBangs(headGroup, hairDarkMat, goldTrimMat);
+
+  const bunL = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.036, 8, 12), hairDarkMat);
+  bunL.position.set(-0.14, 0.43, -0.04);
+  bunL.rotation.set(0.2, 0, 0.45);
+  const bunR = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.036, 8, 12), hairDarkMat);
+  bunR.position.set(0.14, 0.43, -0.04);
+  bunR.rotation.set(0.2, 0, -0.45);
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 6, 12, Math.PI), goldTrimMat);
+  crown.position.set(0, 0.39, 0.06);
+  const hairLotus = createGlazedLotus(lotusPetalMat, lotusInnerMat, lotusCoreMat, 0.56);
+  hairLotus.position.set(0.22, 0.36, 0.06);
+  hairLotus.rotation.set(0.3, 0, -0.45);
+  headGroup.add(bunL, bunR, crown, hairLotus);
+
+  const hairTail = new THREE.Group();
+  hairTail.position.set(0, 0.22, -0.22);
+  for (let i = -3; i <= 3; i++) {
+    const strand = createCurvedHairSpike(0.125, 0.68 - Math.abs(i) * 0.055, 0.07, i * 0.04, -0.16, hairDarkMat);
+    strand.position.set(i * 0.082, -0.04, -0.02);
+    strand.rotation.set(0.18, 0, i * -0.1);
+    hairTail.add(strand);
+  }
+  headPivot.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 4. Legs, White Socks & Aqua-Gold Lotus Boots
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(createSculptedLimbSegment(0.06, 0.048, 0.2, mats.skin));
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.046, 0.08, 10), whiteSilkMat);
+    sock.position.y = 0.02;
+    const boot = createSculptedChibiBoot(tealDressMat, whiteSilkMat, goldTrimMat, 0.13);
+    boot.position.y = -0.06;
+    shinGrp.add(sock, boot);
+  }
+
+  // 5. Sibling Attachments: Swirling Water-Ribbon Aura & Glazed Lotus Rune Circle
+  if (pelvis.parent) {
+    const auraPivot = new THREE.Group();
+    auraPivot.name = 'taythi_water_aura_pivot';
+    auraPivot.position.y = 0.85;
+    const arc1 = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.036, 6, 28, Math.PI * 1.15), waterAuraMat);
+    arc1.rotation.set(0.45, 0.3, 0.2);
+    const arc2 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.028, 6, 24, Math.PI * 0.95), waterAuraMat);
+    arc2.rotation.set(-0.52, -0.8, 1.8);
+    auraPivot.add(arc1, arc2);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), lotusInnerMat);
+      drop.name = `taythi_water_drop_${i}`;
+      drop.position.set(Math.cos(a) * 0.92, Math.sin(i * 1.7) * 0.24, Math.sin(a) * 0.92);
+      auraPivot.add(drop);
+    }
+    pelvis.parent.add(auraPivot);
+
+    const runeTex = createTayThiLotusTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.12, 2.12),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0x5eead4,
+        transparent: true,
+        opacity: runeTex ? 0.88 : 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'taythi_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.06;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}

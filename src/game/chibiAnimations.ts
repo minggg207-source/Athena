@@ -383,6 +383,32 @@ export function buildChibiAnimationClips(
           legR: [0.1, -0.05, -0.04],
           shinR: [0.18, 0, 0],
         };
+      case 'char_vuonglam':
+        // Free-spirited Immortal Swordsman poise: Tiên Kiếm drawn low (R), sword-seal gesture (L)
+        return {
+          torso: [0.02, -0.14, 0],
+          armL: [-0.94, 0.38, -0.22],
+          forearmL: [-0.98, 0, 0.18],
+          armR: [-0.42, -0.24, 0.42],
+          forearmR: [-0.24, 0, -0.08],
+          legL: [-0.18, 0.06, 0.05],
+          shinL: [0.34, 0, 0],
+          legR: [0.14, -0.06, -0.04],
+          shinR: [0.2, 0, 0],
+        };
+      case 'char_taythi':
+        // Graceful glazed-lotus maiden poise: Hoa Lưu Ly raised on right palm, gentle swaying left arm
+        return {
+          torso: [-0.03, 0.08, 0.02],
+          armR: [-0.82, -0.22, 0.32],
+          forearmR: [-0.72, 0, -0.14],
+          armL: [-0.28, 0.24, -0.44],
+          forearmL: [-0.36, 0, 0.12],
+          legL: [-0.12, 0.05, 0.04],
+          shinL: [0.26, 0, 0],
+          legR: [0.08, -0.04, -0.06],
+          shinR: [0.14, 0, 0],
+        };
       case 'char_musa':
         return {
           torso: [-0.03, 0.14, 0],

@@ -659,6 +659,18 @@ export class SkillVfxManager {
       return;
     }
 
+    // Vương Lâm Basic Attack (Ngự Kiếm Trảm): golden crescent sword slash
+    if (templateId === 'char_vuonglam') {
+      this.spawnVuongLamSlashVfx(casterPos, targetPos);
+      return;
+    }
+
+    // Tây Thi Basic Attack (Thủy Hoa Lưu Ly): aqua crystal lotus bolt
+    if (templateId === 'char_taythi') {
+      this.spawnTayThiLotusBoltVfx(casterPos, targetPos);
+      return;
+    }
+
     const isMelee =
       templateId === 'char_akachi' ||
       templateId === 'char_alan' ||
@@ -887,6 +899,12 @@ export class SkillVfxManager {
         return;
       case 'char_daitien':
         this.spawnDaiTienBlessingVfx(casterPos, targetPos);
+        return;
+      case 'char_vuonglam':
+        this.spawnVuongLamSwordArtVfx(casterPos, targetPos);
+        return;
+      case 'char_taythi':
+        this.spawnTayThiControlLotusVfx(casterPos, targetPos);
         return;
       default: {
         // Fallback radial burst
@@ -1309,6 +1327,16 @@ export class SkillVfxManager {
 
     if (passiveKey === 'DAITIEN_DOUBLE_CAST_READY') {
       this.spawnDaiTienDoubleCastReadyVfx(casterPos);
+      return;
+    }
+
+    if (passiveKey === 'VUONGLAM_TRU_TIEN_SWORD_FORMATION') {
+      this.spawnVuongLamTruTienFormationVfx(targetPos ?? casterPos);
+      return;
+    }
+
+    if (passiveKey === 'TAYTHI_BEAUTY_BLESSING') {
+      this.spawnTayThiBlessingVfx(casterPos, targetPos ?? casterPos);
       return;
     }
 
@@ -7818,6 +7846,415 @@ export class SkillVfxManager {
         r2.scale.setScalar(1.0 + t * 0.6);
         r2.position.y = 1.1 + t * 0.8;
         (r2.material as THREE.MeshBasicMaterial).opacity = 0.92 * (1 - t);
+      },
+      grp
+    );
+  }
+
+  private spawnVuongLamSlashVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+    const angle = Math.atan2(dx, dz);
+
+    const bladeMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const arc = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.92, 18, 1, -0.95, 1.9), bladeMat);
+    arc.rotation.x = -Math.PI / 2;
+    arc.rotation.z = -angle + Math.PI / 2;
+    arc.position.set(casterPos.x + dx * 0.25, 1.05, casterPos.z + dz * 0.25);
+
+    const trailMat = new THREE.MeshBasicMaterial({
+      color: 0x5eead4,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const innerArc = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.56, 16, 1, -0.8, 1.6), trailMat);
+    innerArc.rotation.x = -Math.PI / 2;
+    innerArc.rotation.z = -angle + Math.PI / 2;
+    innerArc.position.set(casterPos.x + dx * 0.25, 1.08, casterPos.z + dz * 0.25);
+
+    grp.add(arc, innerArc);
+
+    this.pushVfx(
+      0.34,
+      (t) => {
+        const px = casterPos.x + dx * (0.25 + t * 0.78);
+        const pz = casterPos.z + dz * (0.25 + t * 0.78);
+        arc.position.set(px, 1.05, pz);
+        arc.scale.setScalar(0.85 + t * 0.45);
+        bladeMat.opacity = 0.95 * (1 - t);
+        innerArc.position.set(px, 1.08, pz);
+        innerArc.scale.setScalar(0.9 + t * 0.38);
+        trailMat.opacity = 0.85 * (1 - t);
+      },
+      grp
+    );
+  }
+
+  private spawnVuongLamSwordArtVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+    const swords: Array<{ mesh: THREE.Group; offsetAngle: number; arcHeight: number }> = [];
+
+    for (let i = 0; i < 3; i++) {
+      const swordGrp = new THREE.Group();
+      const blade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.11, 1.15, 4),
+        new THREE.MeshBasicMaterial({ color: i === 1 ? 0x5eead4 : 0xfef08a, transparent: true, opacity: 0.95 })
+      );
+      blade.rotation.x = Math.PI / 2;
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.08, 0.08),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.95 })
+      );
+      guard.position.z = -0.45;
+      swordGrp.add(blade, guard);
+      grp.add(swordGrp);
+      swords.push({
+        mesh: swordGrp,
+        offsetAngle: (i - 1) * 0.65,
+        arcHeight: 1.25 + (i === 1 ? 0.35 : 0.12),
+      });
+    }
+
+    const impactMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const impactRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.85, 22), impactMat);
+    impactRing.rotation.x = -Math.PI / 2;
+    impactRing.position.set(targetPos.x, 0.15, targetPos.z);
+    impactRing.visible = false;
+    grp.add(impactRing);
+
+    this.pushVfx(
+      0.56,
+      (t) => {
+        if (t < 0.68) {
+          const k = t / 0.68;
+          for (const s of swords) {
+            const sideShift = Math.sin(k * Math.PI) * s.offsetAngle * 0.9;
+            const perpX = -dz;
+            const perpZ = dx;
+            const len = Math.max(0.01, Math.hypot(perpX, perpZ));
+            const px = casterPos.x + dx * k + (perpX / len) * sideShift;
+            const pz = casterPos.z + dz * k + (perpZ / len) * sideShift;
+            const py = s.arcHeight + Math.sin(k * Math.PI) * 0.38;
+            s.mesh.position.set(px, py, pz);
+            s.mesh.lookAt(targetPos.x, 1.0, targetPos.z);
+          }
+        } else {
+          const k = (t - 0.68) / 0.32;
+          for (const s of swords) s.mesh.visible = false;
+          impactRing.visible = true;
+          impactRing.scale.setScalar(0.9 + k * 1.45);
+          impactMat.opacity = 0.9 * (1 - k);
+        }
+      },
+      grp
+    );
+  }
+
+  private spawnVuongLamTruTienFormationVfx(centerPos: Vec3): void {
+    const grp = new THREE.Group();
+    const halfSpan = 2 * 3.2; // 4×4 tiles (TILE_SIZE = 3.2 => 12.8×12.8 world units)
+    const squarePts = [
+      new THREE.Vector3(-halfSpan, 0, -halfSpan),
+      new THREE.Vector3(halfSpan, 0, -halfSpan),
+      new THREE.Vector3(halfSpan, 0, halfSpan),
+      new THREE.Vector3(-halfSpan, 0, halfSpan),
+      new THREE.Vector3(-halfSpan, 0, -halfSpan),
+    ];
+
+    const borderMat = new THREE.LineBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.96,
+    });
+    const borderGeo = new THREE.BufferGeometry().setFromPoints(squarePts);
+    const squareBorder = new THREE.Line(borderGeo, borderMat);
+    squareBorder.position.set(centerPos.x, 0.22, centerPos.z);
+
+    const washMat = new THREE.MeshBasicMaterial({
+      color: 0x2dd4bf,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const squareWash = new THREE.Mesh(new THREE.PlaneGeometry(halfSpan * 2, halfSpan * 2), washMat);
+    squareWash.rotation.x = -Math.PI / 2;
+    squareWash.position.set(centerPos.x, 0.14, centerPos.z);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.5, 6), ringMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.set(centerPos.x, 0.18, centerPos.z);
+
+    const crimsonMat = new THREE.MeshBasicMaterial({
+      color: 0xf43f5e,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const sealRing = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.1, 6, 32), crimsonMat);
+    sealRing.rotation.x = Math.PI / 2;
+    sealRing.position.set(centerPos.x, 0.35, centerPos.z);
+
+    grp.add(squareWash, squareBorder, outerRing, sealRing);
+
+    const swordCoords: Array<[number, number]> = [
+      [0, 0],
+      [-4.6, -4.6],
+      [4.6, -4.6],
+      [4.6, 4.6],
+      [-4.6, 4.6],
+      [0, -4.6],
+      [4.6, 0],
+      [0, 4.6],
+      [-4.6, 0],
+    ];
+    const fallingSwords: Array<{ mesh: THREE.Group; ox: number; oz: number; delay: number }> = [];
+    for (let i = 0; i < swordCoords.length; i++) {
+      const [ox, oz] = swordCoords[i];
+      const sg = new THREE.Group();
+      const blade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 1.85, 4),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfef08a : 0x5eead4,
+          transparent: true,
+          opacity: 0.96,
+        })
+      );
+      blade.rotation.x = Math.PI;
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, 0.11, 0.11),
+        new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.96 })
+      );
+      guard.position.y = 0.72;
+      sg.add(blade, guard);
+      grp.add(sg);
+      fallingSwords.push({
+        mesh: sg,
+        ox,
+        oz,
+        delay: i * 0.035,
+      });
+    }
+
+    this.pushVfx(
+      0.98,
+      (t) => {
+        squareBorder.scale.setScalar(0.92 + Math.min(1, t * 2) * 0.08);
+        borderMat.opacity = 0.96 * (1 - Math.max(0, (t - 0.55) / 0.45));
+        washMat.opacity = 0.24 * (1 - t);
+        outerRing.rotation.z = t * Math.PI * 1.25;
+        outerRing.scale.setScalar(0.7 + t * 0.42);
+        ringMat.opacity = 0.95 * (1 - t * 0.85);
+        sealRing.position.y = 0.35 + t * 1.4;
+        sealRing.scale.setScalar(0.85 + t * 0.3);
+        crimsonMat.opacity = 0.85 * (1 - t);
+
+        for (const s of fallingSwords) {
+          const lt = Math.max(0, Math.min(1, (t - s.delay) / 0.48));
+          s.mesh.position.set(centerPos.x + s.ox, 5.2 * (1 - lt) + 0.72, centerPos.z + s.oz);
+          s.mesh.visible = t >= s.delay && t < 0.94;
+          const fade = t > 0.68 ? 1 - (t - 0.68) / 0.28 : 1;
+          s.mesh.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              ((child as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.96 * Math.max(0, fade);
+            }
+          });
+        }
+      },
+      grp
+    );
+  }
+
+  private spawnTayThiLotusBoltVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+    const petalMat = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.94 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.96 });
+    const bolt = new THREE.Group();
+    bolt.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), coreMat));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), petalMat);
+      p.position.set(Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16);
+      p.rotation.z = -Math.PI / 2;
+      p.rotation.y = -a;
+      bolt.add(p);
+    }
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const splash = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.65, 20), ringMat);
+    splash.rotation.x = -Math.PI / 2;
+    splash.position.set(targetPos.x, 0.14, targetPos.z);
+    splash.visible = false;
+    grp.add(bolt, splash);
+
+    this.pushVfx(
+      0.44,
+      (t) => {
+        if (t < 0.68) {
+          const k = t / 0.68;
+          bolt.position.set(casterPos.x + dx * k, 1.15 + Math.sin(k * Math.PI) * 0.42, casterPos.z + dz * k);
+          bolt.rotation.y = k * Math.PI * 4;
+        } else {
+          const k = (t - 0.68) / 0.32;
+          bolt.visible = false;
+          splash.visible = true;
+          splash.scale.setScalar(0.8 + k * 1.4);
+          ringMat.opacity = 0.85 * (1 - k);
+        }
+      },
+      grp
+    );
+  }
+
+  private spawnTayThiBlessingVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+    const aquaMat = new THREE.MeshBasicMaterial({
+      color: 0x5eead4,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const goldMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), goldMat);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.055, 6, 28), aquaMat);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.set(targetPos.x, 0.55, targetPos.z);
+    halo.visible = false;
+    const groundRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 1.15, 16), goldMat.clone());
+    groundRing.rotation.x = -Math.PI / 2;
+    groundRing.position.set(targetPos.x, 0.14, targetPos.z);
+    groundRing.visible = false;
+    grp.add(orb, halo, groundRing);
+
+    this.pushVfx(
+      0.85,
+      (t) => {
+        if (t < 0.38) {
+          const k = t / 0.38;
+          orb.position.set(casterPos.x + dx * k, 1.25 + Math.sin(k * Math.PI) * 0.65, casterPos.z + dz * k);
+          orb.rotation.y = k * Math.PI * 3;
+        } else {
+          const k = (t - 0.38) / 0.62;
+          orb.visible = false;
+          halo.visible = true;
+          groundRing.visible = true;
+          halo.position.y = 0.35 + k * 1.35;
+          halo.scale.setScalar(0.85 + k * 0.45);
+          aquaMat.opacity = 0.92 * (1 - k);
+          groundRing.scale.setScalar(0.8 + k * 1.05);
+          (groundRing.material as THREE.MeshBasicMaterial).opacity = 0.92 * (1 - k);
+        }
+      },
+      grp
+    );
+  }
+
+  private spawnTayThiControlLotusVfx(casterPos: Vec3, targetPos: Vec3): void {
+    const grp = new THREE.Group();
+    const dx = targetPos.x - casterPos.x;
+    const dz = targetPos.z - casterPos.z;
+
+    const lotus = new THREE.Group();
+    const pMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.95 });
+    const gMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.95 });
+    lotus.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 1), gMat));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 4), pMat);
+      petal.position.set(Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24);
+      petal.rotation.z = -Math.PI / 2;
+      petal.rotation.y = -a;
+      lotus.add(petal);
+    }
+
+    const ribbonMat = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const vortex = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.065, 6, 26), ribbonMat);
+    vortex.rotation.x = Math.PI / 2;
+    vortex.position.set(targetPos.x, 0.65, targetPos.z);
+    vortex.visible = false;
+
+    const groundWave = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 1.35, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x5eead4,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    groundWave.rotation.x = -Math.PI / 2;
+    groundWave.position.set(targetPos.x, 0.16, targetPos.z);
+    groundWave.visible = false;
+
+    grp.add(lotus, vortex, groundWave);
+
+    this.pushVfx(
+      0.72,
+      (t) => {
+        if (t < 0.45) {
+          const k = t / 0.45;
+          lotus.position.set(casterPos.x + dx * k, 1.2 + Math.sin(k * Math.PI) * 0.55, casterPos.z + dz * k);
+          lotus.rotation.y = k * Math.PI * 3.5;
+        } else {
+          const k = (t - 0.45) / 0.55;
+          lotus.visible = false;
+          vortex.visible = true;
+          groundWave.visible = true;
+          vortex.position.y = 0.55 + k * 0.9;
+          vortex.rotation.z = k * Math.PI * 2.5;
+          vortex.scale.setScalar(0.85 + k * 0.55);
+          ribbonMat.opacity = 0.85 * (1 - k);
+          groundWave.scale.setScalar(0.75 + k * 1.15);
+          (groundWave.material as THREE.MeshBasicMaterial).opacity = 0.88 * (1 - k);
+        }
       },
       grp
     );

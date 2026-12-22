@@ -53,6 +53,8 @@ import {
   buildTienQuanChibiBody,
   buildDaiTrucChibiBody,
   buildDaiTienChibiBody,
+  buildVuongLamChibiBody,
+  buildTayThiChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -723,6 +725,26 @@ function getHeroMaterialConfig(templateId: string): {
         trimGoldHex: 0xd9b362,
         expression: 'serene',
       };
+    case 'char_vuonglam':
+      return {
+        outfitPrimaryHex: 0xf8fafc,
+        outfitSecondaryHex: 0x99f6e4,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0xfde047,
+        leatherHex: 0x453528,
+        trimGoldHex: 0xd9b362,
+        expression: 'cool',
+      };
+    case 'char_taythi':
+      return {
+        outfitPrimaryHex: 0x4fd1c5,
+        outfitSecondaryHex: 0x0f766e,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x67e8f9,
+        leatherHex: 0x115e59,
+        trimGoldHex: 0xe6c16d,
+        expression: 'cheerful',
+      };
     default: // char_alan
       return {
         outfitPrimaryHex: 0x3b281d,
@@ -933,6 +955,12 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
       break;
     case 'char_daitien':
       built = buildDaiTienChibiBody(joints, mats);
+      break;
+    case 'char_vuonglam':
+      built = buildVuongLamChibiBody(joints, mats);
+      break;
+    case 'char_taythi':
+      built = buildTayThiChibiBody(joints, mats);
       break;
     default:
       built = buildAlanChibiBody(joints, mats);

@@ -128,6 +128,8 @@ export default function App() {
   const selectedDeployHeroIdRef = useRef<string | null>(null);
   const [lockedTargetId, setLockedTargetId] = useState<string | null>(null);
   const lockedTargetIdRef = useRef<string | null>(null);
+  const [taythiControlTargetId, setTaythiControlTargetId] = useState<string | null>(null);
+  const taythiControlTargetIdRef = useRef<string | null>(null);
 
   const [movePreview, setMovePreview] = useState<MovePreview | null>(null);
   const movePreviewRef = useRef<MovePreview | null>(null);
@@ -331,10 +333,18 @@ export default function App() {
     timeScaleRef.current = timeScale;
   }, [timeScale]);
 
+  const setTaythiControlTargetBoth = useCallback((id: string | null) => {
+    taythiControlTargetIdRef.current = id;
+    setTaythiControlTargetId(id);
+  }, []);
+
   const setActionModeBoth = useCallback((next: TacticalActionMode) => {
     actionModeRef.current = next;
     setActionMode(next);
-  }, []);
+    if (next !== 'SKILL_1') {
+      setTaythiControlTargetBoth(null);
+    }
+  }, [setTaythiControlTargetBoth]);
 
   const setSelectedDeployBoth = useCallback((id: string | null) => {
     selectedDeployHeroIdRef.current = id;
@@ -1254,6 +1264,16 @@ export default function App() {
         }
 
         const slotToUse = curMode === 'MOVE' ? 'BASIC' : curMode;
+        if (slotToUse === 'SKILL_1' && active.templateId === 'char_taythi') {
+          const dist = Math.abs(active.gridRow - clickedHero.gridRow) + Math.abs(active.gridCol - clickedHero.gridCol);
+          if (dist > engine.getHeroSkillRangeTiles(active, 'SKILL_1')) {
+            showHint('Mục tiêu ngoài tầm — hãy Di chuyển lại gần!');
+            return;
+          }
+          setTaythiControlTargetBoth(clickedHero.id);
+          showHint(`Chọn hướng ép ${clickedHero.name} di chuyển 2 ô (↑ ↓ ← → hoặc bấm ô đích).`);
+          return;
+        }
         const ok = engine.executeActiveAction(slotToUse, {
           targetHeroId: clickedHero.id,
           aimCell: { row: clickedHero.gridRow, col: clickedHero.gridCol },
@@ -1332,6 +1352,25 @@ export default function App() {
           syncHudNow(engine);
         }
       } else if (!active.hasActedThisTurn) {
+        if (curMode === 'SKILL_1' && active.templateId === 'char_taythi' && taythiControlTargetIdRef.current) {
+          const controlled = engine.heroes.find(
+            (h) => h.id === taythiControlTargetIdRef.current && h.state !== 'Defeated'
+          );
+          if (controlled) {
+            const ok = engine.executeActiveAction('SKILL_1', {
+              targetHeroId: controlled.id,
+              aimCell: cell,
+            });
+            setTaythiControlTargetBoth(null);
+            if (!ok) {
+              showHint('Không thể thực hiện kỹ năng — hãy chọn lại mục tiêu.');
+            } else {
+              syncHudNow(engine);
+            }
+            return;
+          }
+          setTaythiControlTargetBoth(null);
+        }
         const occupant = engine.heroes.find(
           (h) => h.state !== 'Defeated' && h.gridRow === cell.row && h.gridCol === cell.col
         );
@@ -1508,6 +1547,39 @@ export default function App() {
             }
             setActionModeBoth(m);
           }}
+          taythiControlTarget={(() => {
+            if (!taythiControlTargetId || activeHero?.templateId !== 'char_taythi' || actionMode !== 'SKILL_1') {
+              return null;
+            }
+            const t = hudSnapshot.heroes.find((h) => h.id === taythiControlTargetId && h.state !== 'Defeated');
+            return t ? { id: t.id, name: t.name, gridRow: t.gridRow, gridCol: t.gridCol } : null;
+          })()}
+          onTayThiControlDirection={(dRow, dCol) => {
+            const engine = engineRef.current;
+            const activeNow = engine?.getActiveHero();
+            const targetId = taythiControlTargetIdRef.current;
+            if (!engine || !activeNow || !targetId) return;
+            const controlled = engine.heroes.find((h) => h.id === targetId && h.state !== 'Defeated');
+            if (!controlled) {
+              setTaythiControlTargetBoth(null);
+              return;
+            }
+            const aimCell = {
+              row: Math.max(0, Math.min(activeMap.rows - 1, controlled.gridRow + dRow * 2)),
+              col: Math.max(0, Math.min(activeMap.cols - 1, controlled.gridCol + dCol * 2)),
+            };
+            const ok = engine.executeActiveAction('SKILL_1', {
+              targetHeroId: controlled.id,
+              aimCell,
+            });
+            setTaythiControlTargetBoth(null);
+            if (ok) {
+              syncHudNow(engine);
+            } else {
+              showHint('Hướng di chuyển bị chặn hoặc ngoài tầm.');
+            }
+          }}
+          onCancelTayThiControl={() => setTaythiControlTargetBoth(null)}
           onActivateActiveBadge={handleActivateActiveBadge}
           onFocusActiveHero={handleFocusActive}
           onEndTurn={handleEndTurn}

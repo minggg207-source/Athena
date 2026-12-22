@@ -1551,6 +1551,99 @@ export class EclipseRenderer {
         blessHalo.visible = false;
       }
 
+      // Vương Lâm orbiting flying spirit swords (spin faster & glow brighter as Kiếm Khí builds 0→3) & hexagram rune ring
+      if (rig.templateId === 'char_vuonglam') {
+        const swordsPivot = rig.bodyPivot.getObjectByName('vuonglam_flying_swords_pivot');
+        const runeRing = rig.bodyPivot.getObjectByName('vuonglam_rune_ring');
+        const qi = hero.vuonglamSwordQi ?? 0;
+        if (swordsPivot) {
+          swordsPivot.rotation.y += dtSec * (1.45 + qi * 0.85);
+          swordsPivot.position.y = 1.05 + Math.sin(this.animTime * 2.4 + phaseOffset) * 0.06;
+          for (let i = 0; i < 3; i++) {
+            const sword = swordsPivot.getObjectByName(`vuonglam_flying_sword_${i}`);
+            if (sword) {
+              sword.scale.setScalar(i < qi ? 1.24 : 0.86);
+              sword.position.y = Math.sin(this.animTime * 3.1 + i * 2.1 + phaseOffset) * 0.08;
+            }
+          }
+        }
+        if (runeRing) {
+          runeRing.rotation.z += dtSec * (0.36 + qi * 0.16);
+        }
+      }
+
+      // Live crimson-gold anti-heal halo on enemies afflicted with Cấm hồi máu (HEAL_BLOCK)
+      const isHealBlocked = hero.statuses.some((s) => s.type === 'HEAL_BLOCK');
+      let healBlockHalo = rig.root.getObjectByName('vuonglam_heal_block_halo') as THREE.Mesh | undefined;
+      if (isHealBlocked) {
+        if (!healBlockHalo) {
+          healBlockHalo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.76, 0.048, 6, 18),
+            new THREE.MeshBasicMaterial({
+              color: 0xf43f5e,
+              transparent: true,
+              opacity: 0.88,
+              depthWrite: false,
+            })
+          );
+          healBlockHalo.name = 'vuonglam_heal_block_halo';
+          healBlockHalo.rotation.x = Math.PI / 2;
+          healBlockHalo.position.y = 1.55;
+          rig.root.add(healBlockHalo);
+        }
+        healBlockHalo.visible = true;
+        healBlockHalo.rotation.z = this.animTime * 2.1;
+        healBlockHalo.scale.setScalar(0.92 + Math.sin(this.animTime * 4.2) * 0.07);
+      } else if (healBlockHalo) {
+        healBlockHalo.visible = false;
+      }
+
+      // Tây Thi swirling water-ribbon aura, floating Hoa Lưu Ly lotus & celadon rune circle
+      if (rig.templateId === 'char_taythi') {
+        const auraPivot = rig.bodyPivot.getObjectByName('taythi_water_aura_pivot');
+        const lotus = rig.bodyPivot.getObjectByName('taythi_glazed_lotus');
+        const runeRing = rig.bodyPivot.getObjectByName('taythi_rune_ring');
+        if (auraPivot) {
+          auraPivot.rotation.y += dtSec * 1.15;
+          auraPivot.position.y = 0.85 + Math.sin(this.animTime * 2.0 + phaseOffset) * 0.06;
+        }
+        if (lotus) {
+          lotus.rotation.y += dtSec * 1.4;
+          lotus.position.y = -0.14 + Math.sin(this.animTime * 2.8 + phaseOffset) * 0.03;
+        }
+        if (runeRing) {
+          runeRing.rotation.z -= dtSec * 0.32;
+        }
+      }
+
+      // Live aqua-gold blessing ring under any ally blessed by Tây Thi's Chúc Phúc Mỹ Nhân (+2 max HP)
+      const isTayThiBlessed = heroes.some(
+        (other) => other.teamId === hero.teamId && Boolean(other.taythiBlessedAllyIds?.includes(hero.id))
+      );
+      let taythiHalo = rig.root.getObjectByName('taythi_blessing_halo') as THREE.Mesh | undefined;
+      if (isTayThiBlessed) {
+        if (!taythiHalo) {
+          taythiHalo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.78, 0.042, 6, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0x5eead4,
+              transparent: true,
+              opacity: 0.78,
+              depthWrite: false,
+            })
+          );
+          taythiHalo.name = 'taythi_blessing_halo';
+          taythiHalo.rotation.x = Math.PI / 2;
+          taythiHalo.position.y = 0.22;
+          rig.root.add(taythiHalo);
+        }
+        taythiHalo.visible = true;
+        taythiHalo.rotation.z = -this.animTime * 1.25;
+        taythiHalo.scale.setScalar(0.95 + Math.sin(this.animTime * 3.0) * 0.05);
+      } else if (taythiHalo) {
+        taythiHalo.visible = false;
+      }
+
       // Live golden time-reversal ×2 mark halo on enemies affected by Can Thiệp Thời Gian
       const isTimeMarked = hero.statuses.some((s) => s.type === 'TIME_REVERSAL_MARK');
       let timeHalo = rig.root.getObjectByName('anna_time_mark_halo') as THREE.Mesh | undefined;
@@ -3965,6 +4058,20 @@ export class EclipseRenderer {
         rig.legR.rotation.x = 0.1 - breath * 0.025;
         rig.armL.rotation.set(-0.76 + breath * 0.03, 0.28, -0.24);
         rig.armR.rotation.set(-0.88 - breath * 0.04, -0.32, 0.26);
+        break;
+      case 'char_vuonglam':
+        // Carefree #1 Sword Immortal stance: right hand lowered with Tiên Kiếm, left hand raised in sword-seal mudra
+        rig.legL.rotation.x = 0.14 - breath * 0.02;
+        rig.legR.rotation.x = -0.18 + breath * 0.02;
+        rig.armR.rotation.set(-0.56 + breath * 0.04, -0.22, 0.36);
+        rig.armL.rotation.set(-1.12 - breath * 0.03, 0.42, -0.22);
+        break;
+      case 'char_taythi':
+        // Graceful lotus maiden poise: right palm holds Hoa Lưu Ly aloft, left hand sways gently
+        rig.legL.rotation.x = 0.08 + breath * 0.02;
+        rig.legR.rotation.x = -0.1 - breath * 0.02;
+        rig.armR.rotation.set(-0.92 + breath * 0.04, -0.2, 0.28);
+        rig.armL.rotation.set(-0.34 - breath * 0.03, 0.28, -0.4);
         break;
       case 'char_olivia':
         // Agile medical dart blaster ready stance

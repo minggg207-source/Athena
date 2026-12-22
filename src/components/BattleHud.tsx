@@ -93,6 +93,9 @@ export interface BattleHudProps {
   onSelectDeployHero: (heroId: string) => void;
   onBeginCombat: () => void;
   onSelectActionMode: (mode: TacticalActionMode) => void;
+  taythiControlTarget?: { id: string; name: string; gridRow: number; gridCol: number } | null;
+  onTayThiControlDirection?: (dRow: number, dCol: number) => void;
+  onCancelTayThiControl?: () => void;
   onActivateActiveBadge: () => void;
   onFocusActiveHero: () => void;
   onEndTurn: () => void;
@@ -137,6 +140,9 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   onSelectDeployHero,
   onBeginCombat,
   onSelectActionMode,
+  taythiControlTarget = null,
+  onTayThiControlDirection,
+  onCancelTayThiControl,
   onActivateActiveBadge,
   onFocusActiveHero,
   onEndTurn,
@@ -197,7 +203,9 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 ? 'Nương Hồn Thuật [4]'
                 : activeHero?.templateId === 'char_anna'
                   ? 'Can Thiệp Thời Gian [4]'
-                  : `${pasDef?.name ?? 'Nội tại'} [4]`;
+                  : activeHero?.templateId === 'char_taythi'
+                    ? `Chúc Phúc (${activeHero.taythiBlessSwapCharges ?? 0}/2) [4]`
+                    : `${pasDef?.name ?? 'Nội tại'} [4]`;
   const isPlayerTurn =
     phase === 'COMBAT' &&
     mode === 'PLAYER_VS_AI' &&
@@ -1086,6 +1094,21 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   Nét Cọ Ban Phúc: ×2 Kỹ năng
                 </span>
               )}
+              {activeHero.templateId === 'char_vuonglam' && (
+                <span className="rounded border border-amber-300/85 bg-slate-900/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-200">
+                  Kiếm Khí: {activeHero.vuonglamSwordQi ?? 0}/3
+                </span>
+              )}
+              {activeHero.statuses.some((s) => s.type === 'HEAL_BLOCK') && (
+                <span className="rounded border border-rose-400/90 bg-rose-950/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-rose-200">
+                  Cấm hồi máu
+                </span>
+              )}
+              {heroes.some((h) => h.teamId === activeHero.teamId && Boolean(h.taythiBlessedAllyIds?.includes(activeHero.id))) && (
+                <span className="rounded border border-teal-300/85 bg-teal-950/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-teal-100">
+                  Chúc Phúc Mỹ Nhân: +2 HP tối đa
+                </span>
+              )}
               {(activeHero.cuongChienStacks ?? 0) > 0 && (activeHero.cuongChienTurns ?? 0) > 0 && (
                 <span className="rounded border border-emerald-400/80 bg-emerald-950/85 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-200">
                   Cuồng Chiến +{Math.min(4, (activeHero.cuongChienStacks ?? 0) + 1)} ST ({activeHero.cuongChienTurns} lượt)
@@ -1166,6 +1189,53 @@ export const BattleHud: React.FC<BattleHudProps> = ({
               )}
             </div>
           </div>
+
+          {taythiControlTarget && onTayThiControlDirection && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-400/75 bg-teal-950/90 px-2.5 py-1.5 text-xs text-teal-100">
+              <span className="font-bold">
+                Tuyệt Tình Mỹ Nhân Thủ → {taythiControlTarget.name}: chọn hướng ép đi 2 ô (hoặc bấm ô đích)
+              </span>
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onTayThiControlDirection(-1, 0)}
+                  className="cursor-pointer rounded border border-teal-300/80 bg-teal-900 px-2 py-1 font-bold hover:bg-teal-700"
+                >
+                  ↑ Lên
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTayThiControlDirection(1, 0)}
+                  className="cursor-pointer rounded border border-teal-300/80 bg-teal-900 px-2 py-1 font-bold hover:bg-teal-700"
+                >
+                  ↓ Xuống
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTayThiControlDirection(0, -1)}
+                  className="cursor-pointer rounded border border-teal-300/80 bg-teal-900 px-2 py-1 font-bold hover:bg-teal-700"
+                >
+                  ← Trái
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTayThiControlDirection(0, 1)}
+                  className="cursor-pointer rounded border border-teal-300/80 bg-teal-900 px-2 py-1 font-bold hover:bg-teal-700"
+                >
+                  → Phải
+                </button>
+                {onCancelTayThiControl && (
+                  <button
+                    type="button"
+                    onClick={onCancelTayThiControl}
+                    className="cursor-pointer rounded border border-slate-500 bg-slate-800 px-2 py-1 font-bold text-slate-200 hover:bg-slate-700"
+                  >
+                    Hủy
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">

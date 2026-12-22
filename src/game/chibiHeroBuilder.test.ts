@@ -5,8 +5,8 @@ import { HERO_LIST } from './characterDatabase';
 import { ALL_CHIBI_ANIMATION_STATES } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 
-test('All 32 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
-  assert.equal(HERO_LIST.length, 32);
+test('All 34 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
+  assert.equal(HERO_LIST.length, 34);
   for (const hero of HERO_LIST) {
     assert.equal(hasStylizedChibiUpgrade(hero.id), true, `${hero.id} should be upgraded`);
     const rig = buildStylizedChibiHero(hero.id);
@@ -158,6 +158,22 @@ test('All 32 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 Animat
         assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Đại Tiên should expose flowing imperial scholar robe flaps');
         assert.ok(rig.joints.hairTail, 'Đại Tiên should expose long silver hair tail joint');
         assert.ok(meshCount >= 55, `Đại Tiên should have imperial white-gold robe, jade crown, goatee, brush, scroll, inkstone & script seals, got ${meshCount}`);
+      }
+      if (hero.id === 'char_vuonglam') {
+        assert.ok(rig.bodyRoot.getObjectByName('vuonglam_main_sword'), 'Vương Lâm should expose main Tiên Kiếm');
+        assert.ok(rig.bodyRoot.getObjectByName('vuonglam_flying_swords_pivot'), 'Vương Lâm should expose 3 orbiting flying spirit swords');
+        assert.ok(rig.bodyRoot.getObjectByName('vuonglam_rune_ring'), 'Vương Lâm should expose hexagram Tru Tiên rune circle');
+        assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Vương Lâm should expose wind-swept split coat tails');
+        assert.ok(rig.joints.hairTail, 'Vương Lâm should expose high black ponytail joint');
+        assert.ok(meshCount >= 55, `Vương Lâm should have immortal robe, jade gourd, main sword, 3 flying swords & rune circle, got ${meshCount}`);
+      }
+      if (hero.id === 'char_taythi') {
+        assert.ok(rig.bodyRoot.getObjectByName('taythi_glazed_lotus'), 'Tây Thi should expose Pháp khí Hoa Lưu Ly');
+        assert.ok(rig.bodyRoot.getObjectByName('taythi_water_aura_pivot'), 'Tây Thi should expose swirling water-ribbon aura');
+        assert.ok(rig.bodyRoot.getObjectByName('taythi_rune_ring'), 'Tây Thi should expose glazed-lotus mandala rune ring');
+        assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Tây Thi should expose flowing celestial silk ribbons');
+        assert.ok(rig.joints.hairTail, 'Tây Thi should expose long flowing hair joint');
+        assert.ok(meshCount >= 50, `Tây Thi should have layered aqua Hanfu, lotus crown, Hoa Lưu Ly, water aura & rune circle, got ${meshCount}`);
       }
     } finally {
       rig.dispose();
