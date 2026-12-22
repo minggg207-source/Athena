@@ -7,8 +7,21 @@ import {
 } from './components/BattleHud';
 import { LobbyBackgroundLayer } from './components/lobby/LobbyBackgroundLayer';
 import { LobbyScreen } from './components/LobbyScreen';
+import { MusicPlayerModal } from './components/MusicPlayerModal';
 import { SplashScreen } from './components/SplashScreen';
 import { EclipseAudioEngine } from './game/audio';
+import { EclipseMusicEngine, type MusicSceneMode } from './game/musicEngine';
+import {
+  deleteMusicTrack,
+  loadAllMusicTracks,
+  loadMusicPreferences,
+  probeAudioDurationSec,
+  saveMusicPreferences,
+  saveMusicTrack,
+  stripAudioExtension,
+  type MusicPreferences,
+  type SavedMusicTrack,
+} from './game/musicStorage';
 import { DEFAULT_BALANCE_CONFIG } from './game/balanceConfig';
 import {
   BATTLE_MAPS,
@@ -66,6 +79,7 @@ export default function App() {
   const rendererRef = useRef<EclipseRenderer | null>(null);
   const engineRef = useRef<EclipseTacticalEngine | null>(null);
   const audioRef = useRef<EclipseAudioEngine | null>(null);
+  const musicRef = useRef<EclipseMusicEngine | null>(null);
   const projectedRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const [screenState, setScreenState] = useState<GameScreenState>('splash');
@@ -123,6 +137,10 @@ export default function App() {
   const timeScaleRef = useRef<number>(1);
 
   const [muted, setMuted] = useState<boolean>(false);
+  const [musicModalOpen, setMusicModalOpen] = useState<boolean>(false);
+  const [musicPrefs, setMusicPrefs] = useState<MusicPreferences>(() => loadMusicPreferences());
+  const [customTracks, setCustomTracks] = useState<SavedMusicTrack[]>([]);
+  const [musicProgress, setMusicProgress] = useState<{ cur: number; dur: number }>({ cur: 0, dur: 0 });
   const [cinematicBanner, setCinematicBanner] = useState<CinematicBannerInfo | null>(null);
   const [knockoutBanner, setKnockoutBanner] = useState<KnockoutBannerInfo | null>(null);
   const [killFeed, setKillFeed] = useState<KnockoutBannerInfo[]>([]);
@@ -157,7 +175,116 @@ export default function App() {
   useEffect(() => {
     screenStateRef.current = screenState;
     document.body.dataset.state = screenState;
+    const sceneMode: MusicSceneMode =
+      screenState === 'playing' || screenState === 'paused' ? 'BATTLE' : 'LOBBY';
+    musicRef.current?.setSceneMode(sceneMode);
   }, [screenState]);
+
+  useEffect(() => {
+    const music = new EclipseMusicEngine();
+    musicRef.current = music;
+    music.setBgmVolume(musicPrefs.bgmVolume);
+    music.setBgmEnabled(musicPrefs.bgmEnabled);
+    music.setLoopMode(musicPrefs.loopMode);
+    music.setSelectedTrack(musicPrefs.selectedTrackId);
+    music.setCallbacks({
+      onTrackChange: (nextId) => {
+        setMusicPrefs((prev) => {
+          const updated = { ...prev, selectedTrackId: nextId };
+          saveMusicPreferences(updated);
+          return updated;
+        });
+      },
+      onProgress: (cur, dur) => setMusicProgress({ cur, dur }),
+    });
+
+    void loadAllMusicTracks().then((tracks) => {
+      setCustomTracks(tracks);
+      music.setCustomTracks(tracks);
+    });
+
+    const unlockOnce = () => {
+      music.unlockAndStart();
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+      music.dispose();
+      musicRef.current = null;
+    };
+    // Run once on mount; live preference updates sync via dedicated effect below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    saveMusicPreferences(musicPrefs);
+    musicRef.current?.setSelectedTrack(musicPrefs.selectedTrackId);
+    musicRef.current?.setBgmVolume(musicPrefs.bgmVolume);
+    musicRef.current?.setBgmEnabled(musicPrefs.bgmEnabled);
+    musicRef.current?.setLoopMode(musicPrefs.loopMode);
+    audioRef.current?.setSfxVolume(musicPrefs.sfxVolume);
+  }, [musicPrefs]);
+
+  useEffect(() => {
+    musicRef.current?.setMuted(muted);
+  }, [muted]);
+
+  const handleUploadMusicTracks = useCallback(async (files: File[]) => {
+    let added = 0;
+    let rejected = 0;
+    const savedBatch: SavedMusicTrack[] = [];
+    for (const file of files) {
+      try {
+        const buffer = await file.arrayBuffer();
+        const mimeType = file.type || 'audio/mpeg';
+        const durationSec = await probeAudioDurationSec(buffer, mimeType);
+        const record: SavedMusicTrack = {
+          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          title: stripAudioExtension(file.name),
+          fileName: file.name,
+          mimeType,
+          byteLength: buffer.byteLength,
+          durationSec,
+          addedAt: Date.now() + added,
+          buffer,
+        };
+        const ok = await saveMusicTrack(record);
+        if (ok) {
+          savedBatch.push(record);
+          added += 1;
+        } else {
+          rejected += 1;
+        }
+      } catch {
+        rejected += 1;
+      }
+    }
+    if (savedBatch.length > 0) {
+      setCustomTracks((prev) => {
+        const next = [...prev, ...savedBatch];
+        musicRef.current?.setCustomTracks(next);
+        return next;
+      });
+      const firstId = savedBatch[0].id;
+      setMusicPrefs((prev) => ({ ...prev, selectedTrackId: firstId, bgmEnabled: true }));
+      musicRef.current?.unlockAndStart();
+    }
+    return { added, rejected };
+  }, []);
+
+  const handleDeleteMusicTrack = useCallback((id: string) => {
+    void deleteMusicTrack(id);
+    setCustomTracks((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      musicRef.current?.setCustomTracks(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     profileRef.current = profile;
@@ -597,6 +724,7 @@ export default function App() {
 
     const renderer = new EclipseRenderer(container);
     const audio = new EclipseAudioEngine();
+    audio.setSfxVolume(musicPrefs.sfxVolume);
     rendererRef.current = renderer;
     audioRef.current = audio;
 
@@ -1326,6 +1454,10 @@ export default function App() {
           onToggleMute={() => {
             if (audioRef.current) setMuted(audioRef.current.toggleMute());
           }}
+          onOpenMusic={() => {
+            musicRef.current?.unlockAndStart();
+            setMusicModalOpen(true);
+          }}
           onPlayUiSound={(kind) => {
             if (kind === 'confirm') audioRef.current?.playUiConfirm();
             else audioRef.current?.playUiClick();
@@ -1386,6 +1518,10 @@ export default function App() {
           onToggleMute={() => {
             if (audioRef.current) setMuted(audioRef.current.toggleMute());
           }}
+          onOpenMusic={() => {
+            musicRef.current?.unlockAndStart();
+            setMusicModalOpen(true);
+          }}
           onTogglePause={() => {
             setScreenState((s) => (s === 'playing' ? 'paused' : s === 'paused' ? 'playing' : s));
           }}
@@ -1398,6 +1534,48 @@ export default function App() {
           onRematch={() => launchByFormat(matchFormat)}
         />
       )}
+
+      <MusicPlayerModal
+        open={musicModalOpen}
+        onClose={() => setMusicModalOpen(false)}
+        prefs={musicPrefs}
+        muted={muted}
+        sceneMode={screenState === 'playing' || screenState === 'paused' ? 'BATTLE' : 'LOBBY'}
+        customTracks={customTracks}
+        progressSec={musicProgress.cur}
+        durationSec={musicProgress.dur}
+        onToggleMute={() => {
+          if (audioRef.current) setMuted(audioRef.current.toggleMute());
+        }}
+        onSelectTrack={(trackId) => {
+          musicRef.current?.unlockAndStart();
+          setMusicPrefs((prev) => ({ ...prev, selectedTrackId: trackId, bgmEnabled: true }));
+        }}
+        onToggleBgmEnabled={() => {
+          musicRef.current?.unlockAndStart();
+          setMusicPrefs((prev) => ({ ...prev, bgmEnabled: !prev.bgmEnabled }));
+        }}
+        onChangeBgmVolume={(bgmVolume) => {
+          setMusicPrefs((prev) => ({ ...prev, bgmVolume }));
+        }}
+        onChangeSfxVolume={(sfxVolume) => {
+          setMusicPrefs((prev) => ({ ...prev, sfxVolume }));
+        }}
+        onToggleLoopMode={() => {
+          setMusicPrefs((prev) => ({
+            ...prev,
+            loopMode: prev.loopMode === 'LOOP_ONE' ? 'LOOP_ALL' : 'LOOP_ONE',
+          }));
+        }}
+        onSkipTrack={(delta) => {
+          const nextId = musicRef.current?.getNextTrackId(delta) ?? 'bgm_citadel';
+          musicRef.current?.unlockAndStart();
+          setMusicPrefs((prev) => ({ ...prev, selectedTrackId: nextId, bgmEnabled: true }));
+        }}
+        onSeek={(sec) => musicRef.current?.seekCustomTrack(sec)}
+        onUploadTracks={handleUploadMusicTracks}
+        onDeleteTrack={handleDeleteMusicTrack}
+      />
     </div>
   );
 }

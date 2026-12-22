@@ -46,6 +46,7 @@ export interface LobbyScreenProps {
   onClearGlb: (templateId: string) => void;
   muted: boolean;
   onToggleMute: () => void;
+  onOpenMusic: () => void;
   onPlayUiSound: (kind: 'click' | 'confirm') => void;
   onParallaxChange?: (offset: { x: number; y: number }) => void;
   onStartMatch: (format: MatchFormat) => void;
@@ -78,6 +79,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onClearGlb,
   muted,
   onToggleMute,
+  onOpenMusic,
   onPlayUiSound,
   onParallaxChange,
   onStartMatch,
@@ -89,9 +91,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     intent: 'FIND_MATCH' | 'CREATE_ROOM';
   } | null>(null);
   const [utilityModal, setUtilityModal] = useState<LobbyModalKind>(null);
-  const [inspectedRosterHeroId, setInspectedRosterHeroId] = useState<string>(
-    profile.representativeHeroId
-  );
+  const [inspectedRosterHeroId, setInspectedRosterHeroId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -145,6 +145,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       showToast('Mục Cửa hàng đang được phát triển (COMING SOON).');
       return;
     }
+    if (tab === 'HEROES') {
+      setInspectedRosterHeroId(null);
+    }
     setActiveTab(tab);
   };
 
@@ -159,7 +162,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     } else if (target === 'TRAINING') {
       setMatchPrep({ format: 'TRAINING', intent: 'FIND_MATCH' });
     } else if (target === 'HEROES') {
-      setInspectedRosterHeroId(profile.representativeHeroId);
+      setInspectedRosterHeroId(null);
       setActiveTab('HEROES');
     } else if (target === 'WORLDS') {
       setUtilityModal('BACKGROUNDS');
@@ -207,6 +210,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           onPlayUiSound('click');
           setUtilityModal('FRIENDS');
         }}
+        onOpenMusic={() => {
+          onPlayUiSound('click');
+          onOpenMusic();
+        }}
       />
 
       {/* Non-blocking Coming Soon / Status Toast */}
@@ -222,7 +229,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       )}
 
       {/* Main Content Area */}
-      <main className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-start overflow-y-auto overflow-x-hidden px-3 py-3 sm:px-6 lg:justify-center">
+      <main
+        className={`relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-start overflow-y-auto overflow-x-hidden px-3 py-3 sm:px-6 ${
+          activeTab === 'LOBBY' ? 'lg:justify-center' : 'py-4'
+        }`}
+      >
         {activeTab === 'LOBBY' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
             {/* Zone A (Left): Representative Hero Stage */}

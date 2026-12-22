@@ -8,6 +8,7 @@ import {
   Grid3x3,
   Home,
   Moon,
+  Music,
   Pause,
   Play,
   RotateCcw,
@@ -98,6 +99,7 @@ export interface BattleHudProps {
   onCycleTimeScale: () => void;
   onToggleTimeOfDay: () => void;
   onToggleMute: () => void;
+  onOpenMusic: () => void;
   onTogglePause: () => void;
   onResetTraining: () => void;
   onToggleTrainingDummy: () => void;
@@ -141,6 +143,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   onCycleTimeScale,
   onToggleTimeOfDay,
   onToggleMute,
+  onOpenMusic,
   onTogglePause,
   onResetTraining,
   onToggleTrainingDummy,
@@ -438,6 +441,15 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             </button>
             <button
               type="button"
+              onClick={onOpenMusic}
+              title="Nhạc nền & Chèn nhạc riêng"
+              aria-label="Mở thư viện nhạc nền"
+              className="cursor-pointer rounded p-1 text-teal-300 hover:bg-slate-800"
+            >
+              <Music className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={onToggleMute}
               aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
               className="cursor-pointer rounded p-1 text-slate-200 hover:bg-slate-800"
@@ -494,6 +506,15 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             className="cursor-pointer rounded p-1.5 text-slate-200 hover:bg-slate-800"
           >
             <Crosshair className="h-4 w-4 text-amber-300" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenMusic}
+            title="Nhạc nền & Chèn nhạc riêng"
+            aria-label="Mở thư viện nhạc nền"
+            className="cursor-pointer rounded p-1.5 text-teal-300 hover:bg-slate-800"
+          >
+            <Music className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -1022,9 +1043,47 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   Ánh Trăng: Rừng +2 Giáp vĩnh viễn ({(activeHero.lunalaTurnCount ?? 0) % 2}/2) · Khác ×2 hồi HP
                 </span>
               )}
+              {activeHero.templateId === 'char_teannas' && (
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono-num text-[10px] font-bold ${
+                    (activeHero.teannasStacks ?? 0) >= 3
+                      ? 'border-amber-300/90 bg-emerald-950/90 text-amber-200'
+                      : 'border-emerald-400/75 bg-emerald-950/75 text-emerald-200'
+                  }`}
+                >
+                  {(activeHero.teannasStacks ?? 0) >= 3
+                    ? 'Nhất Tiễn Sẵn Sàng! (6 ST Chuẩn · Choáng · Đẩy lùi)'
+                    : `Nhất Tiễn Xuyên Tâm: ${activeHero.teannasStacks ?? 0}/3`}
+                </span>
+              )}
+              {activeHero.templateId === 'char_tienquan' && (
+                <span className="rounded border border-sky-300/80 bg-slate-900/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-200">
+                  Kiếm Tiên: {activeHero.tienquanGuardianSwords ?? 0}/3
+                  {(activeHero.tienquanAscensionTurns ?? 0) > 0
+                    ? ` · Phi Thăng (${activeHero.tienquanAscensionTurns} lượt)`
+                    : ''}
+                  {activeHero.tienquanBichNguyetActive ? ' · Bích Nguyệt' : ''}
+                  {activeHero.tienquanHaiNhatActive ? ' · Hải Nhật' : ''}
+                </span>
+              )}
               {(activeHero.ravenEyeMarks ?? 0) > 0 && (
                 <span className="rounded border border-purple-400/75 bg-purple-950/80 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-purple-200">
                   Mắt Quạ: {activeHero.ravenEyeMarks}/2
+                </span>
+              )}
+              {(activeHero.buddhaSealStacks ?? 0) > 0 && (
+                <span className="rounded border border-amber-400/85 bg-amber-950/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-200">
+                  Ấn Phật Quang: {activeHero.buddhaSealStacks}/5 (-{activeHero.buddhaSealStacks} ST/lượt)
+                </span>
+              )}
+              {activeHero.templateId === 'char_daitien' && (
+                <span className="rounded border border-teal-300/85 bg-teal-950/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-teal-100">
+                  Chữ Cổ: {activeHero.daitienScriptStacks ?? 0}/3
+                </span>
+              )}
+              {(activeHero.daitienDoubleCastCharges ?? 0) > 0 && (
+                <span className="rounded border border-amber-300/90 bg-teal-950/90 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-200">
+                  Nét Cọ Ban Phúc: ×2 Kỹ năng
                 </span>
               )}
               {(activeHero.cuongChienStacks ?? 0) > 0 && (activeHero.cuongChienTurns ?? 0) > 0 && (

@@ -1135,6 +1135,166 @@ export const SKILL_DATABASE: Record<string, SkillDefinition> = {
     description:
       'Dùng quyền trượng vẽ nên một vầng trăng khuyết trên không trung, phóng ánh sáng gây 1 ST phép lên tối đa 2 kẻ địch trong tầm.',
   },
+
+  // === 29. T'EANNAS (SUPREME SPIRIT QUEEN OF THE MYSTIC FOREST) ===
+  ba_teannas: {
+    id: 'ba_teannas',
+    name: 'Tiễn Quang Tinh Linh',
+    slot: 'BASIC_ATTACK',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    rangeMeters: 8.5,
+    castTimeSec: 0.22,
+    cooldownSec: 0,
+    description:
+      'Giương Cung Thần bắn mũi tên tinh linh tầm xa gây 1 ST vật lý và tích +1 điểm Nhất Tiễn Xuyên Tâm.',
+  },
+  pas_teannas: {
+    id: 'pas_teannas',
+    name: 'Nhất Tiễn Xuyên Tâm',
+    slot: 'PASSIVE',
+    damageType: 'TRUE',
+    baseDamageUnits: 6,
+    rangeMeters: 10.5,
+    aoeRadiusMeters: 3.6,
+    castTimeSec: 0.45,
+    cooldownSec: 0,
+    crowdControl: 'STUN',
+    description:
+      'Cứ sau 3 phát bắn thường hoặc kỹ năng, đòn tiếp theo của T\'eannas được cường hóa thành Nhất Tiễn Xuyên Tâm: bắn mũi tên đường thẳng gây 6 ST chuẩn diện rộng cực lớn, kèm Choáng 1 lượt và Đẩy lùi mục tiêu trúng đòn.',
+  },
+  s1_teannas: {
+    id: 's1_teannas',
+    name: 'Phát Bắn Sao Trời',
+    slot: 'SKILL_1',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 2,
+    rangeMeters: 10.5,
+    castTimeSec: 0.36,
+    cooldownSec: 5.5,
+    cooldownTurns: 1,
+    description:
+      'Bắn 1 mũi tên tinh tú tốc độ cực nhanh gây 2 ST vật lý (cũng tích +1 điểm Nhất Tiễn Xuyên Tâm; nếu đang sẵn sàng cường hóa sẽ phóng luôn Nhất Tiễn Xuyên Tâm 6 ST chuẩn).',
+  },
+
+  // === 30. TIÊN QUÂN (CELESTIAL SOVEREIGN) ===
+  ba_tienquan: {
+    id: 'ba_tienquan',
+    name: 'Song Kiếm Trảm',
+    slot: 'BASIC_ATTACK',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    rangeMeters: 4.5,
+    castTimeSec: 0.24,
+    cooldownSec: 0,
+    description:
+      'Vung song kiếm Bích Nguyệt & Hải Nhật chém trực diện mục tiêu, gây 1 ST vật lý.',
+  },
+  pas_tienquan: {
+    id: 'pas_tienquan',
+    name: 'Kiếm Tiên Thủ Hộ',
+    slot: 'PASSIVE',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 2,
+    rangeMeters: 8.5,
+    castTimeSec: 0.35,
+    cooldownSec: 0,
+    description:
+      'Khi chịu hiệu ứng khống chế, lập tức triệu hồi 3 Kiếm Tiên hộ thể xung quanh và kích hoạt trạng thái Phi Thăng Kiếm (tăng mạnh tốc độ di chuyển trong 2 lượt). Nếu chịu sát thương khi còn Kiếm Tiên, ngài phóng 1 kiếm gây 2 ST đáp trả kẻ ra tay.',
+  },
+  s1_tienquan: {
+    id: 's1_tienquan',
+    name: 'Nguyệt Nhật Song Kiếm',
+    slot: 'SKILL_1',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 3,
+    rangeMeters: 8.5,
+    aoeRadiusMeters: 2.2,
+    castTimeSec: 0.42,
+    cooldownSec: 6.5,
+    cooldownTurns: 2,
+    description:
+      'Phóng song kiếm tồn tại trên chiến trường và liên tục truy kích trong 2 lượt: Kiếm Bích Nguyệt (2 ST, 35% Bạo kích ×2 thành 4 ST) và Kiếm Hải Nhật (1 ST; khi Tiên Quân chịu sát thương, kiếm lập tức quay về chia đôi sát thương gánh chịu).',
+  },
+
+  // === 31. ĐẠI TRÚC (CELESTIAL SHAOLIN MONK) ===
+  ba_daitruc: {
+    id: 'ba_daitruc',
+    name: 'Thiếu Lâm Chưởng',
+    slot: 'BASIC_ATTACK',
+    damageType: 'PHYSICAL',
+    baseDamageUnits: 1,
+    rangeMeters: 4.5,
+    castTimeSec: 0.24,
+    cooldownSec: 0,
+    description:
+      'Tung chưởng lực Thiếu Lâm trực diện gây 1 ST vật lý và khắc +1 tầng Ấn Phật Quang lên mục tiêu.',
+  },
+  pas_daitruc: {
+    id: 'pas_daitruc',
+    name: 'Ấn Phật Quang',
+    slot: 'PASSIVE',
+    damageType: 'TRUE',
+    baseDamageUnits: 1,
+    rangeMeters: 0,
+    castTimeSec: 0,
+    cooldownSec: 0,
+    description:
+      'Mọi đòn đánh thường hay chiêu thức của Đại Trúc đều khắc +1 tầng Ấn Phật Quang (cộng dồn tối đa 5 tầng). Sau mỗi lượt của kẻ địch bị khắc ấn, Ấn Phật Quang tự động rút 1 ST chuẩn / tầng như trạng thái trúng độc.',
+  },
+  s1_daitruc: {
+    id: 's1_daitruc',
+    name: 'Khai Quang Ấn',
+    slot: 'SKILL_1',
+    damageType: 'MAGIC',
+    baseDamageUnits: 2,
+    rangeMeters: 6.5,
+    aoeRadiusMeters: 1.8,
+    castTimeSec: 0.36,
+    cooldownSec: 5.0,
+    cooldownTurns: 1,
+    description:
+      'Tung chưởng lực Phật Quang trực diện gây 2 ST phép, đồng thời khắc thêm +1 tầng Ấn Phật Quang lên mục tiêu.',
+  },
+
+  // === 32. ĐẠI TIÊN — ĐẠI THIÊN TỰ QUỐC TIÊN (GREAT CELESTIAL MINISTER) ===
+  ba_daitien: {
+    id: 'ba_daitien',
+    name: 'Bút Lông Điểm Chữ',
+    slot: 'BASIC_ATTACK',
+    damageType: 'MAGIC',
+    baseDamageUnits: 1,
+    rangeMeters: 6.5,
+    castTimeSec: 0.24,
+    cooldownSec: 0,
+    description:
+      'Vung bút thư pháp phóng một nét mực vàng cổ tự gây 1 ST phép tầm xa.',
+  },
+  pas_daitien: {
+    id: 'pas_daitien',
+    name: 'Chữ Cổ',
+    slot: 'PASSIVE',
+    damageType: 'MAGIC',
+    baseDamageUnits: 3,
+    rangeMeters: 8.5,
+    castTimeSec: 0.35,
+    cooldownSec: 0,
+    description:
+      'Mỗi khi thi triển chiêu thức, Đại Tiên tích lũy +1 tầng Chữ Cổ (1 → 2 → 3). Đủ 3 tầng tự động phóng đòn xung kích văn tự cổ gây 3 ST phép lên 1 kẻ địch.',
+  },
+  s1_daitien: {
+    id: 's1_daitien',
+    name: 'Nét Cọ Ban Phúc',
+    slot: 'SKILL_1',
+    damageType: 'NONE',
+    baseDamageUnits: 0,
+    rangeMeters: 8.5,
+    castTimeSec: 0.38,
+    cooldownSec: 5.5,
+    cooldownTurns: 1,
+    description:
+      'Vung cọ ban phúc lên bản thân hoặc 1 đồng đội: mục tiêu được phép thi triển Kỹ năng chiến đấu (Skill) 2 lần liên tục trong lượt.',
+  },
 };
 
 export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
@@ -1828,6 +1988,130 @@ export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
     },
     skillIds: { basicAttack: 'ba_lunala', passive: 'pas_lunala', skill1: 's1_lunala' },
   },
+  char_teannas: {
+    id: 'char_teannas',
+    name: "T'eannas",
+    role: 'MARKSMAN',
+    roleLabelVi: 'Xạ thủ / Nữ Hoàng Tinh Linh',
+    weapon: 'DIVINE_BOW',
+    weaponLabelVi: 'Cung Thần',
+    bioVi:
+      'Nữ Hoàng Tinh Linh Tối Cao của toàn bộ Rừng Bí Ẩn — dù đang chìm trong giấc ngủ sâu sau Cuộc Chiến Ma Thần 500 năm trước, Cung Thần của bà vẫn bắn ra những mũi tên tinh tú và Nhất Tiễn Xuyên Tâm 6 ST chuẩn chấn động chiến trường.',
+    portraitUrl: '/assets/aistudio/Gemini_Generated_Image_2gfn3n2gfn3n2gfn_49fc2c8d.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 24%',
+    palette: {
+      primaryHex: 0x34d399,
+      outfitHex: 0x166534,
+      hairHex: 0xf1f5f9,
+      skinCss: '#fcf0ea',
+      eyeCss: '#10b981',
+      lash: true,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('MARKSMAN'),
+      def: 12,
+      mdef: 16,
+      moveSpeed: 5.0,
+      attackSpeed: 1.45,
+      attackRange: 8.5,
+    },
+    skillIds: { basicAttack: 'ba_teannas', passive: 'pas_teannas', skill1: 's1_teannas' },
+  },
+  char_tienquan: {
+    id: 'char_tienquan',
+    name: 'Tiên Quân',
+    role: 'FIGHTER',
+    roleLabelVi: 'Đấu sĩ / Thiên Đế',
+    weapon: 'TWIN_CELESTIAL_SWORDS',
+    weaponLabelVi: 'Song kiếm Bích Nguyệt & Hải Nhật',
+    bioVi:
+      'Đứng đầu tối cao của Thiên Giới, sở hữu sức mạnh vô song và thấu hiểu đạo lý thế gian. Nghiêm minh ban hành quy định phân tách Thiên và Trần, ngài hiệu triệu 3 Kiếm Tiên hộ thể khi bị khống chế cùng song kiếm Bích Nguyệt - Hải Nhật truy kích không ngừng.',
+    portraitUrl: '/assets/aistudio/image_90fc6065.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 22%',
+    palette: {
+      primaryHex: 0x38bdf8,
+      outfitHex: 0xf8fafc,
+      hairHex: 0x1e293b,
+      skinCss: '#fcf0e8',
+      eyeCss: '#ca8a04',
+      lash: false,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('FIGHTER'),
+      def: 16,
+      mdef: 16,
+      moveSpeed: 5.2,
+      attackSpeed: 1.35,
+      attackRange: 4.5,
+    },
+    skillIds: { basicAttack: 'ba_tienquan', passive: 'pas_tienquan', skill1: 's1_tienquan' },
+  },
+  char_daitruc: {
+    id: 'char_daitruc',
+    name: 'Đại Trúc',
+    role: 'FIGHTER',
+    roleLabelVi: 'Đấu sĩ / Đỡ đòn',
+    weapon: 'BUDDHA_CYMBALS',
+    weaponLabelVi: 'Trập chầu / Chưởng lực',
+    bioVi:
+      'Nhà sư cơ bắp xuất thân từ Thiếu Lâm Tự dưới trần gian trước khi tu thành chính quả lên Thiên Giới. Tính cách từ bi, nhân hậu, đôi khi dễ xiêu lòng và cảm động — dùng Chưởng Lực Phật Quang và Trập Chầu khắc Ấn rút máu liên tục.',
+    portraitUrl: '/assets/aistudio/image_e95e46c3.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 22%',
+    palette: {
+      primaryHex: 0xf59e0b,
+      outfitHex: 0xd97706,
+      hairHex: 0xe6b89c,
+      skinCss: '#f3cfb2',
+      eyeCss: '#92400e',
+      lash: false,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('FIGHTER'),
+      def: 18,
+      mdef: 16,
+      moveSpeed: 4.9,
+      attackSpeed: 1.25,
+      attackRange: 4.5,
+    },
+    skillIds: { basicAttack: 'ba_daitruc', passive: 'pas_daitruc', skill1: 's1_daitruc' },
+  },
+  char_daitien: {
+    id: 'char_daitien',
+    name: 'Đại Tiên',
+    role: 'SUPPORT',
+    roleLabelVi: 'Trợ thủ',
+    weapon: 'CALLIGRAPHY_SCROLL',
+    weaponLabelVi: 'Dải giấy văn tự cổ & Bút thư pháp',
+    bioVi:
+      'Đại Thiên Tự Quốc Tiên — bậc đại nho tối cao của Thiên Giới, nắm giữ Dải Giấy Văn Tự Cổ và Bút Thư Pháp Linh Khí. Ngài ban phúc cho đồng đội thi triển kỹ năng liên hoàn và tụ đủ Chữ Cổ để phóng xung kích hủy diệt.',
+    portraitUrl: '/assets/aistudio/image_f2d01a67.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 22%',
+    palette: {
+      primaryHex: 0x0d9488,
+      outfitHex: 0xf8fafc,
+      hairHex: 0xe2e8f0,
+      skinCss: '#f4dcc6',
+      eyeCss: '#0f766e',
+      lash: false,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('SUPPORT'),
+      def: 11,
+      mdef: 15,
+      moveSpeed: 5.0,
+      attackSpeed: 1.25,
+      attackRange: 6.5,
+    },
+    skillIds: { basicAttack: 'ba_daitien', passive: 'pas_daitien', skill1: 's1_daitien' },
+  },
 };
 
 export const MYSTIC_FOREST_HERO_IDS: ReadonlySet<string> = new Set([
@@ -1836,6 +2120,7 @@ export const MYSTIC_FOREST_HERO_IDS: ReadonlySet<string> = new Set([
   'char_dolia',
   'char_azuzu',
   'char_lunala',
+  'char_teannas',
 ]);
 
 export function isMysticForestHero(templateId: string): boolean {

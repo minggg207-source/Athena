@@ -49,6 +49,10 @@ import {
   buildDoliaChibiBody,
   buildAzuzuChibiBody,
   buildLunalaChibiBody,
+  buildTeannasChibiBody,
+  buildTienQuanChibiBody,
+  buildDaiTrucChibiBody,
+  buildDaiTienChibiBody,
 } from './chibiRosterBuilders';
 
 export interface StylizedChibiRigResult {
@@ -679,6 +683,46 @@ function getHeroMaterialConfig(templateId: string): {
         trimGoldHex: 0xe2e8f0,
         expression: 'serene',
       };
+    case 'char_teannas':
+      return {
+        outfitPrimaryHex: 0x166534,
+        outfitSecondaryHex: 0x34d399,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x34d399,
+        leatherHex: 0x7c6244,
+        trimGoldHex: 0xd9b362,
+        expression: 'serene',
+      };
+    case 'char_tienquan':
+      return {
+        outfitPrimaryHex: 0xf8fafc,
+        outfitSecondaryHex: 0x5eead4,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x38bdf8,
+        leatherHex: 0x4b3621,
+        trimGoldHex: 0xd9b362,
+        expression: 'cool',
+      };
+    case 'char_daitruc':
+      return {
+        outfitPrimaryHex: 0xeab308,
+        outfitSecondaryHex: 0xd97706,
+        whiteFabricHex: 0xf1f5f9,
+        accentColorHex: 0xf59e0b,
+        leatherHex: 0x452c1e,
+        trimGoldHex: 0xd9b362,
+        expression: 'serene',
+      };
+    case 'char_daitien':
+      return {
+        outfitPrimaryHex: 0xf8fafc,
+        outfitSecondaryHex: 0x0f766e,
+        whiteFabricHex: 0xf8fafc,
+        accentColorHex: 0x2dd4bf,
+        leatherHex: 0x3b2f26,
+        trimGoldHex: 0xd9b362,
+        expression: 'serene',
+      };
     default: // char_alan
       return {
         outfitPrimaryHex: 0x3b281d,
@@ -877,6 +921,18 @@ export function buildStylizedChibiHero(templateId: string): StylizedChibiRigResu
       break;
     case 'char_lunala':
       built = buildLunalaChibiBody(joints, mats);
+      break;
+    case 'char_teannas':
+      built = buildTeannasChibiBody(joints, mats);
+      break;
+    case 'char_tienquan':
+      built = buildTienQuanChibiBody(joints, mats);
+      break;
+    case 'char_daitruc':
+      built = buildDaiTrucChibiBody(joints, mats);
+      break;
+    case 'char_daitien':
+      built = buildDaiTienChibiBody(joints, mats);
       break;
     default:
       built = buildAlanChibiBody(joints, mats);

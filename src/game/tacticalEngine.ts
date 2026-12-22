@@ -155,6 +155,17 @@ function buildCombatHero(
     cuongChienTurns: 0,
     doliaForm: 'HUMAN',
     lunalaTurnCount: 0,
+    teannasStacks: 0,
+    tienquanGuardianSwords: 0,
+    tienquanAscensionTurns: 0,
+    tienquanBichNguyetActive: false,
+    tienquanHaiNhatActive: false,
+    tienquanSwordsTurns: 0,
+    tienquanSwordsTargetId: null,
+    buddhaSealStacks: 0,
+    buddhaSealSourceId: null,
+    daitienScriptStacks: 0,
+    daitienDoubleCastCharges: 0,
     badgeId,
     badgeUsed: false,
     badgeConsumed: false,
@@ -345,6 +356,17 @@ export class EclipseTacticalEngine {
     for (const h of this.heroes) {
       h.prayerTurnCount = 0;
       h.lunalaTurnCount = 0;
+      h.teannasStacks = 0;
+      h.tienquanGuardianSwords = 0;
+      h.tienquanAscensionTurns = 0;
+      h.tienquanBichNguyetActive = false;
+      h.tienquanHaiNhatActive = false;
+      h.tienquanSwordsTurns = 0;
+      h.tienquanSwordsTargetId = null;
+      h.buddhaSealStacks = 0;
+      h.buddhaSealSourceId = null;
+      h.daitienScriptStacks = 0;
+      h.daitienDoubleCastCharges = 0;
       if (h.state === 'Defeated') continue;
       if (h.templateId === 'char_angela') {
         this.createAngelaLightPath(h);
@@ -438,6 +460,17 @@ export class EclipseTacticalEngine {
       h.butterflyFirstStrikeDone = false;
       h.prayerTurnCount = 0;
       h.lunalaTurnCount = 0;
+      h.teannasStacks = 0;
+      h.tienquanGuardianSwords = 0;
+      h.tienquanAscensionTurns = 0;
+      h.tienquanBichNguyetActive = false;
+      h.tienquanHaiNhatActive = false;
+      h.tienquanSwordsTurns = 0;
+      h.tienquanSwordsTargetId = null;
+      h.buddhaSealStacks = 0;
+      h.buddhaSealSourceId = null;
+      h.daitienScriptStacks = 0;
+      h.daitienDoubleCastCharges = 0;
       h.badgeUsed = false;
       h.badgeConsumed = false;
       h.badgePermanentlyDisabled = false;
@@ -615,6 +648,9 @@ export class EclipseTacticalEngine {
     if (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE') {
       base = Math.max(1, base - 1);
     }
+    if (hero.templateId === 'char_tienquan' && (hero.tienquanAscensionTurns ?? 0) > 0) {
+      base += 2;
+    }
     const hasSlow = hero.statuses.some((s) => s.type === 'SLOW');
     return hasSlow ? Math.max(1, base - 1) : base;
   }
@@ -745,6 +781,26 @@ export class EclipseTacticalEngine {
       return 2;
     }
     if (hero.templateId === 'char_lunala') {
+      if (slot === 'BASIC') return 3;
+      if (slot === 'SKILL_1') return 4;
+      return 0;
+    }
+    if (hero.templateId === 'char_teannas') {
+      if (slot === 'BASIC') return (hero.teannasStacks ?? 0) >= 3 ? 10 : 4;
+      if (slot === 'SKILL_1') return (hero.teannasStacks ?? 0) >= 3 ? 10 : 5;
+      return 10;
+    }
+    if (hero.templateId === 'char_tienquan') {
+      if (slot === 'BASIC') return 2;
+      if (slot === 'SKILL_1') return 4;
+      return 10;
+    }
+    if (hero.templateId === 'char_daitruc') {
+      if (slot === 'BASIC') return 2;
+      if (slot === 'SKILL_1') return 3;
+      return 0;
+    }
+    if (hero.templateId === 'char_daitien') {
       if (slot === 'BASIC') return 3;
       if (slot === 'SKILL_1') return 4;
       return 0;
@@ -1146,6 +1202,7 @@ export class EclipseTacticalEngine {
         hero.templateId === 'char_sakura' ||
         hero.templateId === 'char_angela' ||
         hero.templateId === 'char_babara' ||
+        hero.templateId === 'char_daitien' ||
         (hero.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE'));
 
     if (!isSelfOrTeamSkill && tileDist > rangeTiles) {
@@ -1188,6 +1245,7 @@ export class EclipseTacticalEngine {
         durationSec: 0.65,
       });
     } else {
+      const hadDoubleCast = (hero.daitienDoubleCastCharges ?? 0) > 0;
       const sk = SKILL_DATABASE[def.skillIds.skill1];
       const info = this.castSkill1Tactical(hero, targetHero, aimCell);
       if (info.aborted) {
@@ -1195,7 +1253,20 @@ export class EclipseTacticalEngine {
         hero.state = 'Idle';
         return false;
       }
-      if ((hero.skill1CooldownTurns ?? 0) > 0) {
+      if (hadDoubleCast) {
+        hero.daitienDoubleCastCharges = Math.max(0, (hero.daitienDoubleCastCharges ?? 0) - 1);
+        hero.hasActedThisTurn = false;
+        hero.skill1CooldownTurns = 0;
+        this.freshSkill1CdHeroIds.delete(hero.id);
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: hero.id,
+          templateId: hero.templateId,
+          passiveKey: 'DAITIEN_DOUBLE_CAST_READY',
+          casterPos: { x: hero.x, y: 0, z: hero.z },
+          colorHex: 0xfde047,
+        });
+      } else if ((hero.skill1CooldownTurns ?? 0) > 0) {
         this.freshSkill1CdHeroIds.add(hero.id);
       } else {
         this.freshSkill1CdHeroIds.delete(hero.id);
@@ -1778,6 +1849,9 @@ export class EclipseTacticalEngine {
           current.cuongChienStacks = 0;
         }
       }
+      if ((current.tienquanAscensionTurns ?? 0) > 0) {
+        current.tienquanAscensionTurns = (current.tienquanAscensionTurns ?? 0) - 1;
+      }
       const expiredCages = current.statuses.filter(
         (s) => s.type === 'SHADOW_CAGE' && (s.remainingTurns ?? 1) - 1 <= 0
       );
@@ -1802,6 +1876,23 @@ export class EclipseTacticalEngine {
         });
         this.applyDamage(cageOwner, current, 1 * this.balance.scale.damagePerUnit, 'MAGIC', {
           isCageBacklash: true,
+        });
+      }
+      // Đại Trúc Ấn Phật Quang continuous DoT: 1 ST TRUE per stack at end of affected enemy's turn
+      const sealStacks = current.buddhaSealStacks ?? 0;
+      if (sealStacks > 0 && current.state !== 'Defeated') {
+        const sealOwner = this.heroes.find((h) => h.id === current.buddhaSealSourceId) ?? current;
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: sealOwner.id,
+          templateId: sealOwner.templateId,
+          passiveKey: 'DAITRUC_BUDDHA_SEAL_TICK',
+          casterPos: { x: sealOwner.x, y: 0, z: sealOwner.z },
+          targetPos: { x: current.x, y: 0, z: current.z },
+          colorHex: 0xf59e0b,
+        });
+        this.applyDamage(sealOwner, current, sealStacks * this.balance.scale.damagePerUnit, 'TRUE', {
+          isReflect: true,
         });
       }
     }
@@ -2354,6 +2445,11 @@ export class EclipseTacticalEngine {
         }
       }
 
+      // Tiên Quân Skill 1 follow-up: deployed Bích Nguyệt / Hải Nhật swords keep pursuing on turn start
+      if (best.templateId === 'char_tienquan') {
+        this.triggerTienQuanSwordPursuit(best);
+      }
+
       this.emit({ type: 'TURN_STARTED', heroId: best.id, roundNumber: this.roundNumber });
       return best;
     }
@@ -2444,8 +2540,122 @@ export class EclipseTacticalEngine {
     this.triggerBabaraHealingWave(babara, 3 * healU);
   }
 
+  private triggerTienQuanSwordPursuit(hero: CombatHero): void {
+    if (hero.templateId !== 'char_tienquan' || hero.state === 'Defeated') return;
+    if ((hero.tienquanSwordsTurns ?? 0) <= 0) return;
+    if (!hero.tienquanBichNguyetActive && !hero.tienquanHaiNhatActive) {
+      hero.tienquanSwordsTurns = 0;
+      return;
+    }
+
+    const dmgU = this.balance.scale.damagePerUnit;
+    let target = hero.tienquanSwordsTargetId
+      ? this.heroes.find((h) => h.id === hero.tienquanSwordsTargetId && h.teamId !== hero.teamId && h.state !== 'Defeated')
+      : undefined;
+    if (!target) {
+      target = this.heroes
+        .filter((h) => h.teamId !== hero.teamId && h.state !== 'Defeated')
+        .sort(
+          (a, b) =>
+            gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: a.gridRow, col: a.gridCol }) -
+            gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: b.gridRow, col: b.gridCol })
+        )[0];
+    }
+
+    if (target) {
+      hero.tienquanSwordsTargetId = target.id;
+      if (hero.tienquanBichNguyetActive && target.currentHp > 0) {
+        this.applyDamage(hero, target, 2 * dmgU, 'PHYSICAL', { bonusCritChance: 0.35 });
+      }
+      if (hero.tienquanHaiNhatActive && target.currentHp > 0) {
+        this.applyDamage(hero, target, 1 * dmgU, 'MAGIC');
+      }
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: hero.id,
+        templateId: hero.templateId,
+        passiveKey: 'TIENQUAN_SWORD_PURSUIT',
+        casterPos: { x: hero.x, y: 0, z: hero.z },
+        targetPos: { x: target.x, y: 0, z: target.z },
+        colorHex: 0x38bdf8,
+      });
+    }
+
+    hero.tienquanSwordsTurns = Math.max(0, (hero.tienquanSwordsTurns ?? 1) - 1);
+    if (hero.tienquanSwordsTurns <= 0) {
+      hero.tienquanBichNguyetActive = false;
+      hero.tienquanHaiNhatActive = false;
+      hero.tienquanSwordsTargetId = null;
+    }
+  }
+
+  private applyBuddhaSeal(source: CombatHero, target: CombatHero): void {
+    if (target.teamId === source.teamId || target.state === 'Defeated') return;
+    target.buddhaSealStacks = Math.min(5, (target.buddhaSealStacks ?? 0) + 1);
+    target.buddhaSealSourceId = source.id;
+  }
+
+  private fireTeannasPiercingHeart(hero: CombatHero, target: CombatHero | null, aim: GridCoord): void {
+    const dmgU = this.balance.scale.damagePerUnit;
+    hero.teannasStacks = 0;
+    const dest = target ? { row: target.gridRow, col: target.gridCol } : aim;
+    const dRow = dest.row - hero.gridRow;
+    const dCol = dest.col - hero.gridCol;
+    const dirLen = Math.hypot(dRow, dCol) || 1;
+    const ur = dRow / dirLen;
+    const uc = dCol / dirLen;
+    const maxLen = 10;
+
+    const hitSet = new Set<string>();
+    const victims: CombatHero[] = [];
+    for (const enemy of this.heroes) {
+      if (enemy.teamId === hero.teamId || enemy.state === 'Defeated') continue;
+      const inAoE = gridDistance(dest, { row: enemy.gridRow, col: enemy.gridCol }) <= 1;
+      const er = enemy.gridRow - hero.gridRow;
+      const ec = enemy.gridCol - hero.gridCol;
+      const proj = er * ur + ec * uc;
+      const perp = Math.abs(er * uc - ec * ur);
+      const inLine = proj >= 0 && proj <= maxLen + 0.5 && perp <= 1.2;
+      if ((target && enemy.id === target.id) || inAoE || inLine) {
+        if (!hitSet.has(enemy.id)) {
+          hitSet.add(enemy.id);
+          victims.push(enemy);
+        }
+      }
+    }
+
+    for (const victim of victims) {
+      this.applyDamage(hero, victim, 6 * dmgU, 'TRUE');
+      if (victim.currentHp > 0 && victim.state !== 'Defeated') {
+        this.applyStatus(victim, {
+          type: 'STUN',
+          remainingSec: 2,
+          remainingTurns: 1,
+          magnitude: 1,
+          sourceId: hero.id,
+        });
+        this.knockbackHeroAwayFrom(hero, victim);
+      }
+    }
+
+    const destWorld = target ? { x: target.x, y: 0, z: target.z } : gridToWorld(dest.row, dest.col);
+    this.emit({
+      type: 'PASSIVE_TRIGGERED',
+      heroId: hero.id,
+      templateId: hero.templateId,
+      passiveKey: 'TEANNAS_PIERCING_HEART',
+      casterPos: { x: hero.x, y: 0, z: hero.z },
+      targetPos: { x: destWorld.x, y: 0, z: destWorld.z },
+      colorHex: 0x34d399,
+    });
+  }
+
   private performBasicAttackTactical(hero: CombatHero, target: CombatHero): { vfxVariant?: string } {
     hero.basicHitCount += 1;
+    if (hero.templateId === 'char_teannas' && (hero.teannasStacks ?? 0) >= 3) {
+      this.fireTeannasPiercingHeart(hero, target, { row: target.gridRow, col: target.gridCol });
+      return { vfxVariant: 'TEANNAS_PIERCING_HEART' };
+    }
     const u = this.balance.scale.damagePerUnit;
     let dmg = 1 * u;
     const dmgType: DamageType =
@@ -2549,6 +2759,24 @@ export class EclipseTacticalEngine {
 
     if (hero.templateId === 'char_lunala') {
       vfxVariant = 'LUNALA_MOON_BOLT';
+    }
+
+    if (hero.templateId === 'char_teannas' && hero.state !== 'Defeated') {
+      hero.teannasStacks = Math.min(3, (hero.teannasStacks ?? 0) + 1);
+      vfxVariant = 'TEANNAS_BASIC_ARROW';
+    }
+
+    if (hero.templateId === 'char_tienquan') {
+      vfxVariant = 'TIENQUAN_DUAL_SLASH';
+    }
+
+    if (hero.templateId === 'char_daitruc') {
+      this.applyBuddhaSeal(hero, target);
+      vfxVariant = 'DAITRUC_PALM_STRIKE';
+    }
+
+    if (hero.templateId === 'char_daitien') {
+      vfxVariant = 'DAITIEN_INK_BOLT';
     }
 
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
@@ -3636,6 +3864,168 @@ export class EclipseTacticalEngine {
         vfxVariant = 'LUNALA_CRESCENT_MOON';
         break;
       }
+
+      case 'char_teannas': {
+        // Phát Bắn Sao Trời (2 ST PHYSICAL) — or if 3 stacks charged, unleashes Nhất Tiễn Xuyên Tâm!
+        hero.skill1CooldownTurns = cd;
+        if ((hero.teannasStacks ?? 0) >= 3) {
+          this.fireTeannasPiercingHeart(hero, target, aim);
+          const destWorld = target ? { x: target.x, z: target.z } : aimWorld;
+          vfxX = destWorld.x;
+          vfxZ = destWorld.z;
+          vfxRadius = 3.2;
+          vfxRange = 10 * this.map.tileSize;
+          isBeam = true;
+          vfxVariant = 'TEANNAS_PIERCING_HEART';
+        } else {
+          if (target && target.teamId !== hero.teamId && target.state !== 'Defeated') {
+            this.applyDamage(hero, target, 2 * dmgU, 'PHYSICAL');
+            vfxX = target.x;
+            vfxZ = target.z;
+          } else {
+            const firstHit = this.heroes.find(
+              (h) =>
+                h.teamId !== hero.teamId &&
+                h.state !== 'Defeated' &&
+                gridDistance(aim, { row: h.gridRow, col: h.gridCol }) <= 0
+            );
+            if (firstHit) {
+              this.applyDamage(hero, firstHit, 2 * dmgU, 'PHYSICAL');
+              vfxX = firstHit.x;
+              vfxZ = firstHit.z;
+            } else {
+              vfxX = aimWorld.x;
+              vfxZ = aimWorld.z;
+            }
+          }
+          hero.teannasStacks = Math.min(3, (hero.teannasStacks ?? 0) + 1);
+          vfxRadius = 1.6;
+          vfxVariant = 'TEANNAS_STARLIGHT_ARROW';
+        }
+        break;
+      }
+
+      case 'char_tienquan': {
+        // Nguyệt Nhật Song Kiếm: launches Bích Nguyệt (2 ST, 35% crit x2) & Hải Nhật (1 ST, returns to halve dmg)
+        hero.skill1CooldownTurns = cd;
+        const primary =
+          (target && target.teamId !== hero.teamId && target.state !== 'Defeated' ? target : null) ??
+          this.heroes
+            .filter(
+              (h) =>
+                h.teamId !== hero.teamId &&
+                h.state !== 'Defeated' &&
+                gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: h.gridRow, col: h.gridCol }) <=
+                  this.getHeroSkillRangeTiles(hero, 'SKILL_1')
+            )
+            .sort(
+              (a, b) =>
+                gridDistance(aim, { row: a.gridRow, col: a.gridCol }) -
+                gridDistance(aim, { row: b.gridRow, col: b.gridCol })
+            )[0] ??
+          null;
+
+        hero.tienquanBichNguyetActive = true;
+        hero.tienquanHaiNhatActive = true;
+        hero.tienquanSwordsTurns = 2;
+        hero.tienquanSwordsTargetId = primary?.id ?? null;
+
+        if (primary) {
+          this.applyDamage(hero, primary, 2 * dmgU, 'PHYSICAL', { bonusCritChance: 0.35 });
+          if (primary.currentHp > 0 && primary.state !== 'Defeated') {
+            this.applyDamage(hero, primary, 1 * dmgU, 'MAGIC');
+          }
+          vfxX = primary.x;
+          vfxZ = primary.z;
+        } else {
+          vfxX = aimWorld.x;
+          vfxZ = aimWorld.z;
+        }
+        vfxRadius = 2.0;
+        vfxVariant = 'TIENQUAN_TWIN_SWORDS';
+        break;
+      }
+
+      case 'char_daitruc': {
+        // Khai Quang Ấn: direct 2 ST MAGIC palm wave + engraves +1 tầng Ấn Phật Quang
+        hero.skill1CooldownTurns = cd;
+        const primary =
+          (target && target.teamId !== hero.teamId && target.state !== 'Defeated' ? target : null) ??
+          this.heroes
+            .filter(
+              (h) =>
+                h.teamId !== hero.teamId &&
+                h.state !== 'Defeated' &&
+                gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: h.gridRow, col: h.gridCol }) <=
+                  this.getHeroSkillRangeTiles(hero, 'SKILL_1')
+            )
+            .sort(
+              (a, b) =>
+                gridDistance(aim, { row: a.gridRow, col: a.gridCol }) -
+                gridDistance(aim, { row: b.gridRow, col: b.gridCol })
+            )[0] ??
+          null;
+
+        if (primary) {
+          this.applyDamage(hero, primary, 2 * dmgU, 'MAGIC');
+          this.applyBuddhaSeal(hero, primary);
+          vfxX = primary.x;
+          vfxZ = primary.z;
+        } else {
+          vfxX = aimWorld.x;
+          vfxZ = aimWorld.z;
+        }
+        vfxRadius = 1.8;
+        vfxVariant = 'DAITRUC_KHAI_QUANG_AN';
+        break;
+      }
+
+      case 'char_daitien': {
+        // Nét Cọ Ban Phúc: blesses ally (or self) for 2 consecutive Skill casts & builds Chữ Cổ stacks (3 -> 3 ST burst)
+        hero.skill1CooldownTurns = cd;
+        const blessed =
+          target &&
+          target.teamId === hero.teamId &&
+          target.state !== 'Defeated' &&
+          gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: target.gridRow, col: target.gridCol }) <=
+            this.getHeroSkillRangeTiles(hero, 'SKILL_1')
+            ? target
+            : hero;
+
+        blessed.daitienDoubleCastCharges = 1;
+        vfxX = blessed.x;
+        vfxZ = blessed.z;
+        vfxRadius = 1.6;
+        vfxVariant = 'DAITIEN_BLESSING';
+
+        hero.daitienScriptStacks = (hero.daitienScriptStacks ?? 0) + 1;
+        if (hero.daitienScriptStacks >= 3) {
+          hero.daitienScriptStacks = 0;
+          const burstTarget =
+            (target && target.teamId !== hero.teamId && target.state !== 'Defeated' ? target : null) ??
+            this.heroes
+              .filter((h) => h.teamId !== hero.teamId && h.state !== 'Defeated')
+              .sort(
+                (a, b) =>
+                  gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: a.gridRow, col: a.gridCol }) -
+                  gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: b.gridRow, col: b.gridCol })
+              )[0] ??
+            null;
+          if (burstTarget) {
+            this.emit({
+              type: 'PASSIVE_TRIGGERED',
+              heroId: hero.id,
+              templateId: hero.templateId,
+              passiveKey: 'DAITIEN_ANCIENT_SCRIPT_BURST',
+              casterPos: { x: hero.x, y: 0, z: hero.z },
+              targetPos: { x: burstTarget.x, y: 0, z: burstTarget.z },
+              colorHex: 0xfde047,
+            });
+            this.applyDamage(hero, burstTarget, 3 * dmgU, 'MAGIC');
+          }
+        }
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -3798,6 +4188,27 @@ export class EclipseTacticalEngine {
       }
     }
 
+    // Tiên Quân Hải Nhật return: halves incoming damage & recalls the golden sword back to its master
+    if (
+      target.templateId === 'char_tienquan' &&
+      !opts?.isReflect &&
+      target.tienquanHaiNhatActive &&
+      source.id !== target.id &&
+      finalDmg > 0
+    ) {
+      target.tienquanHaiNhatActive = false;
+      finalDmg = Math.max(1, Math.ceil(finalDmg / 2));
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: target.id,
+        templateId: target.templateId,
+        passiveKey: 'TIENQUAN_HAINHAT_RETURN',
+        casterPos: { x: target.x, y: 0, z: target.z },
+        targetPos: { x: source.x, y: 0, z: source.z },
+        colorHex: 0xfbbf24,
+      });
+    }
+
     let remaining = finalDmg;
     let blockedByShield = 0;
 
@@ -3852,7 +4263,9 @@ export class EclipseTacticalEngine {
       this.gainSpellStack(target, source);
     }
 
-    this.triggerOnHitPassives(source, target);
+    if (!opts?.isReflect) {
+      this.triggerOnHitPassives(source, target);
+    }
 
     // Cơ chế phá ngục — Quả Cầu Bóng Đêm: Kẻ địch bên trong tung chiêu > 2 ST sẽ phá vỡ ngục ngay lập tức nhưng chịu 2 ST phản phệ
     if (
@@ -3979,6 +4392,28 @@ export class EclipseTacticalEngine {
       gridDistance({ row: attacker.gridRow, col: attacker.gridCol }, { row: defender.gridRow, col: defender.gridCol }) <= 3
     ) {
       this.triggerMusaHarmonyPulse(defender, attacker);
+    }
+    if (
+      defender.templateId === 'char_tienquan' &&
+      attacker.id !== defender.id &&
+      attacker.teamId !== defender.teamId &&
+      (defender.tienquanGuardianSwords ?? 0) > 0 &&
+      attacker.state !== 'Defeated'
+    ) {
+      defender.tienquanGuardianSwords = Math.max(0, (defender.tienquanGuardianSwords ?? 0) - 1);
+      defender.tienquanAscensionTurns = Math.max(defender.tienquanAscensionTurns ?? 0, 2);
+      this.applyDamage(defender, attacker, 2 * this.balance.scale.damagePerUnit, 'PHYSICAL', {
+        isReflect: true,
+      });
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: defender.id,
+        templateId: defender.templateId,
+        passiveKey: 'TIENQUAN_GUARDIAN_COUNTER',
+        casterPos: { x: defender.x, y: 0, z: defender.z },
+        targetPos: { x: attacker.x, y: 0, z: attacker.z },
+        colorHex: 0xfde047,
+      });
     }
   }
 
@@ -4653,6 +5088,24 @@ export class EclipseTacticalEngine {
       });
     }
 
+    // Tiên Quân Nội tại — Kiếm Tiên Thủ Hộ: Chịu khống chế -> triệu hồi 3 Kiếm Tiên hộ thể + kích hoạt Phi Thăng Kiếm
+    if (
+      target.templateId === 'char_tienquan' &&
+      isNegativeCc &&
+      finalStatus.sourceId !== target.id
+    ) {
+      target.tienquanGuardianSwords = 3;
+      target.tienquanAscensionTurns = 2;
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: target.id,
+        templateId: target.templateId,
+        passiveKey: 'TIENQUAN_GUARDIAN_SUMMON',
+        casterPos: { x: target.x, y: 0, z: target.z },
+        colorHex: 0xfde047,
+      });
+    }
+
     // 11 Nhật Ký Ma Pháp: Chịu hiệu ứng bất lợi tích 1 tầng Thần Chú
     if (isArena && isNegativeCc && target.badgeId === 'badge_nhat_ky_ma_phap') {
       const attacker = this.heroes.find((h) => h.id === finalStatus.sourceId);
@@ -4823,6 +5276,27 @@ export class EclipseTacticalEngine {
           break;
         case 'char_lunala':
           raw = 1 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_teannas':
+          if ((source.teannasStacks ?? 0) >= 3) {
+            raw = 6 * dmgU;
+            damageType = 'TRUE';
+          } else {
+            raw = 2 * dmgU;
+            damageType = 'PHYSICAL';
+          }
+          break;
+        case 'char_tienquan':
+          raw = 3 * dmgU;
+          damageType = 'PHYSICAL';
+          break;
+        case 'char_daitruc':
+          raw = 2 * dmgU;
+          damageType = 'MAGIC';
+          break;
+        case 'char_daitien':
+          raw = (source.daitienScriptStacks ?? 0) >= 2 ? 3 * dmgU : 0;
           damageType = 'MAGIC';
           break;
         default:

@@ -5,8 +5,8 @@ import { HERO_LIST } from './characterDatabase';
 import { ALL_CHIBI_ANIMATION_STATES } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 
-test('All 28 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
-  assert.equal(HERO_LIST.length, 28);
+test('All 32 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
+  assert.equal(HERO_LIST.length, 32);
   for (const hero of HERO_LIST) {
     assert.equal(hasStylizedChibiUpgrade(hero.id), true, `${hero.id} should be upgraded`);
     const rig = buildStylizedChibiHero(hero.id);
@@ -124,6 +124,40 @@ test('All 28 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 Animat
         assert.ok(rig.bodyRoot.getObjectByName('lunala_rune_ring'), 'Lunala should expose moon rune ground circle');
         assert.ok(rig.joints.hairTail, 'Lunala should expose long silver hair tail joint');
         assert.ok(meshCount >= 45, `Lunala should have midnight gown, elf ears, crown, staff, mirror, shields & moon rune parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_teannas') {
+        assert.ok(rig.bodyRoot.getObjectByName('teannas_bow_pivot'), 'Teannas should expose Cung Thần bow pivot');
+        assert.ok(rig.bodyRoot.getObjectByName('teannas_aura_ring'), 'Teannas should expose orbiting emerald starlight aura ring');
+        assert.ok(rig.bodyRoot.getObjectByName('teannas_rune_ring'), 'Teannas should expose World-Tree rune ground ring');
+        assert.ok(rig.joints.wingL && rig.joints.wingR, 'Teannas should expose Spirit Queen translucent wings');
+        assert.ok(rig.joints.hairTail, 'Teannas should expose long silver hair tail joint');
+        assert.ok(meshCount >= 55, `Teannas should have royal emerald armor, antlers, wings, bow & rune parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_tienquan') {
+        assert.ok(rig.bodyRoot.getObjectByName('tienquan_bich_nguyet_sword'), 'Tiên Quân should expose Bích Nguyệt Kiếm');
+        assert.ok(rig.bodyRoot.getObjectByName('tienquan_hai_nhat_sword'), 'Tiên Quân should expose Hải Nhật Kiếm');
+        assert.ok(rig.bodyRoot.getObjectByName('tienquan_guardian_pivot'), 'Tiên Quân should expose 3 orbiting Kiếm Tiên Hộ Thể');
+        assert.ok(rig.bodyRoot.getObjectByName('tienquan_rune_ring'), 'Tiên Quân should expose celestial rune ground ring');
+        assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Tiên Quân should expose flowing robe mantle joints');
+        assert.ok(rig.joints.hairTail, 'Tiên Quân should expose long black hair tail joint');
+        assert.ok(meshCount >= 65, `Tiên Quân should have white-gold robe, crown, twin swords, 3 guardian swords & rune ring, got ${meshCount}`);
+      }
+      if (hero.id === 'char_daitruc') {
+        assert.ok(rig.bodyRoot.getObjectByName('daitruc_palm_ring'), 'Đại Trúc should expose golden Sanskrit palm mantra ring');
+        assert.ok(rig.bodyRoot.getObjectByName('daitruc_cymbals_pivot'), 'Đại Trúc should expose orbiting brass Trập Chầu cymbals');
+        assert.ok(rig.bodyRoot.getObjectByName('daitruc_rune_ring'), 'Đại Trúc should expose golden Lotus Mandala ground circle');
+        assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Đại Trúc should expose flowing monk robe flaps');
+        assert.ok(meshCount >= 55, `Đại Trúc should have muscular chest, saffron robe, prayer beads, palm ring, cymbals & lotus rune, got ${meshCount}`);
+      }
+      if (hero.id === 'char_daitien') {
+        assert.ok(rig.bodyRoot.getObjectByName('daitien_brush_pivot'), 'Đại Tiên should expose Bút Thư Pháp Linh Khí');
+        assert.ok(rig.bodyRoot.getObjectByName('daitien_scroll_pivot'), 'Đại Tiên should expose Dải Giấy Văn Tự Cổ');
+        assert.ok(rig.bodyRoot.getObjectByName('daitien_scripts_pivot'), 'Đại Tiên should expose 3 orbiting ancient script seals');
+        assert.ok(rig.bodyRoot.getObjectByName('daitien_inkstone_pivot'), 'Đại Tiên should expose floating Nghiên Mực Thiên Đạo');
+        assert.ok(rig.bodyRoot.getObjectByName('daitien_rune_ring'), 'Đại Tiên should expose celestial calligraphy rune ring');
+        assert.ok(rig.joints.cloakL && rig.joints.cloakR, 'Đại Tiên should expose flowing imperial scholar robe flaps');
+        assert.ok(rig.joints.hairTail, 'Đại Tiên should expose long silver hair tail joint');
+        assert.ok(meshCount >= 55, `Đại Tiên should have imperial white-gold robe, jade crown, goatee, brush, scroll, inkstone & script seals, got ${meshCount}`);
       }
     } finally {
       rig.dispose();

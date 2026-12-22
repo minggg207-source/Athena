@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Image as ImageIcon, Settings, Users, Volume2, VolumeX } from 'lucide-react';
+import { Bell, Image as ImageIcon, Music, Settings, Users, Volume2, VolumeX } from 'lucide-react';
 import { CHARACTER_DATABASE, HERO_LIST } from '../../game/characterDatabase';
 import { LOBBY_BACKGROUNDS } from '../../lobby/backgroundRegistry';
 import { computePlayerProgression, computeRankTier, type PlayerProfile } from '../../lobby/playerProfile';
@@ -13,6 +13,7 @@ export interface LobbyTopBarProps {
   onOpenSettings: () => void;
   onOpenNotifications: () => void;
   onOpenFriends: () => void;
+  onOpenMusic: () => void;
 }
 
 export const LobbyTopBar: React.FC<LobbyTopBarProps> = ({
@@ -24,6 +25,7 @@ export const LobbyTopBar: React.FC<LobbyTopBarProps> = ({
   onOpenSettings,
   onOpenNotifications,
   onOpenFriends,
+  onOpenMusic,
 }) => {
   const repHero = CHARACTER_DATABASE[profile.representativeHeroId] ?? HERO_LIST[0];
   const prog = computePlayerProgression(profile);
@@ -123,6 +125,18 @@ export const LobbyTopBar: React.FC<LobbyTopBarProps> = ({
           className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg border border-slate-600/80 bg-slate-950/88 px-2.5 text-slate-200 shadow hover:border-amber-400 hover:text-white transition-colors"
         >
           <Bell className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenMusic}
+          aria-label="Mở thư viện nhạc nền và chèn nhạc"
+          title="Nhạc nền & Chèn nhạc riêng"
+          data-testid="lobby-music-btn"
+          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-teal-500/60 bg-slate-950/88 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-teal-200 shadow hover:border-amber-400 hover:text-amber-200 transition-colors"
+        >
+          <Music className="h-4 w-4 text-teal-300 shrink-0" />
+          <span className="hidden sm:inline">Nhạc</span>
         </button>
 
         <button

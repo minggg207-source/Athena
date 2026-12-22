@@ -1020,6 +1020,7 @@ export class EclipseRenderer {
         rig.templateId === 'char_anna' ||
         (rig.templateId === 'char_dolia' && hero.doliaForm === 'MERMAID') ||
         rig.templateId === 'char_lunala' ||
+        rig.templateId === 'char_teannas' ||
         rig.templateId === 'char_musa' ||
         rig.templateId === 'char_captain' ||
         rig.templateId === 'char_koichi' ||
@@ -1195,6 +1196,8 @@ export class EclipseRenderer {
             rig.templateId === 'char_anna' ||
             (rig.templateId === 'char_dolia' && hero.doliaForm === 'MERMAID') ||
             rig.templateId === 'char_lunala' ||
+            rig.templateId === 'char_teannas' ||
+            rig.templateId === 'char_tienquan' ||
             (rig.templateId === 'char_mico' && hero.micoForm !== 'FOX');
           const isOmegaTurret = rig.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE';
           rig.bodyPivot.position.y = isFloatHero
@@ -1417,6 +1420,135 @@ export class EclipseRenderer {
         if (lRune) {
           lRune.rotation.z -= dtSec * 0.55;
         }
+      }
+
+      // T'eannas orbiting emerald starlight aura & World-Tree rune ring
+      if (rig.templateId === 'char_teannas') {
+        const tAura = rig.bodyPivot.getObjectByName('teannas_aura_ring');
+        const tRune = rig.bodyPivot.getObjectByName('teannas_rune_ring');
+        if (tAura) {
+          tAura.rotation.y += dtSec * 1.45;
+          tAura.rotation.z = Math.sin(this.animTime * 1.7 + phaseOffset) * 0.22;
+        }
+        if (tRune) {
+          tRune.rotation.z += dtSec * 0.45;
+        }
+      }
+
+      // Tiên Quân 3 orbiting golden Kiếm Tiên Hộ Thể & Celestial Rune Ring
+      if (rig.templateId === 'char_tienquan') {
+        const gPivot = rig.bodyPivot.getObjectByName('tienquan_guardian_pivot');
+        const cRune = rig.bodyPivot.getObjectByName('tienquan_rune_ring');
+        if (gPivot) {
+          const activeCount = hero.tienquanGuardianSwords ?? 0;
+          gPivot.rotation.y += dtSec * (activeCount > 0 ? 2.4 : 0.85);
+          gPivot.position.y = 1.08 + Math.sin(this.animTime * 2.4 + phaseOffset) * 0.08;
+          for (let i = 0; i < 3; i++) {
+            const sw = gPivot.getObjectByName(`tienquan_guardian_sword_${i}`);
+            if (sw) {
+              sw.visible = activeCount > 0 ? i < activeCount : true;
+              sw.scale.setScalar(activeCount > 0 ? 0.72 : 0.42);
+            }
+          }
+        }
+        if (cRune) {
+          cRune.rotation.z -= dtSec * 0.48;
+        }
+      }
+
+      // Đại Trúc orbiting brass Trập Chầu cymbals, palm mantra ring & golden Lotus Mandala
+      if (rig.templateId === 'char_daitruc') {
+        const cymbalsPivot = rig.bodyPivot.getObjectByName('daitruc_cymbals_pivot');
+        const palmRing = rig.bodyPivot.getObjectByName('daitruc_palm_ring');
+        const lotusRune = rig.bodyPivot.getObjectByName('daitruc_rune_ring');
+        if (cymbalsPivot) {
+          cymbalsPivot.rotation.y += dtSec * 1.55;
+          cymbalsPivot.position.y = 1.0 + Math.sin(this.animTime * 2.1 + phaseOffset) * 0.06;
+        }
+        if (palmRing) {
+          palmRing.rotation.z -= dtSec * 1.1;
+        }
+        if (lotusRune) {
+          lotusRune.rotation.z += dtSec * 0.36;
+        }
+      }
+
+      // Live golden Ấn Phật Quang halo on enemies marked by Đại Trúc
+      const sealStacks = hero.buddhaSealStacks ?? 0;
+      let buddhaHalo = rig.root.getObjectByName('daitruc_buddha_seal_halo') as THREE.Mesh | undefined;
+      if (sealStacks > 0) {
+        if (!buddhaHalo) {
+          buddhaHalo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.76, 0.048, 6, 20),
+            new THREE.MeshBasicMaterial({
+              color: 0xf59e0b,
+              transparent: true,
+              opacity: 0.85,
+              depthWrite: false,
+            })
+          );
+          buddhaHalo.name = 'daitruc_buddha_seal_halo';
+          buddhaHalo.rotation.x = Math.PI / 2;
+          buddhaHalo.position.y = 1.38;
+          rig.root.add(buddhaHalo);
+        }
+        buddhaHalo.visible = true;
+        buddhaHalo.rotation.z = this.animTime * (1.2 + sealStacks * 0.25);
+        buddhaHalo.scale.setScalar(0.92 + sealStacks * 0.06 + Math.sin(this.animTime * 3.2) * 0.04);
+      } else if (buddhaHalo) {
+        buddhaHalo.visible = false;
+      }
+
+      // Đại Tiên orbiting ancient script seals (brighter as Chữ Cổ builds 0→3), floating inkstone & rune ring
+      if (rig.templateId === 'char_daitien') {
+        const scriptPivot = rig.bodyPivot.getObjectByName('daitien_scripts_pivot');
+        const inkstone = rig.bodyPivot.getObjectByName('daitien_inkstone_pivot');
+        const runeRing = rig.bodyPivot.getObjectByName('daitien_rune_ring');
+        const stacks = hero.daitienScriptStacks ?? 0;
+        if (scriptPivot) {
+          scriptPivot.rotation.y += dtSec * (1.2 + stacks * 0.55);
+          scriptPivot.position.y = 1.02 + Math.sin(this.animTime * 2.1 + phaseOffset) * 0.06;
+          for (let i = 0; i < 3; i++) {
+            const seal = scriptPivot.getObjectByName(`daitien_script_seal_${i}`);
+            if (seal) {
+              seal.scale.setScalar(i < stacks ? 1.28 : 0.78);
+              seal.rotation.y -= dtSec * 1.8;
+            }
+          }
+        }
+        if (inkstone) {
+          inkstone.position.y = 0.72 + Math.sin(this.animTime * 1.9 + phaseOffset) * 0.07;
+          inkstone.rotation.y += dtSec * 0.5;
+        }
+        if (runeRing) {
+          runeRing.rotation.z -= dtSec * 0.34;
+        }
+      }
+
+      // Live jade-gold blessing halo on any hero carrying Nét Cọ Ban Phúc (×2 Skill)
+      const doubleCast = (hero.daitienDoubleCastCharges ?? 0) > 0;
+      let blessHalo = rig.root.getObjectByName('daitien_double_cast_halo') as THREE.Mesh | undefined;
+      if (doubleCast) {
+        if (!blessHalo) {
+          blessHalo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.8, 0.05, 6, 22),
+            new THREE.MeshBasicMaterial({
+              color: 0x2dd4bf,
+              transparent: true,
+              opacity: 0.88,
+              depthWrite: false,
+            })
+          );
+          blessHalo.name = 'daitien_double_cast_halo';
+          blessHalo.rotation.x = Math.PI / 2;
+          blessHalo.position.y = 1.18;
+          rig.root.add(blessHalo);
+        }
+        blessHalo.visible = true;
+        blessHalo.rotation.z = -this.animTime * 1.6;
+        blessHalo.scale.setScalar(0.95 + Math.sin(this.animTime * 3.5) * 0.06);
+      } else if (blessHalo) {
+        blessHalo.visible = false;
       }
 
       // Live golden time-reversal ×2 mark halo on enemies affected by Can Thiệp Thời Gian
@@ -3805,6 +3937,34 @@ export class EclipseRenderer {
         rig.legR.rotation.x = 0.1 - breath * 0.03;
         rig.armL.rotation.set(-0.52 + breath * 0.04, 0.18, -0.34);
         rig.armR.rotation.set(-0.82 - breath * 0.05, -0.26, 0.34);
+        break;
+      case 'char_teannas':
+        // Regal Spirit Queen drawing Cung Thần in serene hovering poise
+        rig.legL.rotation.x = -0.12 + breath * 0.025;
+        rig.legR.rotation.x = 0.16 - breath * 0.025;
+        rig.armL.rotation.set(-0.92 + breath * 0.03, 0.16, -0.24);
+        rig.armR.rotation.set(-0.78 - breath * 0.03, -0.24, 0.28);
+        break;
+      case 'char_tienquan':
+        // Sovereign celestial master poised with Bích Nguyệt (R) & Hải Nhật (L) swords
+        rig.legL.rotation.x = -0.14 + breath * 0.025;
+        rig.legR.rotation.x = 0.12 - breath * 0.025;
+        rig.armL.rotation.set(-0.42 + breath * 0.04, 0.24, -0.48);
+        rig.armR.rotation.set(-0.48 - breath * 0.04, -0.26, 0.46);
+        break;
+      case 'char_daitruc':
+        // Grounded Shaolin horse stance: right golden palm extended, left hand prayer seal
+        rig.legL.rotation.x = 0.24;
+        rig.legR.rotation.x = -0.22;
+        rig.armR.rotation.set(-1.32 + breath * 0.03, -0.14, 0.12);
+        rig.armL.rotation.set(-0.88 - breath * 0.03, 0.56, -0.2);
+        break;
+      case 'char_daitien':
+        // Great Celestial Minister poise: calligraphy brush poised (R) over ancient scroll (L)
+        rig.legL.rotation.x = -0.12 + breath * 0.025;
+        rig.legR.rotation.x = 0.1 - breath * 0.025;
+        rig.armL.rotation.set(-0.76 + breath * 0.03, 0.28, -0.24);
+        rig.armR.rotation.set(-0.88 - breath * 0.04, -0.32, 0.26);
         break;
       case 'char_olivia':
         // Agile medical dart blaster ready stance

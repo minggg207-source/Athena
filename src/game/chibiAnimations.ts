@@ -99,6 +99,8 @@ export function buildChibiAnimationClips(
     templateId === 'char_anna' ||
     templateId === 'char_dolia' ||
     templateId === 'char_lunala' ||
+    templateId === 'char_teannas' ||
+    templateId === 'char_tienquan' ||
     templateId === 'char_windy';
 
   const baseFloat = isFloater ? 0.14 : 0;
@@ -328,6 +330,58 @@ export function buildChibiAnimationClips(
           shinL: [0.26, 0, 0],
           legR: [0.1, -0.05, -0.04],
           shinR: [0.2, 0, 0],
+        };
+      case 'char_teannas':
+        // Regal spirit queen archer extending Cung Thần forward with left arm and drawing bowstring with right
+        return {
+          torso: [-0.03, -0.22, 0],
+          armL: [-1.18, 0.28, -0.12],
+          forearmL: [-0.18, 0, 0],
+          armR: [-1.05, -0.45, 0.24],
+          forearmR: [-1.18, 0, -0.18],
+          legL: [-0.16, 0.08, 0.04],
+          shinL: [0.28, 0, 0],
+          legR: [0.12, -0.06, -0.04],
+          shinR: [0.24, 0, 0],
+        };
+      case 'char_tienquan':
+        // Sovereign celestial master wielding twin swords Bích Nguyệt (R) & Hải Nhật (L)
+        return {
+          torso: [-0.03, 0.08, 0],
+          armL: [-0.42, 0.24, -0.48],
+          forearmL: [-0.34, 0, 0.14],
+          armR: [-0.48, -0.26, 0.46],
+          forearmR: [-0.36, 0, -0.12],
+          legL: [-0.14, 0.06, 0.05],
+          shinL: [0.22, 0, 0],
+          legR: [0.12, -0.06, -0.05],
+          shinR: [0.18, 0, 0],
+        };
+      case 'char_daitruc':
+        // Grounded Shaolin monk horse stance: right golden palm extended, left prayer hand
+        return {
+          torso: [0.04, 0.14, 0],
+          armL: [-0.72, 0.34, -0.26],
+          forearmL: [-1.18, 0, 0.24],
+          armR: [-1.22, -0.22, 0.18],
+          forearmR: [-0.18, 0, -0.06],
+          legL: [-0.28, 0.18, 0.14],
+          shinL: [0.42, 0, 0],
+          legR: [0.26, -0.18, -0.14],
+          shinR: [0.36, 0, 0],
+        };
+      case 'char_daitien':
+        // Serene hovering Great Celestial Minister holding calligraphy brush (R) over unrolled scroll (L)
+        return {
+          torso: [-0.02, 0.08, 0],
+          armL: [-0.76, 0.28, -0.24],
+          forearmL: [-0.54, 0, 0.14],
+          armR: [-0.88, -0.32, 0.26],
+          forearmR: [-0.62, 0, -0.16],
+          legL: [-0.12, 0.05, 0.04],
+          shinL: [0.22, 0, 0],
+          legR: [0.1, -0.05, -0.04],
+          shinR: [0.18, 0, 0],
         };
       case 'char_musa':
         return {

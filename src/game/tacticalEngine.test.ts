@@ -208,7 +208,7 @@ test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on reca
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -1192,7 +1192,7 @@ test('Raiven: 15 HP Fighter/Tank, Nhát Chém Phán Quyết (dash + 3 TRUE dmg p
 });
 
 test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE knockback/CC, and Defense Turret range + fortress soak', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_omega', 'char_ayumi', 'char_angela'],
@@ -1452,7 +1452,7 @@ test('Smart AI prioritizes lethal finish over healthy tank and performs support 
 });
 
 test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mưa Đạn Nhào Lộn 1->2->3->1 cycle + tumble evade', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_skai', 'char_ayumi', 'char_angela'],
@@ -1544,7 +1544,7 @@ test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mư
 });
 
 test('Upmax: 13 HP Marksman/Tech-Mage, Thiên Tài agile robot leap passive, and Công Nghệ Tân Tiến 2 ST turret + 1 ST personal shot', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_upmax', 'char_ayumi', 'char_angela'],
@@ -1751,7 +1751,7 @@ test('Skill Cooldown Balance: Skai Skill 1 is every turn (0 CD), former CD-2 ski
 });
 
 test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) + tumble evasion, and Súng Dây / Truy Kích grapple & lifesteal on kill', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_violet', 'char_ayumi', 'char_angela'],
@@ -1869,7 +1869,7 @@ test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) 
 });
 
 test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), and Thì Thầm Của Gió (push <=2 tiles, pull >=3 tiles + 1 ST MAGIC)', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_windy', 'char_ayumi', 'char_angela'],
@@ -1955,7 +1955,7 @@ test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), 
 });
 
 test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cước Liên Hoàn (3 ST AoE + STUN)', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_sakura', 'char_akachi', 'char_windy'],
@@ -2039,7 +2039,7 @@ test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cư�
 });
 
 test('Mị Cơ dual-form kit: Tinh Cầu Sương Mai pull+siphon+overflow shield, Cửu Vĩ Hóa Hình 3-cast transform, Hồ Ảnh Táp Kích dash+heal+slow', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_mico', 'char_akachi', 'char_windy'],
@@ -2279,7 +2279,7 @@ test('Fishal kit: Nương Hồn Thuật line AoE + Mắt Quạ mark, Chú Thuậ
 });
 
 test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cuồng Chiến CC berserk (+bonus ST, +2 Giáp ảo, -1 CC turn)', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   assert.equal(CHARACTER_DATABASE.char_taraa.weapon, 'WARHAMMER');
   assert.equal(CHARACTER_DATABASE.char_taraa.portraitUrl, '/assets/aistudio/image_3dc5ce43.png');
 
@@ -2413,7 +2413,7 @@ test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cu
 });
 
 test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE + heal, and Thanh Cao full-damage reflect', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   assert.equal(CHARACTER_DATABASE.char_payna.weapon, 'FOREST_STAFF');
   assert.equal(CHARACTER_DATABASE.char_payna.portraitUrl, '/assets/aistudio/image_d06ee323.png');
 
@@ -2528,7 +2528,7 @@ test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE
 });
 
 test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and Can Thiệp Thời Gian active rewind (full HP, cleanse, x2 dmg & +35% CC)', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   assert.equal(CHARACTER_DATABASE.char_anna.weapon, 'TIME_HOURGLASS');
   assert.equal(CHARACTER_DATABASE.char_anna.portraitUrl, '/assets/aistudio/image_bfc4320c.png');
 
@@ -2628,7 +2628,7 @@ test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and 
 });
 
 test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mermaid), and dual-form Mã Khởi Thủy Ca', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   assert.equal(CHARACTER_DATABASE.char_dolia.weapon, 'LOTUS_LANTERN');
   assert.equal(CHARACTER_DATABASE.char_dolia.portraitUrl, '/assets/aistudio/image_3698f240.png');
   assert.equal(CHARACTER_DATABASE.char_dolia.role, 'SUPPORT');
@@ -2740,7 +2740,7 @@ test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mer
 });
 
 test('Azuzu: 14 HP Spirit Fox Assassin, Bão Lá (2 ST launch + STUN + auto 1 ST boomerang follow-up), and Phi Đao Lá Cây (2 ST piercing line + return heal)', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   assert.equal(CHARACTER_DATABASE.char_azuzu.weapon, 'LEAF_BOOMERANG');
   assert.equal(CHARACTER_DATABASE.char_azuzu.portraitUrl, '/assets/aistudio/image_9c41e873.png');
   assert.equal(CHARACTER_DATABASE.char_azuzu.role, 'ASSASSIN');
@@ -2823,7 +2823,7 @@ test('Azuzu: 14 HP Spirit Fox Assassin, Bão Lá (2 ST launch + STUN + auto 1 ST
 });
 
 test('Lunala: 14 HP Moon Priestess, Ánh Trăng Chúc Phúc (permanent +2 forest shields & ×2 other-faction heal), and Vầng Trăng Sáng (1 ST up to 2 enemies)', () => {
-  assert.equal(HERO_LIST.length, 28);
+  assert.equal(HERO_LIST.length, 32);
   assert.equal(CHARACTER_DATABASE.char_lunala.weapon, 'MOON_STAFF');
   assert.equal(CHARACTER_DATABASE.char_lunala.portraitUrl, '/assets/aistudio/image_c083f5aa.png');
   assert.equal(CHARACTER_DATABASE.char_lunala.role, 'SUPPORT');
@@ -2926,6 +2926,462 @@ test('Lunala: 14 HP Moon Priestess, Ánh Trăng Chúc Phúc (permanent +2 forest
   assert.equal(otherAlly.currentHp - raivenHpBefore, 2, 'Raiven (other faction) receives ×2 heal (+1 -> +2 HP) from Lunala');
   assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'LUNALA_HEAL_BLESSING'));
 });
+
+test("T'eannas: 13 HP Marksman, Cung Thần, Phát Bắn Sao Trời (2 ST), and Nhất Tiễn Xuyên Tâm after 3 stacks (6 ST TRUE + STUN + knockback + AoE)", () => {
+  assert.equal(HERO_LIST.length, 32);
+  assert.equal(CHARACTER_DATABASE.char_teannas.weapon, 'DIVINE_BOW');
+  assert.equal(
+    CHARACTER_DATABASE.char_teannas.portraitUrl,
+    '/assets/aistudio/Gemini_Generated_Image_2gfn3n2gfn3n2gfn_49fc2c8d.png'
+  );
+  assert.equal(CHARACTER_DATABASE.char_teannas.role, 'MARKSMAN');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_teannas', 'char_lunala', 'char_payna'],
+    ['char_taraa', 'char_fishal', 'char_mico']
+  );
+  const teannas = heroes[0];
+  const lunala = heroes[1];
+  const primary = heroes[3]; // Taraa directly in line
+  const lineEnemy = heroes[4]; // Fishal behind primary on same line
+  const splashEnemy = heroes[5]; // Mico adjacent to primary (AoE radius 1)
+
+  assert.equal(teannas.maxHp, 13);
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.9,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  teannas.gridRow = 2;
+  teannas.gridCol = 1;
+  lunala.gridRow = 0;
+  lunala.gridCol = 0;
+
+  for (const e of [primary, lineEnemy, splashEnemy]) {
+    e.maxHp = 30;
+    e.currentHp = 30;
+    e.def = 100; // high def/mdef to prove TRUE damage ignores armor
+    e.mdef = 100;
+  }
+  primary.gridRow = 2;
+  primary.gridCol = 4; // dist 3 (within BASIC 4 & SKILL_1 5)
+  lineEnemy.gridRow = 2;
+  lineEnemy.gridCol = 6; // behind primary on the piercing line
+  splashEnemy.gridRow = 3;
+  splashEnemy.gridCol = 4; // adjacent to primary (AoE)
+
+  // Stack 1: BASIC attack
+  engine.activeHeroId = teannas.id;
+  teannas.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: primary.id,
+      aimCell: { row: primary.gridRow, col: primary.gridCol },
+    }),
+    true
+  );
+  assert.equal(teannas.teannasStacks, 1, '1st BASIC charges stack to 1');
+
+  // Stack 2: SKILL_1 (Phát Bắn Sao Trời, 2 ST PHYSICAL)
+  teannas.hasActedThisTurn = false;
+  teannas.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: primary.id,
+      aimCell: { row: primary.gridRow, col: primary.gridCol },
+    }),
+    true
+  );
+  assert.equal(teannas.teannasStacks, 2, 'SKILL_1 also charges stack to 2');
+
+  // Stack 3: BASIC attack -> ready for Nhất Tiễn Xuyên Tâm!
+  teannas.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: primary.id,
+      aimCell: { row: primary.gridRow, col: primary.gridCol },
+    }),
+    true
+  );
+  assert.equal(teannas.teannasStacks, 3, '3rd cast charges Nhất Tiễn Xuyên Tâm to ready (3/3)');
+
+  const pHpBefore = primary.currentHp;
+  const lHpBefore = lineEnemy.currentHp;
+  const sHpBefore = splashEnemy.currentHp;
+  const pColBefore = primary.gridCol;
+
+  // 4th cast: triggers Nhất Tiễn Xuyên Tâm (6 ST TRUE + STUN + knockback on line + AoE)
+  teannas.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: primary.id,
+      aimCell: { row: primary.gridRow, col: primary.gridCol },
+    }),
+    true
+  );
+  assert.equal(teannas.teannasStacks, 0, 'Stacks reset to 0 after firing Nhất Tiễn Xuyên Tâm');
+  assert.equal(pHpBefore - primary.currentHp, 6, 'Primary target takes exact 6 ST TRUE ignoring high def/mdef');
+  assert.equal(lHpBefore - lineEnemy.currentHp, 6, 'Piercing line enemy takes exact 6 ST TRUE');
+  assert.equal(sHpBefore - splashEnemy.currentHp, 6, 'AoE adjacent enemy takes exact 6 ST TRUE');
+  assert.ok(primary.statuses.some((s) => s.type === 'STUN'), 'Primary target is STUNned');
+  assert.ok(lineEnemy.statuses.some((s) => s.type === 'STUN'), 'Line enemy is STUNned');
+  assert.ok(splashEnemy.statuses.some((s) => s.type === 'STUN'), 'Splash enemy is STUNned');
+  assert.ok(primary.gridCol > pColBefore, 'Primary target is knocked back away from T\'eannas');
+  assert.ok(
+    events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'TEANNAS_PIERCING_HEART'),
+    'Emits TEANNAS_PIERCING_HEART passive event'
+  );
+
+  // Verify synergy with Lunala Mystic Forest faction (permanent +2 shield)
+  lunala.lunalaTurnCount = 1;
+  teannas.statuses = [];
+  for (const h of heroes) h.actionGauge = 0;
+  lunala.actionGauge = 200;
+  engine.endActiveTurn();
+  const teannasShield = teannas.statuses.find((s) => s.type === 'SHIELD');
+  assert.ok(
+    teannasShield && teannasShield.magnitude === 2 && (teannasShield.remainingTurns ?? 0) >= 999,
+    "T'eannas belongs to Mystic Forest and receives Lunala's permanent +2 shield"
+  );
+});
+
+test('Tiên Quân: 15 HP Fighter, Song kiếm Bích Nguyệt & Hải Nhật, Nguyệt Nhật Song Kiếm (2 ST 35% crit + 1 ST + recall halves dmg + pursuit), and Kiếm Tiên Thủ Hộ (CC -> 3 swords, Phi Thăng +2 move, 2 ST counter)', () => {
+  assert.equal(HERO_LIST.length, 32);
+  assert.equal(CHARACTER_DATABASE.char_tienquan.weapon, 'TWIN_CELESTIAL_SWORDS');
+  assert.equal(CHARACTER_DATABASE.char_tienquan.portraitUrl, '/assets/aistudio/image_90fc6065.png');
+  assert.equal(CHARACTER_DATABASE.char_tienquan.role, 'FIGHTER');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_tienquan', 'char_payna', 'char_lunala'],
+    ['char_taraa', 'char_teannas', 'char_fishal']
+  );
+  const tienquan = heroes[0];
+  const enemy = heroes[3]; // Taraa
+  const enemy2 = heroes[4]; // Teannas
+
+  assert.equal(tienquan.maxHp, 15);
+
+  // Use deterministic RNG = 0.2 (< 0.35 crit chance for Bích Nguyệt)
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.2,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  tienquan.gridRow = 2;
+  tienquan.gridCol = 2;
+  tienquan.def = 0;
+  tienquan.mdef = 0;
+  const baseMove = engine.getEffectiveMoveTiles(tienquan);
+
+  enemy.gridRow = 2;
+  enemy.gridCol = 4; // dist 2 (within SKILL_1 range 4)
+  enemy.def = 0;
+  enemy.mdef = 0;
+  enemy.maxHp = 30;
+  enemy.currentHp = 30;
+
+  enemy2.gridRow = 1;
+  enemy2.gridCol = 5;
+  enemy2.def = 0;
+  enemy2.mdef = 0;
+  enemy2.maxHp = 30;
+  enemy2.currentHp = 30;
+
+  // 1. Cast SKILL_1: Nguyệt Nhật Song Kiếm -> Bích Nguyệt crit (2*2=4 ST) + Hải Nhật (1 ST) = 5 ST total
+  engine.activeHeroId = tienquan.id;
+  tienquan.hasActedThisTurn = false;
+  tienquan.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy.currentHp, 25, 'Bích Nguyệt crit (4 ST) + Hải Nhật (1 ST) deal 5 ST total');
+  assert.equal(tienquan.tienquanBichNguyetActive, true);
+  assert.equal(tienquan.tienquanHaiNhatActive, true);
+  assert.equal(tienquan.tienquanSwordsTurns, 2);
+
+  // 2. Next turn start: both deployed swords automatically pursue & strike target again (4 + 1 = 5 ST)
+  for (const h of heroes) h.actionGauge = 0;
+  tienquan.actionGauge = 200;
+  engine.endActiveTurn();
+  assert.equal(enemy.currentHp, 20, 'Turn-start sword pursuit deals another 5 ST (25 -> 20)');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'TIENQUAN_SWORD_PURSUIT'));
+  assert.equal(tienquan.tienquanSwordsTurns, 1);
+
+  // 3. Enemy hits Tiên Quân with heavy 6 ST -> Hải Nhật immediately returns and halves damage (6 -> 3 ST)
+  const tqHpBefore = tienquan.currentHp;
+  engine.activeHeroId = enemy2.id;
+  enemy2.gridRow = 2;
+  enemy2.gridCol = 5;
+  enemy2.teannasStacks = 3; // 6 ST TRUE
+  enemy2.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: tienquan.id,
+      aimCell: { row: tienquan.gridRow, col: tienquan.gridCol },
+    }),
+    true
+  );
+  assert.equal(tqHpBefore - tienquan.currentHp, 3, 'Hải Nhật return halves 6 ST TRUE down to 3 ST');
+  assert.equal(tienquan.tienquanHaiNhatActive, false, 'Hải Nhật returns to master after blocking');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'TIENQUAN_HAINHAT_RETURN'));
+
+  // 4. Being hit by CC (STUN from T'eannas Nhất Tiễn Xuyên Tâm) summons 3 Kiếm Tiên hộ thể + Phi Thăng Kiếm (+2 move)
+  assert.equal(tienquan.tienquanGuardianSwords, 3, 'CC summons 3 Kiếm Tiên hộ thể');
+  assert.equal(tienquan.tienquanAscensionTurns, 2, 'CC activates Phi Thăng Kiếm for 2 turns');
+  assert.equal(engine.getEffectiveMoveTiles(tienquan), baseMove + 2, 'Phi Thăng Kiếm boosts move range by +2 tiles');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'TIENQUAN_GUARDIAN_SUMMON'));
+
+  // 5. Taking another enemy hit while guardian swords > 0 counters for 2 ST PHYSICAL and consumes 1 sword
+  const e2HpBefore = enemy2.currentHp;
+  enemy2.hasActedThisTurn = false;
+  enemy2.statuses = [];
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: tienquan.id,
+      aimCell: { row: tienquan.gridRow, col: tienquan.gridCol },
+    }),
+    true
+  );
+  assert.equal(tienquan.tienquanGuardianSwords, 2, 'One Kiếm Tiên sword launches back (3 -> 2)');
+  assert.equal(e2HpBefore - enemy2.currentHp, 2, 'Kiếm Tiên counter deals 2 ST PHYSICAL to attacker');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'TIENQUAN_GUARDIAN_COUNTER'));
+});
+
+test('Đại Trúc: 15 HP Fighter/Tank, Trập chầu / Chưởng lực, Thiếu Lâm Chưởng & Khai Quang Ấn stack Ấn Phật Quang, end-of-turn TRUE DoT bypasses armor', () => {
+  assert.equal(HERO_LIST.length, 32);
+  assert.equal(CHARACTER_DATABASE.char_daitruc.weapon, 'BUDDHA_CYMBALS');
+  assert.equal(CHARACTER_DATABASE.char_daitruc.portraitUrl, '/assets/aistudio/image_e95e46c3.png');
+  assert.equal(CHARACTER_DATABASE.char_daitruc.role, 'FIGHTER');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_daitruc', 'char_payna', 'char_windy'],
+    ['char_taraa', 'char_fishal', 'char_mico']
+  );
+  const daitruc = heroes[0];
+  const enemy = heroes[3];
+
+  assert.equal(daitruc.maxHp, 15);
+  assert.equal(daitruc.buddhaSealStacks, 0);
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  daitruc.gridRow = 0;
+  daitruc.gridCol = 2;
+  enemy.gridRow = 0;
+  enemy.gridCol = 4;
+  enemy.maxHp = 30;
+  enemy.currentHp = 30;
+  enemy.def = 0;
+  enemy.mdef = 0;
+  heroes[1].gridRow = 3;
+  heroes[1].gridCol = 0;
+  heroes[2].gridRow = 2;
+  heroes[2].gridCol = 0;
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+
+  // 1. Basic attack (Thiếu Lâm Chưởng): 1 ST PHYSICAL + 1 tầng Ấn Phật Quang
+  engine.activeHeroId = daitruc.id;
+  daitruc.hasActedThisTurn = false;
+  assert.equal(
+    engine.executeActiveAction('BASIC', {
+      targetHeroId: enemy.id,
+      aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy.currentHp, 29, 'Basic attack deals 1 ST PHYSICAL');
+  assert.equal(enemy.buddhaSealStacks, 1, 'Basic attack engraves 1 Ấn Phật Quang');
+  assert.equal(enemy.buddhaSealSourceId, daitruc.id);
+
+  // 2. Skill 1 (Khai Quang Ấn): 2 ST MAGIC + 1 tầng Ấn Phật Quang (total 2 stacks)
+  engine.activeHeroId = daitruc.id;
+  daitruc.hasActedThisTurn = false;
+  daitruc.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy.currentHp, 27, 'Khai Quang Ấn deals 2 ST MAGIC');
+  assert.equal(enemy.buddhaSealStacks, 2, 'Khai Quang Ấn engraves another Ấn Phật Quang (total 2)');
+
+  // 3. Give enemy huge armor & mdef -> end-of-turn Ấn Phật Quang still drains exact 2 ST TRUE continuously
+  enemy.def = 999;
+  enemy.mdef = 999;
+  engine.activeHeroId = enemy.id;
+  engine.endActiveTurn();
+  assert.equal(enemy.currentHp, 25, 'Turn 1 tick drains exact 2 ST TRUE bypassing armor');
+  assert.equal(enemy.buddhaSealStacks, 2, 'Ấn Phật Quang persists continuously');
+
+  engine.activeHeroId = enemy.id;
+  engine.endActiveTurn();
+  assert.equal(enemy.currentHp, 23, 'Turn 2 tick drains another 2 ST TRUE continuously');
+  assert.equal(
+    events.filter((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'DAITRUC_BUDDHA_SEAL_TICK').length,
+    2,
+    'Emits DAITRUC_BUDDHA_SEAL_TICK on each affected enemy turn end'
+  );
+});
+
+test('Đại Tiên: 14 HP Support, Calligraphy Scroll & Brush, Nét Cọ Ban Phúc enables 2 consecutive Skill casts, and Chữ Cổ fires 3 ST MAGIC burst on 3rd cast', () => {
+  assert.equal(HERO_LIST.length, 32);
+  assert.equal(CHARACTER_DATABASE.char_daitien.weapon, 'CALLIGRAPHY_SCROLL');
+  assert.equal(CHARACTER_DATABASE.char_daitien.portraitUrl, '/assets/aistudio/image_f2d01a67.png');
+  assert.equal(CHARACTER_DATABASE.char_daitien.role, 'SUPPORT');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_daitien', 'char_daitruc', 'char_windy'],
+    ['char_taraa', 'char_fishal', 'char_mico']
+  );
+  const daitien = heroes[0];
+  const ally = heroes[1];
+  const enemy = heroes[3];
+
+  assert.equal(daitien.maxHp, 14);
+  assert.equal(daitien.daitienScriptStacks, 0);
+  assert.equal(ally.daitienDoubleCastCharges, 0);
+
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.99,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  daitien.gridRow = 0;
+  daitien.gridCol = 1;
+  ally.gridRow = 0;
+  ally.gridCol = 2;
+  enemy.gridRow = 0;
+  enemy.gridCol = 4;
+  enemy.maxHp = 30;
+  enemy.currentHp = 30;
+  enemy.def = 0;
+  enemy.mdef = 0;
+  heroes[2].gridRow = 3;
+  heroes[2].gridCol = 0;
+  heroes[4].gridRow = 3;
+  heroes[4].gridCol = 9;
+  heroes[5].gridRow = 2;
+  heroes[5].gridCol = 9;
+
+  // 1. Cast #1: Nét Cọ Ban Phúc on ally (Đại Trúc) -> grants double-cast charge & +1 Chữ Cổ stack
+  engine.activeHeroId = daitien.id;
+  daitien.hasActedThisTurn = false;
+  daitien.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: ally.id,
+      aimCell: { row: ally.gridRow, col: ally.gridCol },
+    }),
+    true
+  );
+  assert.equal(ally.daitienDoubleCastCharges, 1, 'Blessing grants ally 1 extra consecutive Skill cast');
+  assert.equal(daitien.daitienScriptStacks, 1, 'First cast builds Chữ Cổ to 1/3');
+
+  // 2. Ally casts Khai Quang Ấn TWICE consecutively!
+  engine.activeHeroId = ally.id;
+  ally.hasActedThisTurn = false;
+  ally.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy.currentHp, 28, '1st Khai Quang Ấn deals 2 ST MAGIC');
+  assert.equal(ally.daitienDoubleCastCharges, 0, 'Blessing charge consumed on 1st cast');
+  assert.equal(ally.hasActedThisTurn, false, 'Ally can immediately cast Skill a 2nd time');
+  assert.equal(ally.skill1CooldownTurns, 0, 'Ally Skill cooldown cleared for 2nd consecutive cast');
+
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy.id,
+      aimCell: { row: enemy.gridRow, col: enemy.gridCol },
+    }),
+    true
+  );
+  assert.equal(enemy.currentHp, 26, '2nd consecutive Khai Quang Ấn deals another 2 ST MAGIC (total 4)');
+  assert.equal(ally.hasActedThisTurn, true, '2nd cast ends action normally');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'DAITIEN_DOUBLE_CAST_READY'));
+
+  // 3. Đại Tiên casts #2 -> 2/3 stacks, no burst yet
+  engine.activeHeroId = daitien.id;
+  daitien.hasActedThisTurn = false;
+  daitien.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: daitien.id,
+      aimCell: { row: daitien.gridRow, col: daitien.gridCol },
+    }),
+    true
+  );
+  assert.equal(daitien.daitienScriptStacks, 2, 'Second cast builds Chữ Cổ to 2/3');
+  assert.equal(enemy.currentHp, 26, 'No burst before 3 stacks');
+
+  // 4. Đại Tiên casts #3 -> hits 3/3 -> resets to 0 & unleashes 3 ST MAGIC Chữ Cổ shockwave!
+  daitien.hasActedThisTurn = false;
+  daitien.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: daitien.id,
+      aimCell: { row: daitien.gridRow, col: daitien.gridCol },
+    }),
+    true
+  );
+  assert.equal(daitien.daitienScriptStacks, 0, 'Chữ Cổ resets to 0 after unleashing burst');
+  assert.equal(enemy.currentHp, 23, 'Chữ Cổ unleashes exact 3 ST MAGIC shockwave on enemy');
+  assert.ok(
+    events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'DAITIEN_ANCIENT_SCRIPT_BURST'),
+    'Emits DAITIEN_ANCIENT_SCRIPT_BURST passive event'
+  );
+});
+
+
 
 
 

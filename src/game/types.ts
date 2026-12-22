@@ -78,7 +78,11 @@ export type WeaponVisualType =
   | 'TIME_HOURGLASS'
   | 'LOTUS_LANTERN'
   | 'LEAF_BOOMERANG'
-  | 'MOON_STAFF';
+  | 'MOON_STAFF'
+  | 'DIVINE_BOW'
+  | 'TWIN_CELESTIAL_SWORDS'
+  | 'BUDDHA_CYMBALS'
+  | 'CALLIGRAPHY_SCROLL';
 
 export interface SkillDefinition {
   id: string;
@@ -324,6 +328,17 @@ export interface CombatHero {
   cuongChienTurns?: number;
   doliaForm?: 'HUMAN' | 'MERMAID';
   lunalaTurnCount?: number;
+  teannasStacks?: number;
+  tienquanGuardianSwords?: number;
+  tienquanAscensionTurns?: number;
+  tienquanBichNguyetActive?: boolean;
+  tienquanHaiNhatActive?: boolean;
+  tienquanSwordsTurns?: number;
+  tienquanSwordsTargetId?: string | null;
+  buddhaSealStacks?: number;
+  buddhaSealSourceId?: string | null;
+  daitienScriptStacks?: number;
+  daitienDoubleCastCharges?: number;
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;

@@ -1,6 +1,7 @@
 export class EclipseAudioEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
+  private sfxVolume = 0.85;
 
   public isMuted(): boolean {
     return this.muted;
@@ -15,8 +16,16 @@ export class EclipseAudioEngine {
     return this.muted;
   }
 
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public setSfxVolume(vol: number): void {
+    this.sfxVolume = Math.max(0, Math.min(1, vol));
+  }
+
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (this.muted || this.sfxVolume <= 0 || typeof window === 'undefined') return null;
     if (!this.ctx) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
@@ -43,6 +52,7 @@ export class EclipseAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
+    const scaledPeak = Math.max(0.0002, gainPeak * this.sfxVolume);
     const now = ctx.currentTime + delaySec;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -51,7 +61,7 @@ export class EclipseAudioEngine {
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + durationSec);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.linearRampToValueAtTime(scaledPeak, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
     osc.connect(gain);
