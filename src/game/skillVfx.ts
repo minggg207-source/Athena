@@ -625,6 +625,12 @@ export class SkillVfxManager {
       return;
     }
 
+    // Lunala Basic Attack (Tia Nguyệt Quang): silver crescent moonlight bolt
+    if (templateId === 'char_lunala') {
+      this.spawnLunalaBasicBoltVfx(casterPos, targetPos);
+      return;
+    }
+
     const isMelee =
       templateId === 'char_akachi' ||
       templateId === 'char_alan' ||
@@ -834,6 +840,9 @@ export class SkillVfxManager {
         return;
       case 'char_azuzu':
         this.spawnAzuzuBoomerangLineVfx(casterPos, targetPos);
+        return;
+      case 'char_lunala':
+        this.spawnLunalaCrescentMoonVfx(casterPos, targetPos, params.secondaryPos);
         return;
       default: {
         // Fallback radial burst
@@ -1206,6 +1215,16 @@ export class SkillVfxManager {
 
     if (passiveKey === 'AZUZU_BOOMERANG_FOLLOWUP') {
       this.spawnAzuzuBasicBoomerangVfx(casterPos, targetPos ?? casterPos);
+      return;
+    }
+
+    if (passiveKey === 'LUNALA_FOREST_SHIELD') {
+      this.spawnLunalaForestShieldVfx(targetPos ?? casterPos);
+      return;
+    }
+
+    if (passiveKey === 'LUNALA_HEAL_BLESSING') {
+      this.spawnHealCrossesVfx(targetPos ?? casterPos, 0xc4b5fd, 6);
       return;
     }
 
@@ -6765,5 +6784,122 @@ export class SkillVfxManager {
     );
     this.spawnAzuzuLeafBurst(to, 16, 3.1, 0.75);
     void from;
+  }
+
+  // === 28. LUNALA: Quyền Trượng Ánh Trăng & Vầng Trăng Sáng VFX ===
+  private spawnLunalaBasicBoltVfx(from: Vec3, to: Vec3): void {
+    const grp = new THREE.Group();
+    const moonMat = new THREE.MeshBasicMaterial({ color: 0xe0e7ff, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+    const bolt = new THREE.Group();
+    const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 6, 16, Math.PI * 1.4), moonMat);
+    crescent.rotation.z = Math.PI * 0.75;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), glowMat);
+    bolt.add(crescent, core);
+    bolt.position.set(from.x, 1.15, from.z);
+    grp.add(bolt);
+
+    this.pushVfx(
+      0.38,
+      (t, dt) => {
+        bolt.position.set(
+          THREE.MathUtils.lerp(from.x, to.x, t),
+          1.15 + Math.sin(t * Math.PI) * 0.25,
+          THREE.MathUtils.lerp(from.z, to.z, t)
+        );
+        bolt.rotation.y += dt * 10;
+        const fade = t > 0.75 ? (1 - t) / 0.25 : 1;
+        moonMat.opacity = 0.96 * fade;
+        glowMat.opacity = 0.82 * fade;
+      },
+      grp
+    );
+  }
+
+  private spawnLunalaCrescentMoonVfx(from: Vec3, primaryPos: Vec3, secondaryPos?: Vec3): void {
+    const grp = new THREE.Group();
+    const moonMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+
+    const moonOrigin = { x: from.x, y: 2.35, z: from.z };
+    const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.14, 10, 28, Math.PI * 1.45), moonMat);
+    crescent.position.set(moonOrigin.x, moonOrigin.y, moonOrigin.z);
+    crescent.rotation.set(0.25, Math.atan2(primaryPos.x - from.x, primaryPos.z - from.z), Math.PI * 0.75);
+    grp.add(crescent);
+
+    const targets = secondaryPos ? [primaryPos, secondaryPos] : [primaryPos];
+    const beams: THREE.Mesh[] = [];
+    const impacts: THREE.Mesh[] = [];
+    for (const tp of targets) {
+      const start = new THREE.Vector3(moonOrigin.x, moonOrigin.y, moonOrigin.z);
+      const end = new THREE.Vector3(tp.x, 1.0, tp.z);
+      const len = Math.max(0.5, start.distanceTo(end));
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, len, 10, 1, true), beamMat);
+      beam.position.copy(start).lerp(end, 0.5);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
+      grp.add(beam);
+      beams.push(beam);
+
+      const imp = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.78, 22), ringMat);
+      imp.rotation.x = -Math.PI / 2;
+      imp.position.set(tp.x, 0.12, tp.z);
+      grp.add(imp);
+      impacts.push(imp);
+    }
+
+    this.pushVfx(
+      0.82,
+      (t) => {
+        const fade = t < 0.55 ? 1 : (1 - t) / 0.45;
+        crescent.scale.setScalar(0.65 + Math.sin(t * Math.PI) * 0.55);
+        moonMat.opacity = 0.96 * fade;
+        beamMat.opacity = 0.86 * (t < 0.25 ? t / 0.25 : fade);
+        ringMat.opacity = 0.85 * fade;
+        for (const imp of impacts) {
+          imp.scale.setScalar(0.7 + t * 1.9);
+        }
+        for (const b of beams) {
+          b.scale.set(0.6 + fade * 0.6, 1, 0.6 + fade * 0.6);
+        }
+      },
+      grp
+    );
+  }
+
+  private spawnLunalaForestShieldVfx(pos: Vec3): void {
+    const grp = new THREE.Group();
+    const hexMat = new THREE.MeshBasicMaterial({
+      color: 0xbfdbfe,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.5, 6, 1, true), hexMat);
+    hex.position.set(pos.x, 0.95, pos.z);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.95, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, 0.14, pos.z);
+    grp.add(hex, ring);
+    this.pushVfx(
+      0.78,
+      (t, dt) => {
+        const fade = 1 - t;
+        hex.rotation.y += dt * 3.0;
+        hex.scale.setScalar(0.85 + t * 0.45);
+        ring.scale.setScalar(0.8 + t * 1.5);
+        hexMat.opacity = 0.78 * fade;
+        ringMat.opacity = 0.92 * fade;
+      },
+      grp
+    );
   }
 }

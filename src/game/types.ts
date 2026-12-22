@@ -77,7 +77,8 @@ export type WeaponVisualType =
   | 'FOREST_STAFF'
   | 'TIME_HOURGLASS'
   | 'LOTUS_LANTERN'
-  | 'LEAF_BOOMERANG';
+  | 'LEAF_BOOMERANG'
+  | 'MOON_STAFF';
 
 export interface SkillDefinition {
   id: string;
@@ -322,6 +323,7 @@ export interface CombatHero {
   cuongChienStacks?: number;
   cuongChienTurns?: number;
   doliaForm?: 'HUMAN' | 'MERMAID';
+  lunalaTurnCount?: number;
 
   // Arena-only Badge (max 1 per hero, disabled in STORY)
   badgeId: ArenaBadgeId | null;

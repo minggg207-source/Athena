@@ -1095,6 +1095,46 @@ export const SKILL_DATABASE: Record<string, SkillDefinition> = {
     description:
       'Ném Boomerang Lá Cây Thế Giới xuyên đường bay gây 2 ST vật lý lên toàn bộ kẻ địch trúng phải, rồi quay ngược về tay giúp Azuzu hồi +1 HP.',
   },
+
+  // === 28. LUNALA (MOON PRIESTESS OF THE MYSTIC FOREST) ===
+  ba_lunala: {
+    id: 'ba_lunala',
+    name: 'Tia Nguyệt Quang',
+    slot: 'BASIC_ATTACK',
+    damageType: 'MAGIC',
+    baseDamageUnits: 1,
+    rangeMeters: 6.2,
+    castTimeSec: 0.24,
+    cooldownSec: 0,
+    description: 'Vung Quyền Trượng Ánh Trăng phóng tia ánh sáng bạc tầm xa gây 1 ST phép.',
+  },
+  pas_lunala: {
+    id: 'pas_lunala',
+    name: 'Ánh Trăng Chúc Phúc',
+    slot: 'PASSIVE',
+    damageType: 'NONE',
+    baseDamageUnits: 0,
+    baseShieldUnits: 2,
+    rangeMeters: 0,
+    castTimeSec: 0,
+    cooldownSec: 0,
+    description:
+      'Tự động phân hóa theo nguồn gốc đồng đội: Đồng đội Khu Rừng Bí Ẩn định kỳ (mỗi 2 lượt của Lunala) nhận 2 lá chắn tồn tại vĩnh viễn cho tới khi bị phá vỡ. Đồng đội thuộc phe phái khác được nhân đôi (×2) lượng hồi phục sinh lực nhận vào.',
+  },
+  s1_lunala: {
+    id: 's1_lunala',
+    name: 'Vầng Trăng Sáng',
+    slot: 'SKILL_1',
+    damageType: 'MAGIC',
+    baseDamageUnits: 1,
+    rangeMeters: 8.5,
+    aoeRadiusMeters: 3.4,
+    castTimeSec: 0.42,
+    cooldownSec: 5.5,
+    cooldownTurns: 1,
+    description:
+      'Dùng quyền trượng vẽ nên một vầng trăng khuyết trên không trung, phóng ánh sáng gây 1 ST phép lên tối đa 2 kẻ địch trong tầm.',
+  },
 };
 
 export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
@@ -1757,6 +1797,49 @@ export const CHARACTER_DATABASE: Record<string, CharacterDefinition> = {
     },
     skillIds: { basicAttack: 'ba_azuzu', passive: 'pas_azuzu', skill1: 's1_azuzu' },
   },
+  char_lunala: {
+    id: 'char_lunala',
+    name: 'Lunala',
+    role: 'SUPPORT',
+    roleLabelVi: 'Trợ thủ / Tư Tế Ánh Trăng',
+    weapon: 'MOON_STAFF',
+    weaponLabelVi: 'Quyền Trượng Ánh Trăng',
+    bioVi:
+      'Nữ tư tế 20 tuổi của bộ tộc cổ xưa bên trong Khu Rừng Bí Ẩn — dùng Quyền Trượng Ánh Trăng và Gương Bạc Nguyệt Ảnh ban lá chắn vĩnh viễn cho đồng đội cùng phe rừng rậm hoặc nhân đôi hồi phục cho các phe phái khác.',
+    portraitUrl: '/assets/aistudio/image_c083f5aa.png',
+    portraitBgLight: true,
+    portraitThumbPos: '50% 24%',
+    palette: {
+      primaryHex: 0xc4b5fd,
+      outfitHex: 0x1e293b,
+      hairHex: 0xe2e8f0,
+      skinCss: '#fcf0ed',
+      eyeCss: '#7c3aed',
+      lash: true,
+      cat: false,
+    },
+    baseStats: {
+      hpUnits: getBaseHpByRole('SUPPORT'),
+      def: 13,
+      mdef: 22,
+      moveSpeed: 4.8,
+      attackSpeed: 1.2,
+      attackRange: 6.2,
+    },
+    skillIds: { basicAttack: 'ba_lunala', passive: 'pas_lunala', skill1: 's1_lunala' },
+  },
 };
+
+export const MYSTIC_FOREST_HERO_IDS: ReadonlySet<string> = new Set([
+  'char_payna',
+  'char_anna',
+  'char_dolia',
+  'char_azuzu',
+  'char_lunala',
+]);
+
+export function isMysticForestHero(templateId: string): boolean {
+  return MYSTIC_FOREST_HERO_IDS.has(templateId);
+}
 
 export const HERO_LIST: CharacterDefinition[] = Object.values(CHARACTER_DATABASE);

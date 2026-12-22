@@ -98,6 +98,7 @@ export function buildChibiAnimationClips(
     templateId === 'char_fishal' ||
     templateId === 'char_anna' ||
     templateId === 'char_dolia' ||
+    templateId === 'char_lunala' ||
     templateId === 'char_windy';
 
   const baseFloat = isFloater ? 0.14 : 0;
@@ -314,6 +315,19 @@ export function buildChibiAnimationClips(
           shinL: [0.52, 0, 0],
           legR: [0.24, -0.12, -0.06],
           shinR: [0.28, 0, 0],
+        };
+      case 'char_lunala':
+        // Serene hovering moon priestess holding Quyền Trượng Ánh Trăng in left hand & Gương Bạc in right
+        return {
+          torso: [-0.04, 0.12, 0],
+          armL: [-0.52, 0.18, -0.34],
+          forearmL: [-0.62, 0, 0.12],
+          armR: [-0.82, -0.26, 0.34],
+          forearmR: [-0.68, 0, -0.16],
+          legL: [-0.14, 0.06, 0.04],
+          shinL: [0.26, 0, 0],
+          legR: [0.1, -0.05, -0.04],
+          shinR: [0.2, 0, 0],
         };
       case 'char_musa':
         return {

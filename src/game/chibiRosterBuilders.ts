@@ -6732,6 +6732,355 @@ export function buildAzuzuChibiBody(
   return { headMesh: faceMesh };
 }
 
+// === 28. LUNALA (MOON PRIESTESS OF THE MYSTIC FOREST) ===
+function createLunalaMoonRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 124);
+  grad.addColorStop(0, 'rgba(226, 232, 240, 0.28)');
+  grad.addColorStop(0.55, 'rgba(129, 140, 248, 0.16)');
+  grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.92)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 88, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner 8-pointed star geometry
+  ctx.strokeStyle = 'rgba(203, 213, 225, 0.55)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 8; i++) {
+    const a1 = (i / 8) * Math.PI * 2;
+    const a2 = ((i + 3) / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a1) * 86, cy + Math.sin(a1) * 86);
+    ctx.lineTo(cx + Math.cos(a2) * 86, cy + Math.sin(a2) * 86);
+    ctx.stroke();
+  }
+
+  // Crescent accents at cardinal points
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.95)';
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const mx = cx + Math.cos(a) * 98;
+    const my = cy + Math.sin(a) * 98;
+    ctx.beginPath();
+    ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLunalaMoonStaff(
+  silverMat: THREE.Material,
+  glowMat: THREE.Material,
+  crystalMat: THREE.Material
+): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'lunala_staff_pivot';
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 1.85, 10), silverMat);
+  shaft.position.y = 0.28;
+  const bottomTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 6), silverMat);
+  bottomTip.rotation.x = Math.PI;
+  bottomTip.position.y = -0.68;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.016, 6, 14), silverMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 1.12;
+
+  // Crescent moon head
+  const crescent = new THREE.Mesh(
+    new THREE.TorusGeometry(0.18, 0.036, 10, 24, Math.PI * 1.48),
+    silverMat
+  );
+  crescent.position.set(0, 1.32, 0);
+  crescent.rotation.z = Math.PI * 0.72;
+  const crescentHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.205, 0.014, 6, 24, Math.PI * 1.48),
+    glowMat
+  );
+  crescentHalo.position.set(0, 1.32, 0);
+  crescentHalo.rotation.z = Math.PI * 0.72;
+
+  const starCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), crystalMat);
+  starCore.position.set(0.04, 1.33, 0);
+  grp.add(shaft, bottomTip, collar, crescent, crescentHalo, starCore);
+  return grp;
+}
+
+function createLunalaSilverMirror(
+  silverMat: THREE.Material,
+  glassMat: THREE.Material
+): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'lunala_mirror_pivot';
+
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.22, 8), silverMat);
+  handle.position.y = -0.14;
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 8, 22), silverMat);
+  frame.scale.set(0.84, 1.15, 1.0);
+  frame.position.y = 0.1;
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.135, 22), glassMat);
+  glass.scale.set(0.84, 1.15, 1.0);
+  glass.position.set(0, 0.1, 0.008);
+  const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), silverMat);
+  crown.position.set(0, 0.27, 0);
+  grp.add(handle, frame, glass, crown);
+  return grp;
+}
+
+export function buildLunalaChibiBody(
+  joints: ChibiArticulatedJoints,
+  mats: ChibiMaterialSet
+): { headMesh: THREE.Mesh } {
+  const { pelvis, torso, headPivot, armL, forearmL, armR, forearmR, legL, shinL, legR, shinR } = joints;
+
+  const navyGownMat = new THREE.MeshStandardMaterial({
+    color: 0x1e2545,
+    roughness: 0.45,
+    metalness: 0.18,
+    side: THREE.DoubleSide,
+  });
+  const silverMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.2,
+    metalness: 0.78,
+  });
+  const veilMat = new THREE.MeshStandardMaterial({
+    color: 0xc7d2fe,
+    transparent: true,
+    opacity: 0.58,
+    roughness: 0.3,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const silverHairMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.42,
+    metalness: 0.14,
+  });
+  const lavenderHighlightMat = new THREE.MeshStandardMaterial({
+    color: 0xc4b5fd,
+    roughness: 0.4,
+    metalness: 0.12,
+  });
+  const moonGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xe0e7ff,
+    transparent: true,
+    opacity: 0.92,
+  });
+  const mirrorGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe,
+    emissive: 0x93c5fd,
+    emissiveIntensity: 0.45,
+    roughness: 0.08,
+    metalness: 0.85,
+    side: THREE.DoubleSide,
+  });
+  const shieldHexMat = new THREE.MeshBasicMaterial({
+    color: 0xbfdbfe,
+    transparent: true,
+    opacity: 0.52,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  // 1. Pelvis & Ceremonial Split Midnight Gown with Silver Crescent Trim
+  const hipInner = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.2, 14), navyGownMat);
+  hipInner.position.y = 0.04;
+  const skirtOuter = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.21, 0.42, 0.56, 18, 1, true, 0.45, Math.PI * 1.65),
+    navyGownMat
+  );
+  skirtOuter.rotation.y = Math.PI * 0.18;
+  skirtOuter.position.y = -0.18;
+  const silverBelt = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.022, 6, 20), silverMat);
+  silverBelt.rotation.x = Math.PI / 2;
+  silverBelt.position.y = 0.1;
+  const hipCrescent = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.015, 6, 16, Math.PI * 1.4), silverMat);
+  hipCrescent.position.set(0, 0.08, 0.21);
+  hipCrescent.rotation.z = Math.PI * 0.8;
+  const skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.014, 6, 24, Math.PI * 1.65), silverMat);
+  skirtTrim.rotation.x = Math.PI / 2;
+  skirtTrim.rotation.z = Math.PI * 0.18;
+  skirtTrim.position.y = -0.44;
+  pelvis.add(hipInner, skirtOuter, silverBelt, hipCrescent, skirtTrim);
+
+  // 2. Torso: Sleeveless Midnight-Navy Bodice, Silver Collar & Flowing Translucent Shawl Ribbons
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.165, 0.34, 16), navyGownMat);
+  bodice.position.y = 0.17;
+  const neckChoker = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.08, 12), navyGownMat);
+  neckChoker.position.y = 0.35;
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), moonGlowMat);
+  chestGem.position.set(0, 0.24, 0.19);
+  const chestTrim = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.014, 6, 18), silverMat);
+  chestTrim.rotation.x = Math.PI / 2;
+  chestTrim.position.y = 0.31;
+  torso.add(bodice, neckChoker, chestGem, chestTrim);
+
+  for (const side of [-1, 1] as const) {
+    const shawlGrp = new THREE.Group();
+    shawlGrp.name = side === -1 ? 'chibi_cloakL' : 'chibi_cloakR';
+    shawlGrp.position.set(side * 0.22, 0.31, -0.04);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(side * 0.24, -0.18, -0.08),
+      new THREE.Vector3(side * 0.38, -0.48, -0.18),
+    ]);
+    const ribbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.055, 6, false), veilMat);
+    ribbon.scale.set(1.0, 1.0, 0.35);
+    shawlGrp.add(ribbon);
+    torso.add(shawlGrp);
+    if (side === -1) joints.cloakL = shawlGrp;
+    else joints.cloakR = shawlGrp;
+  }
+
+  // 3. Sculpted Head, Pointed Elf Ears, Flowing Silver Hair & Crescent Moon Crown
+  const { headGroup, faceMesh } = createChibiSculptedHead(mats);
+  headPivot.add(headGroup);
+  addOpenFaceHairShell(headGroup, silverHairMat, 1.08, lavenderHighlightMat);
+  addStandardAnimeBangs(headGroup, silverHairMat, lavenderHighlightMat);
+
+  // Pointed moon-elf ears
+  for (const side of [-1, 1] as const) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 5), mats.skin);
+    ear.scale.set(0.7, 1.0, 0.45);
+    ear.position.set(side * 0.38, 0.08, 0.02);
+    ear.rotation.set(0.18, side * 0.25, side * -1.18);
+    headGroup.add(ear);
+  }
+
+  // Silver crescent crown (Vương miện Nguyệt Quang)
+  const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.016, 6, 24, Math.PI * 1.1), silverMat);
+  crownBand.rotation.set(Math.PI / 2 + 0.12, 0, -Math.PI * 0.05);
+  crownBand.position.set(0, 0.32, 0.08);
+  const crownMoon = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 6, 16, Math.PI * 1.4), silverMat);
+  crownMoon.position.set(0, 0.36, 0.35);
+  crownMoon.rotation.z = Math.PI * 0.78;
+  const crownGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), moonGlowMat);
+  crownGem.position.set(0, 0.365, 0.36);
+  headGroup.add(crownBand, crownMoon, crownGem);
+
+  // Long cascading silver-white hair curtain
+  const hairTail = new THREE.Group();
+  hairTail.name = 'chibi_hairTail';
+  hairTail.position.set(0, 0.26, -0.26);
+  for (const [ox, len] of [
+    [-0.18, 0.68],
+    [0, 0.76],
+    [0.18, 0.68],
+  ]) {
+    const lock = createCurvedHairSpike(0.14, len, 0.08, ox * 0.25, -0.18, silverHairMat);
+    lock.position.set(ox, -0.06, -0.02);
+    lock.rotation.set(Math.PI - 0.12, 0, ox * 0.3);
+    hairTail.add(lock);
+  }
+  headGroup.add(hairTail);
+  joints.hairTail = hairTail;
+
+  // 4. Slender Arms: Left holds Quyền Trượng Ánh Trăng, Right holds Gương Bạc Nguyệt Ảnh
+  for (const [side, armGrp, fGrp] of [
+    [-1, armL, forearmL],
+    [1, armR, forearmR],
+  ] as const) {
+    armGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), mats.skin));
+    armGrp.add(createSculptedLimbSegment(0.056, 0.048, 0.22, mats.skin));
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.048, 0.09, 10), silverMat);
+    cuff.position.y = -0.15;
+    const hand = createSculptedHand(mats.skin, silverMat, side, false);
+    hand.position.y = -0.2;
+    fGrp.add(cuff, hand);
+
+    if (side === -1) {
+      const staff = createLunalaMoonStaff(silverMat, moonGlowMat, mirrorGlassMat);
+      staff.position.set(-0.04, 0.02, 0.08);
+      staff.rotation.set(0.18, 0, 0.14);
+      hand.add(staff);
+    } else {
+      const mirror = createLunalaSilverMirror(silverMat, mirrorGlassMat);
+      mirror.position.set(0.04, -0.02, 0.12);
+      mirror.rotation.set(-0.22, -0.25, -0.12);
+      hand.add(mirror);
+    }
+  }
+
+  // 5. Legs & Silver Strapped Moon Sandals
+  for (const [legGrp, shinGrp] of [
+    [legL, shinL],
+    [legR, shinR],
+  ] as const) {
+    legGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mats.skin));
+    legGrp.add(createSculptedLimbSegment(0.068, 0.056, 0.25, mats.skin));
+    shinGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), mats.skin));
+    const sandal = createSculptedChibiBoot(silverMat, navyGownMat, silverMat, 0.18);
+    sandal.position.y = -0.03;
+    shinGrp.add(sandal);
+  }
+
+  // 6. Sibling Attachments: 3 Orbiting Hexagonal Lunar Mirror Shields & Moon Rune Circle
+  if (pelvis.parent) {
+    const shieldsPivot = new THREE.Group();
+    shieldsPivot.name = 'lunala_shields_pivot';
+    shieldsPivot.position.y = 0.92;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const shGrp = new THREE.Group();
+      shGrp.position.set(Math.cos(a) * 0.78, Math.sin(i * 1.4) * 0.16, Math.sin(a) * 0.78);
+      shGrp.rotation.y = -a + Math.PI / 2;
+      const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.024, 6), shieldHexMat);
+      hex.rotation.x = Math.PI / 2;
+      const edge = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.015, 6, 6), silverMat);
+      const miniMoon = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 12, Math.PI * 1.4), moonGlowMat);
+      miniMoon.position.z = 0.018;
+      miniMoon.rotation.z = Math.PI * 0.78;
+      shGrp.add(hex, edge, miniMoon);
+      shieldsPivot.add(shGrp);
+    }
+    pelvis.parent.add(shieldsPivot);
+
+    const runeTex = createLunalaMoonRuneTexture();
+    const runeRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.9),
+      new THREE.MeshBasicMaterial({
+        map: runeTex ?? undefined,
+        color: runeTex ? 0xffffff : 0xc4b5fd,
+        transparent: true,
+        opacity: runeTex ? 0.8 : 0.36,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    runeRing.name = 'lunala_rune_ring';
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.06;
+    pelvis.parent.add(runeRing);
+  }
+
+  return { headMesh: faceMesh };
+}
+
 
 
 

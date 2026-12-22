@@ -1019,6 +1019,7 @@ export class EclipseRenderer {
         rig.templateId === 'char_payna' ||
         rig.templateId === 'char_anna' ||
         (rig.templateId === 'char_dolia' && hero.doliaForm === 'MERMAID') ||
+        rig.templateId === 'char_lunala' ||
         rig.templateId === 'char_musa' ||
         rig.templateId === 'char_captain' ||
         rig.templateId === 'char_koichi' ||
@@ -1193,6 +1194,7 @@ export class EclipseRenderer {
             rig.templateId === 'char_fishal' ||
             rig.templateId === 'char_anna' ||
             (rig.templateId === 'char_dolia' && hero.doliaForm === 'MERMAID') ||
+            rig.templateId === 'char_lunala' ||
             (rig.templateId === 'char_mico' && hero.micoForm !== 'FOX');
           const isOmegaTurret = rig.templateId === 'char_omega' && hero.omegaMode === 'DEFENSE';
           rig.bodyPivot.position.y = isFloatHero
@@ -1401,6 +1403,19 @@ export class EclipseRenderer {
         }
         if (boom) {
           boom.rotation.z = -0.68 + Math.sin(this.animTime * 3.2 + phaseOffset) * 0.16;
+        }
+      }
+
+      // Lunala orbiting hexagonal lunar mirror shields & moon rune ring
+      if (rig.templateId === 'char_lunala') {
+        const shields = rig.bodyPivot.getObjectByName('lunala_shields_pivot');
+        const lRune = rig.bodyPivot.getObjectByName('lunala_rune_ring');
+        if (shields) {
+          shields.rotation.y += dtSec * 1.15;
+          shields.position.y = 0.92 + Math.sin(this.animTime * 2.2 + phaseOffset) * 0.06;
+        }
+        if (lRune) {
+          lRune.rotation.z -= dtSec * 0.55;
         }
       }
 
@@ -3783,6 +3798,13 @@ export class EclipseRenderer {
         rig.legR.rotation.x = 0.24 - breath * 0.04;
         rig.armR.rotation.set(-0.95 + breath * 0.06, -0.22, 0.56);
         rig.armL.rotation.set(-0.62 - breath * 0.05, 0.24, -0.54);
+        break;
+      case 'char_lunala':
+        // Serene hovering moon priestess holding Quyền Trượng Ánh Trăng & Gương Bạc
+        rig.legL.rotation.x = -0.14 + breath * 0.03;
+        rig.legR.rotation.x = 0.1 - breath * 0.03;
+        rig.armL.rotation.set(-0.52 + breath * 0.04, 0.18, -0.34);
+        rig.armR.rotation.set(-0.82 - breath * 0.05, -0.26, 0.34);
         break;
       case 'char_olivia':
         // Agile medical dart blaster ready stance

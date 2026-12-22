@@ -5,8 +5,8 @@ import { HERO_LIST } from './characterDatabase';
 import { ALL_CHIBI_ANIMATION_STATES } from './chibiAnimations';
 import { buildStylizedChibiHero, hasStylizedChibiUpgrade } from './chibiHeroBuilder';
 
-test('All 27 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
-  assert.equal(HERO_LIST.length, 27);
+test('All 28 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 AnimationClips', () => {
+  assert.equal(HERO_LIST.length, 28);
   for (const hero of HERO_LIST) {
     assert.equal(hasStylizedChibiUpgrade(hero.id), true, `${hero.id} should be upgraded`);
     const rig = buildStylizedChibiHero(hero.id);
@@ -116,6 +116,14 @@ test('All 27 ECLIPSE heroes have Stylized 3D Chibi Fantasy upgrades and 8 Animat
         assert.ok(rig.bodyRoot.getObjectByName('azuzu_rune_ring'), 'Azuzu should expose forest rune ground circle');
         assert.ok(rig.joints.hairTail, 'Azuzu should expose articulated fluffy fox tail joint');
         assert.ok(meshCount >= 45, `Azuzu should have fox ears, tail, ranger vest, pouches, wraps, boomerang & wind ring parts, got ${meshCount}`);
+      }
+      if (hero.id === 'char_lunala') {
+        assert.ok(rig.bodyRoot.getObjectByName('lunala_staff_pivot'), 'Lunala should expose Quyền Trượng Ánh Trăng staff');
+        assert.ok(rig.bodyRoot.getObjectByName('lunala_mirror_pivot'), 'Lunala should expose Gương Bạc Nguyệt Ảnh mirror');
+        assert.ok(rig.bodyRoot.getObjectByName('lunala_shields_pivot'), 'Lunala should expose orbiting hexagonal lunar shields');
+        assert.ok(rig.bodyRoot.getObjectByName('lunala_rune_ring'), 'Lunala should expose moon rune ground circle');
+        assert.ok(rig.joints.hairTail, 'Lunala should expose long silver hair tail joint');
+        assert.ok(meshCount >= 45, `Lunala should have midnight gown, elf ears, crown, staff, mirror, shields & moon rune parts, got ${meshCount}`);
       }
     } finally {
       rig.dispose();

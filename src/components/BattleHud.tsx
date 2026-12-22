@@ -1017,6 +1017,11 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                     : 'Dạng Người (≥50% HP) · Sóng Nước Sắc Bén (Cận chiến)'}
                 </span>
               )}
+              {activeHero.templateId === 'char_lunala' && (
+                <span className="rounded border border-indigo-300/80 bg-slate-900/85 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-indigo-100">
+                  Ánh Trăng: Rừng +2 Giáp vĩnh viễn ({(activeHero.lunalaTurnCount ?? 0) % 2}/2) · Khác ×2 hồi HP
+                </span>
+              )}
               {(activeHero.ravenEyeMarks ?? 0) > 0 && (
                 <span className="rounded border border-purple-400/75 bg-purple-950/80 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-purple-200">
                   Mắt Quạ: {activeHero.ravenEyeMarks}/2

@@ -208,7 +208,7 @@ test('Minh Ý Umbrella active passive creates permanent obstacle & swaps on reca
 });
 
 test('Every hero has strictly 3-part kit (Basic, Passive, Skill 1) without Skill 2 and has portrait artwork', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   for (const hero of HERO_LIST) {
     assert.ok(hero.portraitUrl && hero.portraitUrl.startsWith('/assets/aistudio/'), `${hero.id} missing portraitUrl`);
     assert.deepEqual(Object.keys(hero.skillIds).sort(), ['basicAttack', 'passive', 'skill1']);
@@ -1192,7 +1192,7 @@ test('Raiven: 15 HP Fighter/Tank, Nhát Chém Phán Quyết (dash + 3 TRUE dmg p
 });
 
 test('Omega: 15 HP Tanker/Fighter, Biến Đổi mode switching, Destruction AoE knockback/CC, and Defense Turret range + fortress soak', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_omega', 'char_ayumi', 'char_angela'],
@@ -1452,7 +1452,7 @@ test('Smart AI prioritizes lethal finish over healthy tank and performs support 
 });
 
 test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mưa Đạn Nhào Lộn 1->2->3->1 cycle + tumble evade', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_skai', 'char_ayumi', 'char_angela'],
@@ -1544,7 +1544,7 @@ test('Skai: 13 HP Marksman, Bắn Đôi Linh Hoạt run-and-gun on move, and Mư
 });
 
 test('Upmax: 13 HP Marksman/Tech-Mage, Thiên Tài agile robot leap passive, and Công Nghệ Tân Tiến 2 ST turret + 1 ST personal shot', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_upmax', 'char_ayumi', 'char_angela'],
@@ -1751,7 +1751,7 @@ test('Skill Cooldown Balance: Skai Skill 1 is every turn (0 CD), former CD-2 ski
 });
 
 test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) + tumble evasion, and Súng Dây / Truy Kích grapple & lifesteal on kill', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_violet', 'char_ayumi', 'char_angela'],
@@ -1869,7 +1869,7 @@ test('Violet: 14 HP Assassin/Marksman, single pistol 1-2-3 cycle Skill 1 (CD 0) 
 });
 
 test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), and Thì Thầm Của Gió (push <=2 tiles, pull >=3 tiles + 1 ST MAGIC)', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_windy', 'char_ayumi', 'char_angela'],
@@ -1955,7 +1955,7 @@ test('Windy: 14 HP Support, Gió Thuận Hòa (+1 move/speed to nearby allies), 
 });
 
 test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cước Liên Hoàn (3 ST AoE + STUN)', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_sakura', 'char_akachi', 'char_windy'],
@@ -2039,7 +2039,7 @@ test('Sakura: 15 HP Fighter, Ý Chí Thép missing-HP scaling, and Quyền Cư�
 });
 
 test('Mị Cơ dual-form kit: Tinh Cầu Sương Mai pull+siphon+overflow shield, Cửu Vĩ Hóa Hình 3-cast transform, Hồ Ảnh Táp Kích dash+heal+slow', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   const heroes = createTacticalHeroes(
     'PLAYER_VS_AI',
     ['char_mico', 'char_akachi', 'char_windy'],
@@ -2279,7 +2279,7 @@ test('Fishal kit: Nương Hồn Thuật line AoE + Mắt Quạ mark, Chú Thuậ
 });
 
 test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cuồng Chiến CC berserk (+bonus ST, +2 Giáp ảo, -1 CC turn)', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   assert.equal(CHARACTER_DATABASE.char_taraa.weapon, 'WARHAMMER');
   assert.equal(CHARACTER_DATABASE.char_taraa.portraitUrl, '/assets/aistudio/image_3dc5ce43.png');
 
@@ -2413,7 +2413,7 @@ test('Taraa kit: 15 HP Fighter, Công Kích Búa Chiến 3 ST + 1 splash, and Cu
 });
 
 test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE + heal, and Thanh Cao full-damage reflect', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   assert.equal(CHARACTER_DATABASE.char_payna.weapon, 'FOREST_STAFF');
   assert.equal(CHARACTER_DATABASE.char_payna.portraitUrl, '/assets/aistudio/image_d06ee323.png');
 
@@ -2528,7 +2528,7 @@ test('Payna kit: 14 HP Centaur Support, Cú Ma Pháp 3-wave alternating PARALYZE
 });
 
 test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and Can Thiệp Thời Gian active rewind (full HP, cleanse, x2 dmg & +35% CC)', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   assert.equal(CHARACTER_DATABASE.char_anna.weapon, 'TIME_HOURGLASS');
   assert.equal(CHARACTER_DATABASE.char_anna.portraitUrl, '/assets/aistudio/image_bfc4320c.png');
 
@@ -2628,7 +2628,7 @@ test('Anna kit: 14 HP Fairy Support, Gió Mùa Xuân line heal/damage/root, and 
 });
 
 test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mermaid), and dual-form Mã Khởi Thủy Ca', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   assert.equal(CHARACTER_DATABASE.char_dolia.weapon, 'LOTUS_LANTERN');
   assert.equal(CHARACTER_DATABASE.char_dolia.portraitUrl, '/assets/aistudio/image_3698f240.png');
   assert.equal(CHARACTER_DATABASE.char_dolia.role, 'SUPPORT');
@@ -2740,7 +2740,7 @@ test('Dolia: 14 HP Support, Người Cá HP-threshold form switch (Human <-> Mer
 });
 
 test('Azuzu: 14 HP Spirit Fox Assassin, Bão Lá (2 ST launch + STUN + auto 1 ST boomerang follow-up), and Phi Đao Lá Cây (2 ST piercing line + return heal)', () => {
-  assert.equal(HERO_LIST.length, 27);
+  assert.equal(HERO_LIST.length, 28);
   assert.equal(CHARACTER_DATABASE.char_azuzu.weapon, 'LEAF_BOOMERANG');
   assert.equal(CHARACTER_DATABASE.char_azuzu.portraitUrl, '/assets/aistudio/image_9c41e873.png');
   assert.equal(CHARACTER_DATABASE.char_azuzu.role, 'ASSASSIN');
@@ -2820,6 +2820,111 @@ test('Azuzu: 14 HP Spirit Fox Assassin, Bão Lá (2 ST launch + STUN + auto 1 ST
   assert.equal(enemy2.currentHp, 18, 'Phi Đao Lá Cây hits enemy2 for 2 ST PHYSICAL');
   assert.equal(enemy3.currentHp, 20, 'Off-line enemy3 is untouched');
   assert.equal(azuzu.currentHp, 11, 'Returning boomerang heals Azuzu +1 HP (10 -> 11)');
+});
+
+test('Lunala: 14 HP Moon Priestess, Ánh Trăng Chúc Phúc (permanent +2 forest shields & ×2 other-faction heal), and Vầng Trăng Sáng (1 ST up to 2 enemies)', () => {
+  assert.equal(HERO_LIST.length, 28);
+  assert.equal(CHARACTER_DATABASE.char_lunala.weapon, 'MOON_STAFF');
+  assert.equal(CHARACTER_DATABASE.char_lunala.portraitUrl, '/assets/aistudio/image_c083f5aa.png');
+  assert.equal(CHARACTER_DATABASE.char_lunala.role, 'SUPPORT');
+
+  const heroes = createTacticalHeroes(
+    'PLAYER_VS_AI',
+    ['char_lunala', 'char_payna', 'char_raiven'], // payna = Mystic Forest, raiven = other faction
+    ['char_fishal', 'char_mico', 'char_taraa']
+  );
+  const lunala = heroes[0];
+  const forestAlly = heroes[1]; // Payna (Khu Rừng Bí Ẩn)
+  const otherAlly = heroes[2]; // Raiven (Other faction)
+  const enemy1 = heroes[3];
+  const enemy2 = heroes[4];
+  const enemy3 = heroes[5];
+
+  assert.equal(lunala.maxHp, 14);
+  const engine = new EclipseTacticalEngine(
+    'PLAYER_VS_AI',
+    heroes,
+    DEFAULT_BALANCE_CONFIG,
+    MAP_01_OUTSKIRTS,
+    () => 0.9,
+    true,
+    '3V3'
+  );
+  const events: CombatEvent[] = [];
+  engine.subscribe((ev) => events.push(ev));
+
+  lunala.gridRow = 1;
+  lunala.gridCol = 2;
+  forestAlly.gridRow = 2;
+  forestAlly.gridCol = 1;
+  otherAlly.gridRow = 3;
+  otherAlly.gridCol = 1;
+  otherAlly.currentHp = 6; // injured Raiven
+
+  for (const e of [enemy1, enemy2, enemy3]) {
+    e.def = 0;
+    e.mdef = 0;
+    e.maxHp = 20;
+    e.currentHp = 20;
+  }
+  enemy1.gridRow = 1;
+  enemy1.gridCol = 4; // dist 2
+  enemy2.gridRow = 2;
+  enemy2.gridCol = 4; // dist 2
+  enemy3.gridRow = 0;
+  enemy3.gridCol = 5; // dist 3 (3rd enemy in range — must NOT be hit since max is 2)
+
+  // 1. Vầng Trăng Sáng hits at most 2 enemies for 1 ST MAGIC each
+  engine.activeHeroId = lunala.id;
+  lunala.hasActedThisTurn = false;
+  lunala.skill1CooldownTurns = 0;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      targetHeroId: enemy1.id,
+      aimCell: { row: enemy1.gridRow, col: enemy1.gridCol },
+    }),
+    true
+  );
+  const totalDamaged = [enemy1, enemy2, enemy3].filter((e) => e.currentHp < 20).length;
+  assert.equal(totalDamaged, 2, 'Vầng Trăng Sáng hits exactly 2 enemies when 3 are in range');
+  assert.equal(enemy1.currentHp, 19, 'Primary enemy takes 1 ST MAGIC');
+
+  // 2. Periodic Ánh Trăng Chúc Phúc (every 2 personal turns) grants 2 permanent shields to Mystic Forest allies ONLY
+  lunala.lunalaTurnCount = 1;
+  forestAlly.statuses = [];
+  otherAlly.statuses = [];
+  // Force next turn to pick Lunala by setting highest actionGauge
+  for (const h of heroes) h.actionGauge = 0;
+  lunala.actionGauge = 200;
+  engine.endActiveTurn();
+  const lunalaShield = lunala.statuses.find((s) => s.type === 'SHIELD');
+  const forestShield = forestAlly.statuses.find((s) => s.type === 'SHIELD');
+  const otherShield = otherAlly.statuses.find((s) => s.type === 'SHIELD');
+  assert.ok(lunalaShield && lunalaShield.magnitude === 2 && (lunalaShield.remainingTurns ?? 0) >= 999, 'Lunala gets 2 permanent shield');
+  assert.ok(forestShield && forestShield.magnitude === 2 && (forestShield.remainingTurns ?? 0) >= 999, 'Payna (Mystic Forest) gets 2 permanent shield');
+  assert.equal(otherShield, undefined, 'Raiven (non-forest faction) does NOT get forest shield');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'LUNALA_FOREST_SHIELD'));
+
+  // 3. Permanent shield does NOT expire when turn ends
+  engine.activeHeroId = forestAlly.id;
+  engine.endActiveTurn();
+  assert.ok(forestAlly.statuses.some((s) => s.type === 'SHIELD' && s.magnitude === 2), 'Permanent shield survives endActiveTurn');
+
+  // 4. Non-forest ally receives ×2 healing (Payna's Cú Ma Pháp +1 HP/wave -> +2 HP on Raiven!)
+  forestAlly.gridRow = 3;
+  forestAlly.gridCol = 2; // adjacent to Raiven (3,1)
+  engine.activeHeroId = forestAlly.id;
+  forestAlly.hasActedThisTurn = false;
+  forestAlly.skill1CooldownTurns = 0;
+  const raivenHpBefore = otherAlly.currentHp;
+  assert.equal(
+    engine.executeActiveAction('SKILL_1', {
+      aimCell: { row: otherAlly.gridRow, col: otherAlly.gridCol },
+    }),
+    true
+  );
+  assert.equal(otherAlly.currentHp - raivenHpBefore, 2, 'Raiven (other faction) receives ×2 heal (+1 -> +2 HP) from Lunala');
+  assert.ok(events.some((e) => e.type === 'PASSIVE_TRIGGERED' && e.passiveKey === 'LUNALA_HEAL_BLESSING'));
 });
 
 

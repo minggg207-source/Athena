@@ -1,5 +1,5 @@
 import { DEFAULT_BALANCE_CONFIG, type BalanceConfig } from './balanceConfig';
-import { CHARACTER_DATABASE, getBaseHpByRole, SKILL_DATABASE } from './characterDatabase';
+import { CHARACTER_DATABASE, getBaseHpByRole, isMysticForestHero, SKILL_DATABASE } from './characterDatabase';
 import {
   ArenaCollisionSystem,
   BOARD_COLS,
@@ -154,6 +154,7 @@ function buildCombatHero(
     cuongChienStacks: 0,
     cuongChienTurns: 0,
     doliaForm: 'HUMAN',
+    lunalaTurnCount: 0,
     badgeId,
     badgeUsed: false,
     badgeConsumed: false,
@@ -343,6 +344,7 @@ export class EclipseTacticalEngine {
     this.starfallZones = [];
     for (const h of this.heroes) {
       h.prayerTurnCount = 0;
+      h.lunalaTurnCount = 0;
       if (h.state === 'Defeated') continue;
       if (h.templateId === 'char_angela') {
         this.createAngelaLightPath(h);
@@ -435,6 +437,7 @@ export class EclipseTacticalEngine {
       h.umbrellaPos = null;
       h.butterflyFirstStrikeDone = false;
       h.prayerTurnCount = 0;
+      h.lunalaTurnCount = 0;
       h.badgeUsed = false;
       h.badgeConsumed = false;
       h.badgePermanentlyDisabled = false;
@@ -446,6 +449,9 @@ export class EclipseTacticalEngine {
     const playerHero = this.heroes.find((h) => h.teamId === 'TEAM_A') ?? this.heroes[0];
     if (playerHero.templateId === 'char_nahida') {
       playerHero.prayerTurnCount = 1;
+    }
+    if (playerHero.templateId === 'char_lunala') {
+      playerHero.lunalaTurnCount = 1;
     }
     this.activeHeroId = playerHero.id;
     this.emit({ type: 'TURN_STARTED', heroId: playerHero.id, roundNumber: this.roundNumber });
@@ -737,6 +743,11 @@ export class EclipseTacticalEngine {
       if (slot === 'BASIC') return 2;
       if (slot === 'SKILL_1') return 4;
       return 2;
+    }
+    if (hero.templateId === 'char_lunala') {
+      if (slot === 'BASIC') return 3;
+      if (slot === 'SKILL_1') return 4;
+      return 0;
     }
     return this.getSkillRangeTiles(hero.templateId, slot);
   }
@@ -1771,7 +1782,11 @@ export class EclipseTacticalEngine {
         (s) => s.type === 'SHADOW_CAGE' && (s.remainingTurns ?? 1) - 1 <= 0
       );
       current.statuses = current.statuses
-        .map((s) => ({ ...s, remainingTurns: (s.remainingTurns ?? 1) - 1 }))
+        .map((s) =>
+          (s.remainingTurns ?? 0) >= 999
+            ? s
+            : { ...s, remainingTurns: (s.remainingTurns ?? 1) - 1 }
+        )
         .filter((s) => (s.remainingTurns ?? 0) > 0);
       for (const cage of expiredCages) {
         if (current.state === 'Defeated') break;
@@ -2331,6 +2346,14 @@ export class EclipseTacticalEngine {
         }
       }
 
+      // Lunala Passive: Ánh Trăng Chúc Phúc grants 2 permanent shields to Mystic Forest allies every 2 turns
+      if (best.templateId === 'char_lunala') {
+        best.lunalaTurnCount = (best.lunalaTurnCount ?? 0) + 1;
+        if (best.lunalaTurnCount % 2 === 0) {
+          this.triggerLunalaForestShields(best);
+        }
+      }
+
       this.emit({ type: 'TURN_STARTED', heroId: best.id, roundNumber: this.roundNumber });
       return best;
     }
@@ -2522,6 +2545,10 @@ export class EclipseTacticalEngine {
 
     if (hero.templateId === 'char_azuzu') {
       vfxVariant = 'AZUZU_BOOMERANG_SNAP';
+    }
+
+    if (hero.templateId === 'char_lunala') {
+      vfxVariant = 'LUNALA_MOON_BOLT';
     }
 
     if (hero.templateId === 'char_musa' && hero.state !== 'Defeated') {
@@ -3575,6 +3602,40 @@ export class EclipseTacticalEngine {
         vfxVariant = 'AZUZU_BOOMERANG_LINE';
         break;
       }
+
+      case 'char_lunala': {
+        // Vầng Trăng Sáng: Draws a crescent moon and shoots light beams dealing 1 ST MAGIC to up to 2 enemies
+        hero.skill1CooldownTurns = cd;
+        const rangeTiles = this.getHeroSkillRangeTiles(hero, 'SKILL_1');
+        const candidates = this.heroes
+          .filter(
+            (h) =>
+              h.teamId !== hero.teamId &&
+              h.state !== 'Defeated' &&
+              gridDistance({ row: hero.gridRow, col: hero.gridCol }, { row: h.gridRow, col: h.gridCol }) <= rangeTiles
+          )
+          .sort((a, b) => {
+            if (target && a.id === target.id) return -1;
+            if (target && b.id === target.id) return 1;
+            return (
+              gridDistance(aim, { row: a.gridRow, col: a.gridCol }) -
+              gridDistance(aim, { row: b.gridRow, col: b.gridCol })
+            );
+          })
+          .slice(0, 2);
+
+        for (const victim of candidates) {
+          this.applyDamage(hero, victim, 1 * dmgU, 'MAGIC');
+        }
+        vfxX = candidates[0]?.x ?? aimWorld.x;
+        vfxZ = candidates[0]?.z ?? aimWorld.z;
+        if (candidates[1]) {
+          secondaryPos = { x: candidates[1].x, y: 0, z: candidates[1].z };
+        }
+        vfxRadius = 2.0;
+        vfxVariant = 'LUNALA_CRESCENT_MOON';
+        break;
+      }
     }
 
     return { vfxX, vfxZ, vfxRadius, vfxRange, isBeam, vfxVariant, secondaryPos };
@@ -4339,6 +4400,19 @@ export class EclipseTacticalEngine {
     if (this.gameContext === 'ARENA' && target.badgeId === 'badge_doa_hoa_thieu_nu' && totalHeal > 0) {
       totalHeal += 1 * this.balance.scale.healPerUnit;
     }
+    // Lunala Passive (Ánh Trăng Chúc Phúc — non-Mystic Forest factions): double healing received (×2)
+    const lunalaHealBlessing =
+      totalHeal > 0 && !isMysticForestHero(target.templateId)
+        ? this.heroes.find(
+            (h) =>
+              h.teamId === target.teamId &&
+              h.state !== 'Defeated' &&
+              h.templateId === 'char_lunala'
+          )
+        : undefined;
+    if (lunalaHealBlessing) {
+      totalHeal *= 2;
+    }
     const prev = target.currentHp;
     target.currentHp = Math.min(target.maxHp, target.currentHp + totalHeal);
     const healed = target.currentHp - prev;
@@ -4356,7 +4430,55 @@ export class EclipseTacticalEngine {
           colorHex: 0x34d399,
         });
       }
+      if (lunalaHealBlessing) {
+        this.emit({
+          type: 'PASSIVE_TRIGGERED',
+          heroId: lunalaHealBlessing.id,
+          templateId: lunalaHealBlessing.templateId,
+          passiveKey: 'LUNALA_HEAL_BLESSING',
+          casterPos: { x: lunalaHealBlessing.x, y: 0, z: lunalaHealBlessing.z },
+          targetPos: { x: target.x, y: 0, z: target.z },
+          colorHex: 0xc4b5fd,
+        });
+      }
       this.syncDoliaForm(target);
+    }
+  }
+
+  /**
+   * Lunala's Ánh Trăng Chúc Phúc (Mystic Forest faction):
+   * Grants +2 permanent shield (only removed when broken by damage) to all living Mystic Forest allies.
+   */
+  private triggerLunalaForestShields(lunala: CombatHero): void {
+    if (lunala.templateId !== 'char_lunala' || lunala.state === 'Defeated') return;
+    const shieldAmt = 2 * this.balance.scale.shieldPerUnit;
+    const forestAllies = this.heroes.filter(
+      (h) => h.teamId === lunala.teamId && h.state !== 'Defeated' && isMysticForestHero(h.templateId)
+    );
+    for (const ally of forestAllies) {
+      const existing = ally.statuses.find((s) => s.type === 'SHIELD');
+      if (existing) {
+        existing.magnitude += shieldAmt;
+        existing.remainingTurns = Math.max(existing.remainingTurns ?? 999, 999);
+        existing.remainingSec = Math.max(existing.remainingSec, 999);
+      } else {
+        ally.statuses.push({
+          type: 'SHIELD',
+          remainingSec: 999,
+          remainingTurns: 999,
+          magnitude: shieldAmt,
+          sourceId: lunala.id,
+        });
+      }
+      this.emit({
+        type: 'PASSIVE_TRIGGERED',
+        heroId: lunala.id,
+        templateId: lunala.templateId,
+        passiveKey: 'LUNALA_FOREST_SHIELD',
+        casterPos: { x: lunala.x, y: 0, z: lunala.z },
+        targetPos: { x: ally.x, y: 0, z: ally.z },
+        colorHex: 0xbfdbfe,
+      });
     }
   }
 
@@ -4698,6 +4820,10 @@ export class EclipseTacticalEngine {
         case 'char_azuzu':
           raw = 2 * dmgU;
           damageType = 'PHYSICAL';
+          break;
+        case 'char_lunala':
+          raw = 1 * dmgU;
+          damageType = 'MAGIC';
           break;
         default:
           raw = 0;
